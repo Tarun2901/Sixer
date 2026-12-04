@@ -1,0 +1,365 @@
+import { useCallback, useEffect, useState } from 'react';
+import entitiesData from '../data/entities.json';
+import questionsData from '../data/questions.json';
+import createSixerEngine, {
+  type WasmBallResult,
+  type WasmGameEngine,
+  type WasmGameStateSnapshot,
+  type WasmMissedSixer,
+  type WasmVector,
+} from '../wasm/sixer_engine.js';
+import type {
+  BallResult,
+  BallRuns,
+  CricketTierLabel,
+  GameMode,
+  GameStateSnapshot,
+  MissedSixer,
+  PlayerStats,
+  StadiumSequenceKind,
+  SubmissionResult,
+  SubmitStatus,
+} from '../types';
+
+const DAILY_STORAGE_PREFIX = 'sixer_daily_v2_';
+const STATS_STORAGE_KEY = 'sixer_stats_v2';
+
+const DEFAULT_STATS: PlayerStats = {
+  dailyOversPlayed: 0,
+  dailyBestScore: 0,
+  totalSixes: 0,
+  totalRuns: 0,
+  currentDailyStreak: 0,
+  lastDailyDateKey: null,
+};
+
+interface PersistedDailyOver {
+  dateKey: string;
+  results: BallResult[];
+  completed: boolean;
+}
+
+let sharedEnginePromise: Promise<WasmGameEngine> | null = null;
+
+function getLocalDateParts(now: Date = new Date()) {
+  const year = now.getFullYear();
+  const month = now.getMonth() + 1;
+  const day = now.getDate();
+  const dateKey = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  return { year, month, day, dateKey };
+}
+
+function readAndFreeVector<T>(vec: WasmVector<T> | T[]): T[] {
+  if (Array.isArray(vec)) return vec;
+  const out: T[] = [];
+  const len = vec.size();
+  for (let i = 0; i < len; i++) {
+    out.push(vec.get(i));
+  }
+  vec.delete();
+  return out;
+}
+
+function toBallResult(raw: WasmBallResult): BallResult {
+  return {
+    ballIndex: raw.ballIndex,
+    questionId: raw.questionId,
+    prompt: raw.prompt,
+    category: raw.category,
+    runs: raw.runs as BallRuns,
+    tierLabel: raw.tierLabel as CricketTierLabel,
+    entityId: raw.entityId,
+    canonicalName: raw.canonicalName,
+    fact: raw.fact,
+    autoCorrectedFrom: raw.autoCorrectedFrom,
+    reason: raw.reason,
+  };
+}
+
+function snapshotFromWasm(raw: WasmGameStateSnapshot): GameStateSnapshot {
+  const questionIds = readAndFreeVector<string>(raw.questionIds);
+  const results = readAndFreeVector<WasmBallResult>(raw.results).map(toBallResult);
+  return {
+    mode: raw.mode === 'ENDLESS_NETS' ? 'ENDLESS_NETS' : 'DAILY_OVER',
+    dateKey: raw.dateKey,
+    overNumber: raw.overNumber,
+    currentBallIndex: raw.currentBallIndex,
+    totalRuns: raw.totalRuns,
+    isOverComplete: raw.isOverComplete,
+    currentQuestionId: raw.currentQuestionId,
+    currentPrompt: raw.currentPrompt,
+    currentCategory: raw.currentCategory,
+    questionIds,
+    results,
+    rankTitle: raw.rankTitle,
+    rankSubtitle: raw.rankSubtitle,
+    shareText: raw.shareText,
+  };
+}
+
+function loadDailyStorage(dateKey: string): PersistedDailyOver | null {
+  try {
+    const raw = window.localStorage.getItem(`${DAILY_STORAGE_PREFIX}${dateKey}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as PersistedDailyOver;
+    if (parsed && parsed.dateKey === dateKey && Array.isArray(parsed.results)) {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function saveDailyStorage(dateKey: string, results: BallResult[], completed: boolean): void {
+  try {
+    const payload: PersistedDailyOver = { dateKey, results, completed };
+    window.localStorage.setItem(`${DAILY_STORAGE_PREFIX}${dateKey}`, JSON.stringify(payload));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function loadStats(): PlayerStats {
+  try {
+    const raw = window.localStorage.getItem(STATS_STORAGE_KEY);
+    if (!raw) return DEFAULT_STATS;
+    return { ...DEFAULT_STATS, ...(JSON.parse(raw) as Partial<PlayerStats>) };
+  } catch {
+    return DEFAULT_STATS;
+  }
+}
+
+function isPreviousCalendarDay(prevKey: string | null, currentKey: string): boolean {
+  if (!prevKey) return false;
+  const [py, pm, pd] = prevKey.split('-').map(Number);
+  const [cy, cm, cd] = currentKey.split('-').map(Number);
+  return Date.UTC(cy, cm - 1, cd) - Date.UTC(py, pm - 1, pd) === 86_400_000;
+}
+
+function updateStatsOnOverComplete(
+  mode: GameMode,
+  results: BallResult[],
+  dateKey: string
+): PlayerStats {
+  const prev = loadStats();
+  const overRuns = results.reduce((sum, r) => sum + r.runs, 0);
+  const overSixes = results.filter((r) => r.runs === 6).length;
+
+  const next: PlayerStats = {
+    ...prev,
+    totalRuns: prev.totalRuns + overRuns,
+    totalSixes: prev.totalSixes + overSixes,
+  };
+
+  if (mode === 'DAILY_OVER' && prev.lastDailyDateKey !== dateKey) {
+    next.dailyOversPlayed = prev.dailyOversPlayed + 1;
+    next.dailyBestScore = Math.max(prev.dailyBestScore, overRuns);
+    next.currentDailyStreak = isPreviousCalendarDay(prev.lastDailyDateKey, dateKey)
+      ? prev.currentDailyStreak + 1
+      : 1;
+    next.lastDailyDateKey = dateKey;
+  }
+
+  try {
+    window.localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage errors
+  }
+
+  return next;
+}
+
+async function getInitializedEngine(): Promise<WasmGameEngine> {
+  if (!sharedEnginePromise) {
+    sharedEnginePromise = (async () => {
+      const wasmModule = await createSixerEngine();
+      const engine = new wasmModule.GameEngine();
+      const ok = engine.init(JSON.stringify(entitiesData), JSON.stringify(questionsData));
+      if (!ok) {
+        throw new Error('Failed to initialize C++ WebAssembly game engine.');
+      }
+
+      const { year, month, day, dateKey } = getLocalDateParts();
+      const saved = loadDailyStorage(dateKey);
+      if (saved && saved.results.length > 0) {
+        engine.restoreDailyOver(year, month, day, JSON.stringify(saved.results));
+      } else {
+        engine.startDailyOver(year, month, day);
+      }
+
+      return engine;
+    })();
+  }
+  return sharedEnginePromise;
+}
+
+export function useCricketEngine() {
+  const [engine, setEngine] = useState<WasmGameEngine | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [gameState, setGameState] = useState<GameStateSnapshot | null>(null);
+  const [stats, setStats] = useState<PlayerStats>(() => loadStats());
+  const [dailyCompleted, setDailyCompleted] = useState<boolean>(() => {
+    const { dateKey } = getLocalDateParts();
+    return Boolean(loadDailyStorage(dateKey)?.completed);
+  });
+
+  useEffect(() => {
+    let active = true;
+    getInitializedEngine()
+      .then((instance) => {
+        if (!active) return;
+        setEngine(instance);
+        const snap = snapshotFromWasm(instance.getGameState());
+        setGameState(snap);
+        if (snap.mode === 'DAILY_OVER' && snap.results.length >= 6) {
+          setDailyCompleted(true);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setError(err instanceof Error ? err.message : 'Unable to load WebAssembly engine.');
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const syncAfterBallResolved = useCallback((instance: WasmGameEngine) => {
+    const snap = snapshotFromWasm(instance.getGameState());
+    setGameState(snap);
+
+    if (snap.mode === 'DAILY_OVER') {
+      const completed = snap.results.length >= 6;
+      saveDailyStorage(snap.dateKey, snap.results, completed);
+      if (completed) {
+        setDailyCompleted(true);
+        setStats(updateStatsOnOverComplete('DAILY_OVER', snap.results, snap.dateKey));
+      }
+    } else if (snap.results.length >= 6) {
+      setStats(updateStatsOnOverComplete('ENDLESS_NETS', snap.results, snap.dateKey));
+    }
+
+    return snap;
+  }, []);
+
+  const submitAnswer = useCallback(
+    (rawInput: string): SubmissionResult => {
+      if (!engine) {
+        throw new Error('Engine not initialized.');
+      }
+      const raw = engine.submitAnswer(rawInput);
+      if (raw.status === 'VALID') {
+        syncAfterBallResolved(engine);
+      }
+      return {
+        status: raw.status as SubmitStatus,
+        runs: raw.runs as BallRuns,
+        tierLabel: raw.tierLabel as CricketTierLabel,
+        entityId: raw.entityId,
+        canonicalName: raw.canonicalName,
+        matchedInput: raw.matchedInput,
+        wasAutoCorrected: raw.wasAutoCorrected,
+        fact: raw.fact,
+        animationType: raw.animationType as StadiumSequenceKind,
+        message: raw.message,
+      };
+    },
+    [engine, syncAfterBallResolved]
+  );
+
+  const recordTimeout = useCallback((): SubmissionResult => {
+    if (!engine) {
+      throw new Error('Engine not initialized.');
+    }
+    const raw = engine.recordTimeout();
+    syncAfterBallResolved(engine);
+    return {
+      status: raw.status as SubmitStatus,
+      runs: raw.runs as BallRuns,
+      tierLabel: raw.tierLabel as CricketTierLabel,
+      entityId: raw.entityId,
+      canonicalName: raw.canonicalName,
+      matchedInput: raw.matchedInput,
+      wasAutoCorrected: raw.wasAutoCorrected,
+      fact: raw.fact,
+      animationType: raw.animationType as StadiumSequenceKind,
+      message: raw.message,
+    };
+  }, [engine, syncAfterBallResolved]);
+
+  const recordSkip = useCallback((): SubmissionResult => {
+    if (!engine) {
+      throw new Error('Engine not initialized.');
+    }
+    const raw = engine.recordSkip();
+    syncAfterBallResolved(engine);
+    return {
+      status: raw.status as SubmitStatus,
+      runs: raw.runs as BallRuns,
+      tierLabel: raw.tierLabel as CricketTierLabel,
+      entityId: raw.entityId,
+      canonicalName: raw.canonicalName,
+      matchedInput: raw.matchedInput,
+      wasAutoCorrected: raw.wasAutoCorrected,
+      fact: raw.fact,
+      animationType: raw.animationType as StadiumSequenceKind,
+      message: raw.message,
+    };
+  }, [engine, syncAfterBallResolved]);
+
+  const nextBall = useCallback((): boolean => {
+    if (!engine) return false;
+    const hasMore = engine.nextBall();
+    setGameState(snapshotFromWasm(engine.getGameState()));
+    return hasMore;
+  }, [engine]);
+
+  const startDailyOver = useCallback(() => {
+    if (!engine) return;
+    const { year, month, day, dateKey } = getLocalDateParts();
+    const saved = loadDailyStorage(dateKey);
+    if (saved && saved.results.length > 0) {
+      engine.restoreDailyOver(year, month, day, JSON.stringify(saved.results));
+    } else {
+      engine.startDailyOver(year, month, day);
+    }
+    setGameState(snapshotFromWasm(engine.getGameState()));
+  }, [engine]);
+
+  const startEndlessNets = useCallback(() => {
+    if (!engine) return;
+    const randomSeed = Math.floor(Math.random() * 0xffffffff) >>> 0;
+    engine.startEndlessNets(randomSeed);
+    setGameState(snapshotFromWasm(engine.getGameState()));
+  }, [engine]);
+
+  const getMissedSixers = useCallback(
+    (ballIndex: number): MissedSixer[] => {
+      if (!engine) return [];
+      const rawVec = engine.getMissedSixers(ballIndex);
+      return readAndFreeVector<WasmMissedSixer>(rawVec).map((item) => ({
+        entityId: item.entityId,
+        canonicalName: item.canonicalName,
+        fact: item.fact,
+      }));
+    },
+    [engine]
+  );
+
+  return {
+    ready: Boolean(engine && gameState),
+    error,
+    gameState,
+    stats,
+    dailyCompleted,
+    submitAnswer,
+    recordTimeout,
+    recordSkip,
+    nextBall,
+    startDailyOver,
+    startEndlessNets,
+    getMissedSixers,
+  };
+}

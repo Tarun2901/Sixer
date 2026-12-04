@@ -1,0 +1,29 @@
+# Dependencies & Build Output
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Native C++ Test Binaries & Objects
+cpp/tests/test_engine
+cpp/tests/test_engine.exe
+*.exe
+*.o
+*.obj
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Editor & OS Clutter
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

@@ -1,0 +1,74 @@
+#include <emscripten/bind.h>
+
+#include "game_engine.hpp"
+
+using namespace emscripten;
+
+EMSCRIPTEN_BINDINGS(sixer_engine) {
+  value_object<sixer::BallResult>("BallResult")
+      .field("ballIndex", &sixer::BallResult::ballIndex)
+      .field("questionId", &sixer::BallResult::questionId)
+      .field("prompt", &sixer::BallResult::prompt)
+      .field("category", &sixer::BallResult::category)
+      .field("runs", &sixer::BallResult::runs)
+      .field("tierLabel", &sixer::BallResult::tierLabel)
+      .field("entityId", &sixer::BallResult::entityId)
+      .field("canonicalName", &sixer::BallResult::canonicalName)
+      .field("fact", &sixer::BallResult::fact)
+      .field("autoCorrectedFrom", &sixer::BallResult::autoCorrectedFrom)
+      .field("reason", &sixer::BallResult::reason);
+
+  value_object<sixer::SubmissionResult>("SubmissionResult")
+      .field("status", &sixer::SubmissionResult::status)
+      .field("runs", &sixer::SubmissionResult::runs)
+      .field("tierLabel", &sixer::SubmissionResult::tierLabel)
+      .field("entityId", &sixer::SubmissionResult::entityId)
+      .field("canonicalName", &sixer::SubmissionResult::canonicalName)
+      .field("matchedInput", &sixer::SubmissionResult::matchedInput)
+      .field("wasAutoCorrected", &sixer::SubmissionResult::wasAutoCorrected)
+      .field("fact", &sixer::SubmissionResult::fact)
+      .field("animationType", &sixer::SubmissionResult::animationType)
+      .field("message", &sixer::SubmissionResult::message);
+
+  value_object<sixer::MissedSixer>("MissedSixer")
+      .field("entityId", &sixer::MissedSixer::entityId)
+      .field("canonicalName", &sixer::MissedSixer::canonicalName)
+      .field("fact", &sixer::MissedSixer::fact);
+
+  value_object<sixer::GameStateSnapshot>("GameStateSnapshot")
+      .field("mode", &sixer::GameStateSnapshot::mode)
+      .field("dateKey", &sixer::GameStateSnapshot::dateKey)
+      .field("overNumber", &sixer::GameStateSnapshot::overNumber)
+      .field("currentBallIndex", &sixer::GameStateSnapshot::currentBallIndex)
+      .field("totalRuns", &sixer::GameStateSnapshot::totalRuns)
+      .field("isOverComplete", &sixer::GameStateSnapshot::isOverComplete)
+      .field("currentQuestionId", &sixer::GameStateSnapshot::currentQuestionId)
+      .field("currentPrompt", &sixer::GameStateSnapshot::currentPrompt)
+      .field("currentCategory", &sixer::GameStateSnapshot::currentCategory)
+      .field("questionIds", &sixer::GameStateSnapshot::questionIds)
+      .field("results", &sixer::GameStateSnapshot::results)
+      .field("rankTitle", &sixer::GameStateSnapshot::rankTitle)
+      .field("rankSubtitle", &sixer::GameStateSnapshot::rankSubtitle)
+      .field("shareText", &sixer::GameStateSnapshot::shareText);
+
+  register_vector<std::string>("StringList");
+  register_vector<sixer::BallResult>("BallResultList");
+  register_vector<sixer::MissedSixer>("MissedSixerList");
+
+  class_<sixer::GameEngine>("GameEngine")
+      .constructor<>()
+      .function("init", &sixer::GameEngine::init)
+      .function("startDailyOver", &sixer::GameEngine::startDailyOver)
+      .function("restoreDailyOver", &sixer::GameEngine::restoreDailyOver)
+      .function("startEndlessNets", &sixer::GameEngine::startEndlessNets)
+      .function("submitAnswer", &sixer::GameEngine::submitAnswer)
+      .function("recordTimeout", &sixer::GameEngine::recordTimeout)
+      .function("recordSkip", &sixer::GameEngine::recordSkip)
+      .function("nextBall", &sixer::GameEngine::nextBall)
+      .function("getGameState", &sixer::GameEngine::getGameState)
+      .function("getMissedSixers", &sixer::GameEngine::getMissedSixers)
+      .function("getShareText", &sixer::GameEngine::getShareText)
+      .function("entityCount", &sixer::GameEngine::entityCount)
+      .function("questionCount", &sixer::GameEngine::questionCount)
+      .function("bkTreeSize", &sixer::GameEngine::bkTreeSize);
+}

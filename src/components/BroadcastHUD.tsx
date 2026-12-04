@@ -1,0 +1,240 @@
+import React from 'react';
+import { Flame, HelpCircle, Infinity as InfinityIcon, Calendar, Volume2, VolumeX } from 'lucide-react';
+import type { BallResult, BallRuns, GameMode } from '../types';
+
+interface BroadcastHUDProps {
+  mode: GameMode;
+  dailyOverNumber: number;
+  dailyCompleted: boolean;
+  onSelectMode: (mode: GameMode) => void;
+  results: BallResult[];
+  currentBallIndex: number;
+  timeRemainingMs: number;
+  maxTimeMs: number;
+  isTimerActive: boolean;
+  isBallActive: boolean;
+  muted: boolean;
+  onToggleMute: () => void;
+  onOpenHelp: () => void;
+  onOpenScorecard: () => void;
+  isOverComplete: boolean;
+}
+
+function getPipStyle(runs: BallRuns): string {
+  switch (runs) {
+    case 0:
+      return 'bg-rose-500/20 border-rose-400/60 text-rose-300';
+    case 1:
+      return 'bg-emerald-500/20 border-emerald-400/60 text-emerald-300';
+    case 2:
+      return 'bg-lime-500/20 border-lime-400/60 text-lime-300';
+    case 3:
+      return 'bg-cyan-500/20 border-cyan-400/60 text-cyan-300';
+    case 4:
+      return 'bg-amber-500/25 border-amber-400/75 text-amber-300 shadow-[0_0_12px_rgba(245,158,11,0.35)]';
+    case 6:
+      return 'bg-purple-500/30 border-purple-400/80 text-purple-200 shadow-[0_0_14px_rgba(168,85,247,0.5)]';
+  }
+}
+
+export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
+  mode,
+  dailyOverNumber,
+  dailyCompleted,
+  onSelectMode,
+  results,
+  currentBallIndex,
+  timeRemainingMs,
+  maxTimeMs,
+  isTimerActive,
+  isBallActive,
+  muted,
+  onToggleMute,
+  onOpenHelp,
+  onOpenScorecard,
+  isOverComplete,
+}) => {
+  const totalRuns = results.reduce((sum, r) => sum + r.runs, 0);
+  const ballsBowled = results.length;
+  const strikeRate = ballsBowled > 0 ? ((totalRuns / ballsBowled) * 100).toFixed(1) : '0.0';
+  const secondsLeft = Math.max(0, timeRemainingMs / 1000);
+  const progressPct = Math.max(0, Math.min(100, (timeRemainingMs / maxTimeMs) * 100));
+
+  const isUrgent = isTimerActive && secondsLeft <= 5.0;
+  const isWarning = isTimerActive && secondsLeft > 5.0 && secondsLeft <= 10.0;
+
+  return (
+    <header className="w-full max-w-6xl mx-auto px-3 sm:px-6 pt-2.5 sm:pt-3 shrink-0 z-20">
+      <div className="glass-panel rounded-2xl px-3.5 py-2.5 sm:px-5 sm:py-3 shadow-[0_12px_40px_rgba(0,0,0,0.55)]">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          {/* Brand + Mode Switcher */}
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-400 via-cyan-400 to-purple-500 p-[1.5px] shadow-[0_0_18px_rgba(16,185,129,0.4)]">
+                <div className="w-full h-full rounded-[10px] bg-[#070B14] flex items-center justify-center">
+                  <span className="font-display font-bold text-sm bg-gradient-to-r from-emerald-300 to-cyan-300 bg-clip-text text-transparent">
+                    6
+                  </span>
+                </div>
+              </div>
+              <div>
+                <div className="flex items-center gap-1.5">
+                  <h1 className="font-display font-bold tracking-wider text-base sm:text-lg leading-none text-white">
+                    SIXER
+                  </h1>
+                  <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono-tabular uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                    LIVE
+                  </span>
+                </div>
+                <p className="text-[10px] text-slate-400 hidden sm:block leading-tight mt-0.5">
+                  Reverse Cricket Trivia
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center rounded-xl bg-slate-900/90 p-0.5 border border-white/10">
+              <button
+                type="button"
+                onClick={() => onSelectMode('DAILY_OVER')}
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer ${
+                  mode === 'DAILY_OVER'
+                    ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/40 shadow-[0_0_12px_rgba(16,185,129,0.2)]'
+                    : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                }`}
+              >
+                <Calendar className="w-3.5 h-3.5" />
+                <span>Daily #{dailyOverNumber}</span>
+                {dailyCompleted && (
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" title="Completed" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => onSelectMode('ENDLESS_NETS')}
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer ${
+                  mode === 'ENDLESS_NETS'
+                    ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/40 shadow-[0_0_12px_rgba(6,182,212,0.2)]'
+                    : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                }`}
+              >
+                <InfinityIcon className="w-3.5 h-3.5" />
+                <span>Endless Nets</span>
+              </button>
+            </div>
+          </div>
+
+          {/* 6-Ball Over Tracker */}
+          <div className="order-3 sm:order-2 w-full sm:w-auto flex items-center justify-center gap-1.5 sm:gap-2">
+            {Array.from({ length: 6 }).map((_, idx) => {
+              const result = results[idx];
+              const isCurrent = isBallActive && !isOverComplete && idx === currentBallIndex && !result;
+
+              return (
+                <div
+                  key={idx}
+                  className={`relative w-8 h-8 sm:w-9 sm:h-9 rounded-full border flex items-center justify-center font-mono-tabular text-xs font-bold transition-all ${
+                    result
+                      ? getPipStyle(result.runs)
+                      : isCurrent
+                        ? 'bg-cyan-500/15 border-cyan-400 text-cyan-200 ring-2 ring-cyan-400/30 animate-pulse'
+                        : 'bg-slate-900/60 border-white/10 text-slate-500'
+                  }`}
+                  title={
+                    result
+                      ? `Ball ${idx + 1}: ${result.runs === 0 ? 'Wicket' : `${result.runs} runs`}`
+                      : `Ball ${idx + 1}`
+                  }
+                >
+                  {result ? (result.runs === 0 ? 'W' : result.runs) : idx + 1}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Scoreboard + Pressure Clock + Actions */}
+          <div className="order-2 sm:order-3 flex items-center gap-2.5 sm:gap-3">
+            <div className="flex items-center gap-3 px-3 py-1.5 rounded-xl bg-slate-900/85 border border-white/10">
+              <div className="text-right">
+                <div className="text-[10px] uppercase tracking-wider text-slate-400 leading-none">
+                  Runs
+                </div>
+                <div className="font-mono-tabular text-sm sm:text-base font-bold text-white leading-tight">
+                  {totalRuns}
+                  <span className="text-slate-500 text-xs">/36</span>
+                </div>
+              </div>
+              <div className="w-px h-6 bg-white/10 hidden sm:block" />
+              <div className="text-right hidden sm:block">
+                <div className="text-[10px] uppercase tracking-wider text-slate-400 leading-none">
+                  SR
+                </div>
+                <div className="font-mono-tabular text-sm font-semibold text-cyan-300 leading-tight">
+                  {strikeRate}
+                </div>
+              </div>
+            </div>
+
+            {/* 25s Shot Clock */}
+            <div
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border font-mono-tabular text-sm sm:text-base font-bold transition-colors ${
+                isUrgent
+                  ? 'bg-rose-500/20 border-rose-400/70 text-rose-300 animate-pulse'
+                  : isWarning
+                    ? 'bg-amber-500/15 border-amber-400/50 text-amber-300'
+                    : 'bg-slate-900/85 border-white/10 text-emerald-300'
+              }`}
+              aria-label="Shot clock timer"
+            >
+              <Flame className={`w-3.5 h-3.5 ${isUrgent ? 'text-rose-400' : 'text-current opacity-80'}`} />
+              <span>{secondsLeft.toFixed(1)}s</span>
+            </div>
+
+            {isOverComplete && (
+              <button
+                type="button"
+                onClick={onOpenScorecard}
+                className="hidden md:inline-flex px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-purple-500/20 text-purple-200 border border-purple-400/40 hover:bg-purple-500/30 transition cursor-pointer"
+              >
+                Scorecard
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={onToggleMute}
+              className="p-2 rounded-xl bg-slate-900/80 border border-white/10 text-slate-300 hover:text-white hover:border-white/20 transition cursor-pointer"
+              aria-label={muted ? 'Unmute stadium audio' : 'Mute stadium audio'}
+              title={muted ? 'Unmute audio' : 'Mute audio'}
+            >
+              {muted ? <VolumeX className="w-4 h-4 text-slate-400" /> : <Volume2 className="w-4 h-4 text-emerald-400" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenHelp}
+              className="p-2 rounded-xl bg-slate-900/80 border border-white/10 text-slate-300 hover:text-white hover:border-white/20 transition cursor-pointer"
+              aria-label="How to play SIXER"
+              title="Rules & Rarity Scoring"
+            >
+              <HelpCircle className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Sleek Pressure Timer Bar */}
+        <div className="mt-2.5 h-1 w-full rounded-full bg-slate-800/90 overflow-hidden">
+          <div
+            className={`h-full transition-[width] duration-100 ease-linear rounded-full ${
+              isUrgent
+                ? 'bg-gradient-to-r from-rose-500 to-red-400 shadow-[0_0_10px_#f43f5e]'
+                : isWarning
+                  ? 'bg-gradient-to-r from-amber-500 to-yellow-400'
+                  : 'bg-gradient-to-r from-emerald-500 via-cyan-400 to-purple-500'
+            }`}
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+      </div>
+    </header>
+  );
+};

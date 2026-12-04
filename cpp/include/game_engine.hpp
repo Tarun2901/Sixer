@@ -1,0 +1,79 @@
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
+
+#include "bk_tree.hpp"
+#include "types.hpp"
+
+namespace sixer {
+
+class GameEngine {
+ public:
+  bool init(const std::string& entitiesJson, const std::string& questionsJson);
+
+  void startDailyOver(int year, int month, int day);
+  bool restoreDailyOver(int year, int month, int day, const std::string& savedResultsJson);
+  void startEndlessNets(uint32_t randomSeed);
+
+  SubmissionResult submitAnswer(const std::string& rawInput);
+  SubmissionResult recordTimeout();
+  SubmissionResult recordSkip();
+  bool nextBall();
+
+  GameStateSnapshot getGameState() const;
+  std::vector<MissedSixer> getMissedSixers(int ballIndex) const;
+  std::string getShareText() const;
+
+  std::size_t entityCount() const { return entities_.size(); }
+  std::size_t questionCount() const { return questions_.size(); }
+  std::size_t bkTreeSize() const { return bkTree_.size(); }
+
+ private:
+  struct ResolutionCandidate {
+    std::string entityId;
+    int distance = 0;
+    double score = 0.0;
+  };
+
+  void rebuildIndexes();
+  std::string extractSurname(const CricketEntity& entity) const;
+  const CricketEntity* findExactMatch(
+      const std::vector<std::string>& forms,
+      const std::unordered_set<std::string>* allowedIds) const;
+  bool findSurnameMatch(
+      const std::string& normalized,
+      const std::unordered_set<std::string>* allowedIds,
+      std::string& outEntityId,
+      bool& outAmbiguous) const;
+  const CricketEntity* findFuzzyMatch(
+      const std::string& normalized,
+      const std::string& stripped,
+      const std::unordered_set<std::string>* allowedIds) const;
+  SubmissionResult finalizeWicket(const std::string& reason, const std::string& headline);
+
+  bool initialized_ = false;
+  std::vector<CricketEntity> entities_;
+  std::unordered_map<std::string, std::size_t> entityIndexById_;
+
+  std::vector<CricketQuestion> questions_;
+  std::unordered_map<std::string, std::size_t> questionIndexById_;
+
+  std::unordered_map<std::string, std::vector<std::string>> exactMap_;
+  std::unordered_map<std::string, std::string> uniqueSurnameMap_;
+  std::unordered_set<std::string> ambiguousSurnames_;
+  BKTree bkTree_;
+
+  GameMode mode_ = GameMode::DailyOver;
+  std::string dateKey_;
+  int overNumber_ = 1;
+  std::vector<std::string> activeQuestionIds_;
+  std::vector<BallResult> results_;
+  std::unordered_set<std::string> usedEntityIds_;
+  bool awaitingNextBall_ = false;
+};
+
+}  // namespace sixer
