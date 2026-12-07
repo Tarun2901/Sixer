@@ -2,7 +2,9 @@
 
 A timed reverse-trivia cricket game: 6 balls per over, where obvious household names score singles and deep cricket lore clears the rope for six.
 
-![SIXER Gameplay](docs/demo.gif)
+**Play Live:** [tarun2901.github.io/Sixer](https://tarun2901.github.io/Sixer/)
+
+![SIXER Gameplay](docs/gameplay.png)
 
 ## Scoring Tiers
 
@@ -15,7 +17,7 @@ A timed reverse-trivia cricket game: 6 balls per over, where obvious household n
 
 ## What's New in SIXER v2
 
-- **Novel Daily Over Schedule:** Date-keyed daily lineup (`src/data/daily_overs.json`) with automatic deterministic PRNG fallback in C++20 for unmapped dates.
+- **Novel Daily Over Schedule:** Date-keyed daily lineup (`data-src/daily_overs.json` packed into `public/data/sixer.dat`) with automatic deterministic PRNG fallback in C++20 for unmapped dates.
 - **Endless Nets Difficulty Modes:** Choose between **Powerplay** (`30s`, easy pool, generous BK-Tree tolerance), **ODI** (`25s`, balanced pool, standard tolerance), and **Test Match** (`15s`, hard pool, strict BK-Tree tolerance).
 - **DRS Lifelines:** 1 tactical DRS Review per over offering **Third Umpire Hint** (`4`/`6`-run clue) or **Free Hit (+10s)** timer boost.
 - **Super Over 1v1 Async Challenges:** Share `?challenge=` links preserving your exact seeded 6-ball over and compare ball-by-ball scores with a WIN / LOSS / TIE banner.
