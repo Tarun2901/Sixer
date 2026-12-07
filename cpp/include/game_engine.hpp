@@ -16,6 +16,7 @@ class GameEngine {
   bool init(const std::string& entitiesJson,
             const std::string& questionsJson,
             const std::string& dailyOversJson);
+  bool initEncrypted(const std::string& binaryBlob);
 
   void startDailyOver(int year, int month, int day);
   bool restoreDailyOver(int year, int month, int day, const std::string& savedResultsJson);
@@ -43,6 +44,9 @@ class GameEngine {
   };
 
   void rebuildIndexes();
+  bool applyParsedState(std::vector<CricketEntity>&& entities,
+                        std::vector<CricketQuestion>&& questions,
+                        std::unordered_map<std::string, std::vector<std::string>>&& dailyOvers);
   std::string extractSurname(const CricketEntity& entity) const;
   const CricketEntity* findExactMatch(
       const std::vector<std::string>& forms,

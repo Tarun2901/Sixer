@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "validate:data": "node scripts/validate-data.mjs",
+    "pack:data": "node scripts/validate-data.mjs && node scripts/encrypt-data.mjs",
     "test:cpp": "node scripts/run-test-cpp.mjs",
     "build:wasm": "node scripts/run-build-wasm.mjs",
     "build": "npm run validate:data && tsc && vite build",

@@ -5,6 +5,7 @@
 #include <sstream>
 
 #include "../third_party/json.hpp"
+#include "crypto.hpp"
 #include "normalizer.hpp"
 #include "prng.hpp"
 
@@ -59,42 +60,27 @@ std::string displayDifficultyLabel(const std::string& difficulty) {
   return "ODI";
 }
 
-}  // namespace
-
-bool GameEngine::init(const std::string& entitiesJson,
-                      const std::string& questionsJson,
-                      const std::string& dailyOversJson) {
-  auto parsedEntities = json::parse(entitiesJson, nullptr, false);
-  auto parsedQuestions = json::parse(questionsJson, nullptr, false);
-  if (parsedEntities.is_discarded() || parsedQuestions.is_discarded() ||
-      !parsedEntities.is_array() || !parsedQuestions.is_array()) {
-    initialized_ = false;
-    return false;
-  }
-
-  dailyOvers_.clear();
-  if (!dailyOversJson.empty()) {
-    auto parsedDaily = json::parse(dailyOversJson, nullptr, false);
-    if (parsedDaily.is_discarded() || !parsedDaily.is_object()) {
-      initialized_ = false;
-      return false;
-    }
-    for (auto it = parsedDaily.begin(); it != parsedDaily.end(); ++it) {
-      if (!it.value().is_array()) continue;
-      std::vector<std::string> ids;
-      for (const auto& qIdVal : it.value()) {
-        if (qIdVal.is_string()) {
-          ids.push_back(qIdVal.get<std::string>());
-        }
-      }
-      if (ids.size() == 6) {
-        dailyOvers_.emplace(it.key(), std::move(ids));
+bool parseDailyOversJson(const json& parsedDaily,
+                         std::unordered_map<std::string, std::vector<std::string>>& outDaily) {
+  outDaily.clear();
+  if (!parsedDaily.is_object()) return false;
+  for (auto it = parsedDaily.begin(); it != parsedDaily.end(); ++it) {
+    if (!it.value().is_array()) continue;
+    std::vector<std::string> ids;
+    for (const auto& qIdVal : it.value()) {
+      if (qIdVal.is_string()) {
+        ids.push_back(qIdVal.get<std::string>());
       }
     }
+    if (ids.size() == 6) {
+      outDaily.emplace(it.key(), std::move(ids));
+    }
   }
+  return true;
+}
 
-  entities_.clear();
-  entityIndexById_.clear();
+void parseEntitiesJson(const json& parsedEntities, std::vector<CricketEntity>& outEntities) {
+  outEntities.clear();
   for (const auto& item : parsedEntities) {
     if (!item.is_object() || !item.contains("id") || !item.contains("canonicalName")) continue;
     CricketEntity e;
@@ -108,12 +94,12 @@ bool GameEngine::init(const std::string& entitiesJson,
         }
       }
     }
-    entityIndexById_[e.id] = entities_.size();
-    entities_.push_back(std::move(e));
+    outEntities.push_back(std::move(e));
   }
+}
 
-  questions_.clear();
-  questionIndexById_.clear();
+void parseQuestionsJson(const json& parsedQuestions, std::vector<CricketQuestion>& outQuestions) {
+  outQuestions.clear();
   for (const auto& item : parsedQuestions) {
     if (!item.is_object() || !item.contains("id") || !item.contains("prompt") ||
         !item.contains("category") || !item.contains("answers") || !item["answers"].is_object()) {
@@ -137,13 +123,98 @@ bool GameEngine::init(const std::string& entitiesJson,
       q.answerOrder.push_back(it.key());
       q.answers.emplace(it.key(), std::move(qa));
     }
-    questionIndexById_[q.id] = questions_.size();
-    questions_.push_back(std::move(q));
+    outQuestions.push_back(std::move(q));
+  }
+}
+
+}  // namespace
+
+bool GameEngine::applyParsedState(
+    std::vector<CricketEntity>&& entities,
+    std::vector<CricketQuestion>&& questions,
+    std::unordered_map<std::string, std::vector<std::string>>&& dailyOvers) {
+  dailyOvers_ = std::move(dailyOvers);
+  entities_ = std::move(entities);
+  entityIndexById_.clear();
+  for (std::size_t i = 0; i < entities_.size(); ++i) {
+    entityIndexById_[entities_[i].id] = i;
+  }
+
+  questions_ = std::move(questions);
+  questionIndexById_.clear();
+  for (std::size_t i = 0; i < questions_.size(); ++i) {
+    questionIndexById_[questions_[i].id] = i;
   }
 
   rebuildIndexes();
   initialized_ = !entities_.empty() && !questions_.empty();
   return initialized_;
+}
+
+bool GameEngine::init(const std::string& entitiesJson,
+                      const std::string& questionsJson,
+                      const std::string& dailyOversJson) {
+  auto parsedEntities = json::parse(entitiesJson, nullptr, false);
+  auto parsedQuestions = json::parse(questionsJson, nullptr, false);
+  if (parsedEntities.is_discarded() || parsedQuestions.is_discarded() ||
+      !parsedEntities.is_array() || !parsedQuestions.is_array()) {
+    initialized_ = false;
+    return false;
+  }
+
+  std::unordered_map<std::string, std::vector<std::string>> parsedDailyMap;
+  if (!dailyOversJson.empty()) {
+    auto parsedDaily = json::parse(dailyOversJson, nullptr, false);
+    if (parsedDaily.is_discarded() || !parseDailyOversJson(parsedDaily, parsedDailyMap)) {
+      initialized_ = false;
+      return false;
+    }
+  }
+
+  std::vector<CricketEntity> parsedEntityList;
+  std::vector<CricketQuestion> parsedQuestionList;
+  parseEntitiesJson(parsedEntities, parsedEntityList);
+  parseQuestionsJson(parsedQuestions, parsedQuestionList);
+
+  return applyParsedState(std::move(parsedEntityList), std::move(parsedQuestionList),
+                          std::move(parsedDailyMap));
+}
+
+bool GameEngine::initEncrypted(const std::string& binaryBlob) {
+  std::string decryptedJson;
+  if (!decryptPackedPayload(binaryBlob, decryptedJson)) {
+    secureZero(decryptedJson.data(), decryptedJson.size());
+    initialized_ = false;
+    return false;
+  }
+
+  auto bundle = json::parse(decryptedJson, nullptr, false);
+  secureZero(decryptedJson.data(), decryptedJson.size());
+  decryptedJson.clear();
+  decryptedJson.shrink_to_fit();
+
+  if (bundle.is_discarded() || !bundle.is_object() || !bundle.contains("entities") ||
+      !bundle.contains("questions") || !bundle["entities"].is_array() ||
+      !bundle["questions"].is_array()) {
+    initialized_ = false;
+    return false;
+  }
+
+  std::unordered_map<std::string, std::vector<std::string>> parsedDailyMap;
+  if (bundle.contains("dailyOvers") && !bundle["dailyOvers"].is_null()) {
+    if (!parseDailyOversJson(bundle["dailyOvers"], parsedDailyMap)) {
+      initialized_ = false;
+      return false;
+    }
+  }
+
+  std::vector<CricketEntity> parsedEntityList;
+  std::vector<CricketQuestion> parsedQuestionList;
+  parseEntitiesJson(bundle["entities"], parsedEntityList);
+  parseQuestionsJson(bundle["questions"], parsedQuestionList);
+
+  return applyParsedState(std::move(parsedEntityList), std::move(parsedQuestionList),
+                          std::move(parsedDailyMap));
 }
 
 std::string GameEngine::extractSurname(const CricketEntity& entity) const {

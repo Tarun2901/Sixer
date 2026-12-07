@@ -18,10 +18,6 @@ export default defineConfig({
               name: 'motion-vendor',
               test: /node_modules[\\/]framer-motion[\\/]/,
             },
-            {
-              name: 'cricket-data',
-              test: /src[\\/]data[\\/].*\.json$/,
-            },
           ],
         },
       },

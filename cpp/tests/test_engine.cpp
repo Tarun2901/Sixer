@@ -1,4 +1,6 @@
+#include <array>
 #include <cassert>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <sstream>
@@ -6,6 +8,7 @@
 #include <vector>
 
 #include "../include/bk_tree.hpp"
+#include "../include/crypto.hpp"
 #include "../include/game_engine.hpp"
 #include "../include/normalizer.hpp"
 #include "../include/prng.hpp"
@@ -104,9 +107,10 @@ void testDailyDeterminismAndTiers(const std::string& entitiesJson,
   std::cout << "[PASS] Curated daily lookup, PRNG fallback & cricket tier labels\n";
 }
 
-void testResolutionPipeline(const std::string& entitiesJson) {
+void testResolutionPipeline(const std::string& entitiesJson,
+                              const std::string& questionsJson) {
   // Build a focused synthetic 6-question set covering specific scenarios deterministically
-  auto allQuestions = nlohmann::json::parse(readFile("src/data/questions.json"));
+  auto allQuestions = nlohmann::json::parse(questionsJson);
   auto pickQuestion = [&](const std::string& id) {
     for (const auto& q : allQuestions) {
       if (q.at("id") == id) return q;
@@ -462,19 +466,108 @@ void testDifficultyModesAndSeedDeterminism(const std::string& entitiesJson,
   std::cout << "[PASS] Difficulty filtering, BK-Tree scaling & seeded multiplayer determinism\n";
 }
 
+void testCryptoAndEncryptedInit(const std::string* entitiesJson,
+                                const std::string* questionsJson,
+                                const std::string* dailyOversJson) {
+  // 1. Multi-block (>64 bytes) ChaCha20 round-trip with explicit key and nonce
+  std::array<uint8_t, 32> key{};
+  for (std::size_t i = 0; i < key.size(); ++i) key[i] = static_cast<uint8_t>(i * 7 + 3);
+  std::array<uint8_t, 12> nonce = {0x10, 0x20, 0x30, 0x40, 0x50, 0x60,
+                                   0x70, 0x80, 0x90, 0xa0, 0xb0, 0xc0};
+
+  const std::string samplePlain =
+      "{\"entities\":[{\"id\":\"belinda_clark\",\"canonicalName\":\"Belinda Clark\"}],"
+      "\"questions\":[{\"id\":\"q_demo\",\"prompt\":\"Demo cricket trivia prompt?\"}]}";
+
+  std::string cipher(samplePlain.size(), '\0');
+  chacha20Xor(key, nonce, 1u, reinterpret_cast<const uint8_t*>(samplePlain.data()),
+              reinterpret_cast<uint8_t*>(cipher.data()), samplePlain.size());
+  assert(cipher != samplePlain);
+  assert(cipher.find("Belinda Clark") == std::string::npos);
+
+  std::string packed = "SXR1";
+  packed.append(reinterpret_cast<const char*>(nonce.data()), nonce.size());
+  packed.append(cipher);
+
+  std::string decrypted;
+  assert(decryptPackedPayloadWithKey(key, reinterpret_cast<const uint8_t*>(packed.data()),
+                                     packed.size(), decrypted));
+  assert(decrypted == samplePlain);
+
+  // 2. Invalid magic header & truncated payload rejection
+  std::string badMagic = packed;
+  badMagic[0] = 'B';
+  badMagic[1] = 'A';
+  badMagic[2] = 'D';
+  std::string ignored;
+  assert(!decryptPackedPayloadWithKey(key, reinterpret_cast<const uint8_t*>(badMagic.data()),
+                                      badMagic.size(), ignored));
+  assert(!decryptPackedPayloadWithKey(key, reinterpret_cast<const uint8_t*>(packed.data()), 15,
+                                      ignored));
+
+  GameEngine badEngine;
+  assert(!badEngine.initEncrypted(badMagic));
+  assert(!badEngine.initEncrypted("SXR1short"));
+
+  // 3. Verify secureZero scrubs memory buffer
+  std::string sensitive = "Belinda Clark secret JSON";
+  secureZero(sensitive.data(), sensitive.size());
+  for (unsigned char ch : sensitive) {
+    assert(ch == 0);
+  }
+
+  // 4. When local public/data/sixer.dat + data_key.generated.hpp exist, verify full encrypted init
+  if (entitiesJson && questionsJson && dailyOversJson &&
+      std::filesystem::exists("public/data/sixer.dat")) {
+    const std::string datBlob = readFile("public/data/sixer.dat");
+    assert(datBlob.size() > 16);
+    assert(datBlob.substr(0, 4) == "SXR1");
+    assert(datBlob.find("Belinda Clark") == std::string::npos);
+    assert(datBlob.find("Kochi Tuskers") == std::string::npos);
+
+    GameEngine encEngine;
+    assert(encEngine.initEncrypted(datBlob));
+    assert(encEngine.entityCount() >= 400);
+    assert(encEngine.questionCount() >= 200);
+    encEngine.startDailyOver(2026, 12, 7);
+    auto snap = encEngine.getGameState();
+    assert(snap.questionIds.size() == 6);
+    auto belinda = encEngine.submitAnswer("Belinda Clark");
+    assert(belinda.status == "VALID");
+    assert(belinda.runs == 6);
+    assert(belinda.canonicalName == "Belinda Clark");
+  }
+
+  std::cout << "[PASS] ChaCha20 round-trip decryption, invalid-header rejection & secure wipe\n";
+}
+
 }  // namespace
 
 int main() {
-  const std::string entitiesJson = readFile("src/data/entities.json");
-  const std::string questionsJson = readFile("src/data/questions.json");
-  const std::string dailyOversJson = readFile("src/data/daily_overs.json");
-
   testNormalizer();
   testDamerauAndBKTree();
-  testDailyDeterminismAndTiers(entitiesJson, questionsJson, dailyOversJson);
-  testResolutionPipeline(entitiesJson);
-  testStateMachineOverLifecycle(entitiesJson, questionsJson, dailyOversJson);
-  testDifficultyModesAndSeedDeterminism(entitiesJson, questionsJson, dailyOversJson);
+
+  const bool hasLocalData = std::filesystem::exists("data-src/entities.json") &&
+                            std::filesystem::exists("data-src/questions.json") &&
+                            std::filesystem::exists("data-src/daily_overs.json");
+
+  if (hasLocalData) {
+    const std::string entitiesJson = readFile("data-src/entities.json");
+    const std::string questionsJson = readFile("data-src/questions.json");
+    const std::string dailyOversJson = readFile("data-src/daily_overs.json");
+
+    testDailyDeterminismAndTiers(entitiesJson, questionsJson, dailyOversJson);
+    testResolutionPipeline(entitiesJson, questionsJson);
+    testStateMachineOverLifecycle(entitiesJson, questionsJson, dailyOversJson);
+    testDifficultyModesAndSeedDeterminism(entitiesJson, questionsJson, dailyOversJson);
+    testCryptoAndEncryptedInit(&entitiesJson, &questionsJson, &dailyOversJson);
+  } else {
+    // CI fallback when local data-src/ is intentionally gitignored
+    assert(std::filesystem::exists("data-src.example/entities.json"));
+    assert(std::filesystem::exists("data-src.example/questions.json"));
+    assert(std::filesystem::exists("data-src.example/daily_overs.json"));
+    testCryptoAndEncryptedInit(nullptr, nullptr, nullptr);
+  }
 
   std::cout << "All C++20 engine tests passed!\n";
   return 0;

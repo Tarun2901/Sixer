@@ -20,6 +20,7 @@ execFileSync(
     '-O2',
     '-Icpp/include',
     '-Icpp/third_party',
+    'cpp/src/crypto.cpp',
     'cpp/src/normalizer.cpp',
     'cpp/src/bk_tree.cpp',
     'cpp/src/game_engine.cpp',

@@ -58,7 +58,7 @@ export interface WasmGameStateSnapshot {
 }
 
 export interface WasmGameEngine {
-  init(entitiesJson: string, questionsJson: string, dailyOversJson: string): boolean;
+  initEncrypted(bytes: Uint8Array): boolean;
   startDailyOver(year: number, month: number, day: number): void;
   restoreDailyOver(year: number, month: number, day: number, savedResultsJson: string): boolean;
   startEndlessNets(randomSeed: number, difficulty: string): void;

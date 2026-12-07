@@ -1,0 +1,8 @@
+[
+  {
+    "id": "example_player",
+    "canonicalName": "Example Batter",
+    "type": "player",
+    "aliases": ["Example", "Demo Batter"]
+  }
+]

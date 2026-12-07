@@ -1,7 +1,10 @@
-# Environment Variables (never commit secrets)
+# Environment Variables & Local Encryption Material (never commit secrets)
 .env
 .env.*
 !.env.example
+.data-key
+data-src/
+cpp/include/data_key.generated.hpp
 
 # Dependencies & Build Output
 node_modules/

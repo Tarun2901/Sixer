@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sixer-v2-static-v3';
+const CACHE_NAME = 'sixer-v2-static-v4';
 
 const PRECACHE_ASSETS = [
   './',
@@ -7,6 +7,7 @@ const PRECACHE_ASSETS = [
   './favicon.svg',
   './icon-192.png',
   './icon-512.png',
+  './data/sixer.dat',
 ];
 
 self.addEventListener('install', (event) => {
@@ -58,9 +59,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-first for static build chunks, icons, and WebAssembly binaries (.wasm)
+  // Cache-first for static build chunks, icons, encrypted data (.dat), and WebAssembly binaries (.wasm)
   const isCacheableStatic =
     url.pathname.endsWith('.wasm') ||
+    url.pathname.endsWith('.dat') ||
     url.pathname.endsWith('.js') ||
     url.pathname.endsWith('.css') ||
     url.pathname.endsWith('.svg') ||

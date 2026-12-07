@@ -1,7 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import dailyOversData from '../data/daily_overs.json';
-import entitiesData from '../data/entities.json';
-import questionsData from '../data/questions.json';
 import createSixerEngine, {
   type WasmBallResult,
   type WasmGameEngine,
@@ -262,13 +259,19 @@ function updateStatsOnOverComplete(
 async function getInitializedEngine(): Promise<WasmGameEngine> {
   if (!sharedEnginePromise) {
     sharedEnginePromise = (async () => {
-      const wasmModule = await createSixerEngine();
+      const dataUrl = `${import.meta.env.BASE_URL}data/sixer.dat`;
+      const [wasmModule, dataBytes] = await Promise.all([
+        createSixerEngine(),
+        fetch(dataUrl).then(async (res) => {
+          if (!res.ok) {
+            throw new Error(`Failed to load encrypted match data (${res.status}).`);
+          }
+          return new Uint8Array(await res.arrayBuffer());
+        }),
+      ]);
       const engine = new wasmModule.GameEngine();
-      const ok = engine.init(
-        JSON.stringify(entitiesData),
-        JSON.stringify(questionsData),
-        JSON.stringify(dailyOversData)
-      );
+      const ok = engine.initEncrypted(dataBytes);
+      dataBytes.fill(0);
       if (!ok) {
         throw new Error('Failed to initialize the match scorebook engine.');
       }

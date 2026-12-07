@@ -18,8 +18,9 @@ fi
 
 mkdir -p src/wasm
 
-em++ -std=c++20 -O3 -Wall -Wextra -Werror \
+em++ -std=c++20 -O3 -Wall -Wextra -Werror -Wno-version-check \
   -Icpp/include -Icpp/third_party \
+  cpp/src/crypto.cpp \
   cpp/src/normalizer.cpp \
   cpp/src/bk_tree.cpp \
   cpp/src/game_engine.cpp \

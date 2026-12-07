@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const VALID_ENTITY_TYPES = new Set(['player', 'ground', 'team', 'coach', 'other']);
@@ -12,9 +12,16 @@ const RUNS_TO_TIER = {
   6: 'Out of the Park',
 };
 
-const entitiesPath = resolve(process.cwd(), 'src/data/entities.json');
-const questionsPath = resolve(process.cwd(), 'src/data/questions.json');
-const dailyOversPath = resolve(process.cwd(), 'src/data/daily_overs.json');
+const entitiesPath = resolve(process.cwd(), 'data-src/entities.json');
+const questionsPath = resolve(process.cwd(), 'data-src/questions.json');
+const dailyOversPath = resolve(process.cwd(), 'data-src/daily_overs.json');
+
+if (!existsSync(entitiesPath) || !existsSync(questionsPath) || !existsSync(dailyOversPath)) {
+  console.log(
+    'Skipping plaintext data validation: local data-src/ directory is absent (CI uses committed public/data/sixer.dat).'
+  );
+  process.exit(0);
+}
 
 const entities = JSON.parse(readFileSync(entitiesPath, 'utf8'));
 const questions = JSON.parse(readFileSync(questionsPath, 'utf8'));
@@ -22,11 +29,11 @@ const dailyOvers = JSON.parse(readFileSync(dailyOversPath, 'utf8'));
 
 const errors = [];
 
-if (!Array.isArray(entities) || entities.length < 100) {
-  errors.push('entities.json must be a non-empty array with at least 100 entities.');
+if (!Array.isArray(entities) || entities.length < 400) {
+  errors.push('entities.json must be a non-empty array with at least 400 entities.');
 }
-if (!Array.isArray(questions) || questions.length < 18) {
-  errors.push('questions.json must be a non-empty array with at least 18 questions.');
+if (!Array.isArray(questions) || questions.length < 200) {
+  errors.push('questions.json must be a non-empty array with at least 200 questions.');
 }
 
 const entityMap = new Map();
@@ -131,8 +138,8 @@ for (const q of questions) {
 }
 
 for (const diff of VALID_DIFFICULTIES) {
-  if (difficultyCounts[diff] < 6) {
-    errors.push(`Expected at least 6 "${diff}" questions for full overs, found ${difficultyCounts[diff]}.`);
+  if (difficultyCounts[diff] < 60) {
+    errors.push(`Expected at least 60 "${diff}" questions for full overs, found ${difficultyCounts[diff]}.`);
   }
 }
 
@@ -140,8 +147,8 @@ if (!dailyOvers || typeof dailyOvers !== 'object' || Array.isArray(dailyOvers)) 
   errors.push('daily_overs.json must be a JSON object mapping ISO dates to 6-question ID arrays.');
 } else {
   const dateEntries = Object.entries(dailyOvers);
-  if (dateEntries.length < 14) {
-    errors.push(`daily_overs.json must contain at least 14 curated dates (found ${dateEntries.length}).`);
+  if (dateEntries.length < 30) {
+    errors.push(`daily_overs.json must contain at least 30 curated dates (found ${dateEntries.length}).`);
   }
   for (const [dateKey, qIds] of dateEntries) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {

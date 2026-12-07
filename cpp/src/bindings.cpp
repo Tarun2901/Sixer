@@ -1,8 +1,31 @@
 #include <emscripten/bind.h>
+#include <emscripten/val.h>
 
+#include <cstdint>
+#include <string>
+
+#include "crypto.hpp"
 #include "game_engine.hpp"
 
 using namespace emscripten;
+
+namespace {
+
+bool initEncryptedFromUint8Array(sixer::GameEngine& engine, const val& bytes) {
+  if (bytes.isUndefined() || bytes.isNull()) return false;
+  const unsigned len = bytes["byteLength"].as<unsigned>();
+  if (len < 16) return false;
+
+  std::string blob(len, '\0');
+  val memoryView(typed_memory_view(len, reinterpret_cast<const uint8_t*>(blob.data())));
+  memoryView.call<void>("set", bytes);
+
+  const bool ok = engine.initEncrypted(blob);
+  sixer::secureZero(blob.data(), blob.size());
+  return ok;
+}
+
+}  // namespace
 
 EMSCRIPTEN_BINDINGS(sixer_engine) {
   value_object<sixer::BallResult>("BallResult")
@@ -60,7 +83,7 @@ EMSCRIPTEN_BINDINGS(sixer_engine) {
 
   class_<sixer::GameEngine>("GameEngine")
       .constructor<>()
-      .function("init", &sixer::GameEngine::init)
+      .function("initEncrypted", &initEncryptedFromUint8Array)
       .function("startDailyOver", &sixer::GameEngine::startDailyOver)
       .function("restoreDailyOver", &sixer::GameEngine::restoreDailyOver)
       .function("startEndlessNets", &sixer::GameEngine::startEndlessNets)

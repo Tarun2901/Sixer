@@ -1,0 +1,16 @@
+[
+  {
+    "id": "q_example_milestone",
+    "prompt": "Name a fictional cricket player from the SIXER example schema.",
+    "category": "Players",
+    "difficulty": "medium",
+    "answers": {
+      "example_player": {
+        "runs": 6,
+        "tierLabel": "Out of the Park",
+        "fact": "Dummy example entry illustrating the answer object, run tier, fact, and DRS hint fields.",
+        "hint": "Era: Example • Country: Demo • Starts with 'E'"
+      }
+    }
+  }
+]

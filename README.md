@@ -24,9 +24,9 @@ A timed reverse-trivia cricket game: 6 balls per over, where obvious household n
 
 ## Architecture
 
-- **C++20 / WebAssembly Core (`cpp/`):** Owns all game state, curated Daily Over / PRNG over selection (`SplitMix64` / `FNV-1a`), difficulty-scaled BK-Tree fuzzy resolution (Lowrance-Wagner Damerau-Levenshtein), and DRS hints. Compiled via Emscripten (`embind`) to committed `src/wasm/sixer_engine.js` and `src/wasm/sixer_engine.wasm`.
+- **C++20 / WebAssembly Core (`cpp/`):** Owns all game state, curated Daily Over / PRNG over selection (`SplitMix64` / `FNV-1a`), difficulty-scaled BK-Tree fuzzy resolution (Lowrance-Wagner Damerau-Levenshtein), DRS hints, and in-Wasm ChaCha20 decryption of `public/data/sixer.dat`. Compiled via Emscripten (`embind`) to committed `src/wasm/sixer_engine.js` and `src/wasm/sixer_engine.wasm`.
 - **Thin Presentation Layer (`src/`):** React 19, TypeScript, Tailwind CSS v4, Framer Motion, Web Audio API synthesis (`sound.ts`), interactive 2.5D HTML5 Canvas + SVG stadium (`StadiumCanvas.tsx`), and optional `@supabase/supabase-js` realtime/RPC layer.
-- **Audited Data (`src/data/`):** Curated `entities.json`, difficulty-tagged `questions.json` (with non-spoiler DRS hints), and `daily_overs.json`.
+- **Encrypted Cricket Data (`data-src/` → `public/data/sixer.dat`):** Plaintext `entities.json`, `questions.json` (200+ questions), and `daily_overs.json` live locally in gitignored `data-src/` (see `data-src.example/` for schema) and are validated and ChaCha20-encrypted into committed `public/data/sixer.dat` via `npm run pack:data` so plaintext answers never appear in Git or browser JS bundles.
 
 ## GitHub Pages + Optional Supabase Setup
 
@@ -42,7 +42,10 @@ A timed reverse-trivia cricket game: 6 balls per over, where obvious household n
 # Install frontend dependencies
 npm install
 
-# Validate cricket JSON schema, difficulty tags, DRS hints, and daily_overs.json
+# Validate local data-src/ JSON schema and pack encrypted public/data/sixer.dat
+npm run pack:data
+
+# Validate cricket JSON schema alone (skips gracefully in CI when data-src/ is absent)
 npm run validate:data
 
 # Compile and run native C++20 engine unit tests (requires g++ or clang++)
