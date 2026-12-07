@@ -13,11 +13,13 @@ namespace sixer {
 
 class GameEngine {
  public:
-  bool init(const std::string& entitiesJson, const std::string& questionsJson);
+  bool init(const std::string& entitiesJson,
+            const std::string& questionsJson,
+            const std::string& dailyOversJson);
 
   void startDailyOver(int year, int month, int day);
   bool restoreDailyOver(int year, int month, int day, const std::string& savedResultsJson);
-  void startEndlessNets(uint32_t randomSeed);
+  void startEndlessNets(uint32_t randomSeed, const std::string& difficulty);
 
   SubmissionResult submitAnswer(const std::string& rawInput);
   SubmissionResult recordTimeout();
@@ -26,6 +28,7 @@ class GameEngine {
 
   GameStateSnapshot getGameState() const;
   std::vector<MissedSixer> getMissedSixers(int ballIndex) const;
+  std::string getDrsHint(int ballIndex) const;
   std::string getShareText() const;
 
   std::size_t entityCount() const { return entities_.size(); }
@@ -54,6 +57,9 @@ class GameEngine {
       const std::string& stripped,
       const std::unordered_set<std::string>* allowedIds) const;
   SubmissionResult finalizeWicket(const std::string& reason, const std::string& headline);
+  int maxAllowedEditDistance(std::size_t len) const;
+  double maxNormalizedFuzzyScore() const;
+  double minFuzzyLengthRatio() const;
 
   bool initialized_ = false;
   std::vector<CricketEntity> entities_;
@@ -61,6 +67,7 @@ class GameEngine {
 
   std::vector<CricketQuestion> questions_;
   std::unordered_map<std::string, std::size_t> questionIndexById_;
+  std::unordered_map<std::string, std::vector<std::string>> dailyOvers_;
 
   std::unordered_map<std::string, std::vector<std::string>> exactMap_;
   std::unordered_map<std::string, std::string> uniqueSurnameMap_;
@@ -68,6 +75,9 @@ class GameEngine {
   BKTree bkTree_;
 
   GameMode mode_ = GameMode::DailyOver;
+  std::string difficulty_ = "medium";
+  int timeLimitSeconds_ = 25;
+  uint32_t seed_ = 0;
   std::string dateKey_;
   int overNumber_ = 1;
   std::vector<std::string> activeQuestionIds_;

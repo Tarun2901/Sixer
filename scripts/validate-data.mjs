@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 
 const VALID_ENTITY_TYPES = new Set(['player', 'ground', 'team', 'coach', 'other']);
 const VALID_RUNS = new Set([1, 2, 3, 4, 6]);
+const VALID_DIFFICULTIES = new Set(['easy', 'medium', 'hard']);
 const RUNS_TO_TIER = {
   1: 'Tap & Run',
   2: 'Quick Double',
@@ -13,9 +14,11 @@ const RUNS_TO_TIER = {
 
 const entitiesPath = resolve(process.cwd(), 'src/data/entities.json');
 const questionsPath = resolve(process.cwd(), 'src/data/questions.json');
+const dailyOversPath = resolve(process.cwd(), 'src/data/daily_overs.json');
 
 const entities = JSON.parse(readFileSync(entitiesPath, 'utf8'));
 const questions = JSON.parse(readFileSync(questionsPath, 'utf8'));
+const dailyOvers = JSON.parse(readFileSync(dailyOversPath, 'utf8'));
 
 const errors = [];
 
@@ -48,6 +51,8 @@ for (const e of entities) {
 }
 
 const seenQuestionIds = new Set();
+const difficultyCounts = { easy: 0, medium: 0, hard: 0 };
+
 for (const q of questions) {
   if (!q || typeof q.id !== 'string' || !q.id.trim()) {
     errors.push(`Invalid question id: ${JSON.stringify(q)}`);
@@ -57,6 +62,12 @@ for (const q of questions) {
     errors.push(`Duplicate question id: ${q.id}`);
   }
   seenQuestionIds.add(q.id);
+
+  if (!VALID_DIFFICULTIES.has(q.difficulty)) {
+    errors.push(`Question ${q.id} has invalid difficulty "${q.difficulty}".`);
+  } else {
+    difficultyCounts[q.difficulty] += 1;
+  }
 
   if (typeof q.prompt !== 'string' || q.prompt.trim().length < 10) {
     errors.push(`Question ${q.id} prompt is too short or missing.`);
@@ -68,6 +79,7 @@ for (const q of questions) {
 
   let ones = 0;
   let sixes = 0;
+  let highTierHints = 0;
   const tiers = new Set();
 
   for (const [entityId, ans] of Object.entries(q.answers)) {
@@ -85,6 +97,12 @@ for (const q of questions) {
           `Question ${q.id} -> ${entityId} has tierLabel "${ans.tierLabel}", expected "${RUNS_TO_TIER[ans.runs]}".`
         );
       }
+      if ((ans.runs === 4 || ans.runs === 6) && typeof ans.hint === 'string' && ans.hint.trim().length >= 12) {
+        highTierHints += 1;
+        if (/krillion/i.test(ans.hint)) {
+          errors.push(`Question ${q.id} -> ${entityId} hint contains forbidden Krillion terminology.`);
+        }
+      }
     }
     if (typeof ans.fact !== 'string' || ans.fact.trim().length < 12) {
       errors.push(`Question ${q.id} -> ${entityId} has missing/short fact.`);
@@ -100,9 +118,47 @@ for (const q of questions) {
   if (sixes < 2) {
     errors.push(`Question ${q.id} must have at least 2 6-run ("Out of the Park") answers (found ${sixes}).`);
   }
+  if (highTierHints < 2) {
+    errors.push(
+      `Question ${q.id} must have at least 2 DRS hints on 4/6-run answers (found ${highTierHints}).`
+    );
+  }
   for (const tier of VALID_RUNS) {
     if (!tiers.has(tier)) {
       errors.push(`Question ${q.id} is missing tier ${tier} (${RUNS_TO_TIER[tier]}).`);
+    }
+  }
+}
+
+for (const diff of VALID_DIFFICULTIES) {
+  if (difficultyCounts[diff] < 6) {
+    errors.push(`Expected at least 6 "${diff}" questions for full overs, found ${difficultyCounts[diff]}.`);
+  }
+}
+
+if (!dailyOvers || typeof dailyOvers !== 'object' || Array.isArray(dailyOvers)) {
+  errors.push('daily_overs.json must be a JSON object mapping ISO dates to 6-question ID arrays.');
+} else {
+  const dateEntries = Object.entries(dailyOvers);
+  if (dateEntries.length < 14) {
+    errors.push(`daily_overs.json must contain at least 14 curated dates (found ${dateEntries.length}).`);
+  }
+  for (const [dateKey, qIds] of dateEntries) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
+      errors.push(`daily_overs.json has invalid ISO date key "${dateKey}".`);
+    }
+    if (!Array.isArray(qIds) || qIds.length !== 6) {
+      errors.push(`daily_overs.json[${dateKey}] must contain exactly 6 question IDs.`);
+      continue;
+    }
+    const uniqueIds = new Set(qIds);
+    if (uniqueIds.size !== 6) {
+      errors.push(`daily_overs.json[${dateKey}] contains duplicate question IDs.`);
+    }
+    for (const qId of qIds) {
+      if (!seenQuestionIds.has(qId)) {
+        errors.push(`daily_overs.json[${dateKey}] references unknown question ID "${qId}".`);
+      }
     }
   }
 }
@@ -116,5 +172,5 @@ if (errors.length > 0) {
 }
 
 console.log(
-  `Data validation passed: ${entities.length} entities, ${questions.length} questions, all tiers & references verified.`
+  `Data validation passed: ${entities.length} entities, ${questions.length} questions (${difficultyCounts.easy} easy / ${difficultyCounts.medium} medium / ${difficultyCounts.hard} hard), ${Object.keys(dailyOvers).length} curated daily overs verified.`
 );

@@ -56,15 +56,31 @@ void testDamerauAndBKTree() {
   std::cout << "[PASS] Damerau-Levenshtein & BK-Tree lookups\n";
 }
 
-void testDailyDeterminismAndTiers(const std::string& entitiesJson, const std::string& questionsJson) {
+void testDailyDeterminismAndTiers(const std::string& entitiesJson,
+                                  const std::string& questionsJson,
+                                  const std::string& dailyOversJson) {
   GameEngine e1;
   GameEngine e2;
-  assert(e1.init(entitiesJson, questionsJson));
-  assert(e2.init(entitiesJson, questionsJson));
+  assert(e1.init(entitiesJson, questionsJson, dailyOversJson));
+  assert(e2.init(entitiesJson, questionsJson, dailyOversJson));
   assert(e1.entityCount() >= 100);
-  assert(e1.questionCount() >= 21);
+  assert(e1.questionCount() >= 24);
   assert(e1.bkTreeSize() > 200);
 
+  // Curated date lookup in daily_overs.json
+  const auto curatedDaily = nlohmann::json::parse(dailyOversJson);
+  const auto expectedDec07 = curatedDaily.at("2026-12-07").get<std::vector<std::string>>();
+  e1.startDailyOver(2026, 12, 7);
+  e2.startDailyOver(2026, 12, 7);
+  const auto curatedSnap1 = e1.getGameState();
+  const auto curatedSnap2 = e2.getGameState();
+  assert(curatedSnap1.mode == "DAILY_OVER");
+  assert(curatedSnap1.difficulty == "medium");
+  assert(curatedSnap1.timeLimitSeconds == 25);
+  assert(curatedSnap1.questionIds == expectedDec07);
+  assert(curatedSnap1.questionIds == curatedSnap2.questionIds);
+
+  // PRNG fallback for unmapped dates
   e1.startDailyOver(2026, 12, 4);
   e2.startDailyOver(2026, 12, 4);
   const auto s1 = e1.getGameState();
@@ -75,7 +91,7 @@ void testDailyDeterminismAndTiers(const std::string& entitiesJson, const std::st
   assert(s1.questionIds == s2.questionIds);
 
   GameEngine e3;
-  assert(e3.init(entitiesJson, questionsJson));
+  assert(e3.init(entitiesJson, questionsJson, dailyOversJson));
   e3.startDailyOver(2026, 12, 5);
   assert(e3.getGameState().questionIds != s1.questionIds);
 
@@ -85,7 +101,7 @@ void testDailyDeterminismAndTiers(const std::string& entitiesJson, const std::st
   assert(tierLabelForRuns(3) == "All-Run Three");
   assert(tierLabelForRuns(4) == "Vintage Cut");
   assert(tierLabelForRuns(6) == "Out of the Park");
-  std::cout << "[PASS] Deterministic daily seeding & cricket tier labels\n";
+  std::cout << "[PASS] Curated daily lookup, PRNG fallback & cricket tier labels\n";
 }
 
 void testResolutionPipeline(const std::string& entitiesJson) {
@@ -109,7 +125,7 @@ void testResolutionPipeline(const std::string& entitiesJson) {
   });
 
   GameEngine engine;
-  assert(engine.init(entitiesJson, testQs.dump()));
+  assert(engine.init(entitiesJson, testQs.dump(), "{}"));
   // Override via deterministic seed or test directly with endless if 6 exact questions -> note selectDiverseOverIds shuffles!
   // Let's test single-question pools or check active question dynamically per ball!
   engine.startDailyOver(2026, 12, 4);
@@ -125,7 +141,7 @@ void testResolutionPipeline(const std::string& entitiesJson) {
       single.push_back(std::move(copy));
     }
     GameEngine ge;
-    assert(ge.init(entitiesJson, single.dump()));
+    assert(ge.init(entitiesJson, single.dump(), "{}"));
     ge.startDailyOver(2026, 12, 4);
     return ge;
   };
@@ -283,13 +299,18 @@ void testResolutionPipeline(const std::string& entitiesJson) {
   std::cout << "[PASS] Multi-stage entity resolution, typos, fan slang & guards\n";
 }
 
-void testStateMachineOverLifecycle(const std::string& entitiesJson, const std::string& questionsJson) {
+void testStateMachineOverLifecycle(const std::string& entitiesJson,
+                                   const std::string& questionsJson,
+                                   const std::string& dailyOversJson) {
   GameEngine engine;
-  assert(engine.init(entitiesJson, questionsJson));
-  engine.startEndlessNets(42);
+  assert(engine.init(entitiesJson, questionsJson, dailyOversJson));
+  engine.startEndlessNets(42, "medium");
 
   auto snap = engine.getGameState();
   assert(snap.mode == "ENDLESS_NETS");
+  assert(snap.difficulty == "medium");
+  assert(snap.timeLimitSeconds == 25);
+  assert(snap.seed == 42u);
   assert(!snap.isOverComplete);
   assert(snap.questionIds.size() == 6);
 
@@ -297,6 +318,8 @@ void testStateMachineOverLifecycle(const std::string& entitiesJson, const std::s
   for (int i = 0; i < 6; ++i) {
     auto gems = engine.getMissedSixers(i);
     assert(gems.size() >= 2);
+    auto hint = engine.getDrsHint(i);
+    assert(hint.size() >= 12);
     auto res = (i % 2 == 0) ? engine.recordTimeout() : engine.recordSkip();
     assert(res.runs == 0);
     assert(res.tierLabel == "Clean Bowled");
@@ -304,6 +327,8 @@ void testStateMachineOverLifecycle(const std::string& entitiesJson, const std::s
     bool hasMore = engine.nextBall();
     assert(hasMore == (i < 5));
   }
+  assert(engine.getDrsHint(-1).empty());
+  assert(engine.getDrsHint(6).empty());
 
   snap = engine.getGameState();
   assert(snap.isOverComplete);
@@ -315,8 +340,8 @@ void testStateMachineOverLifecycle(const std::string& entitiesJson, const std::s
 
   // Test restoreDailyOver persistence
   GameEngine restored;
-  assert(restored.init(entitiesJson, questionsJson));
-  restored.startDailyOver(2026, 12, 4);
+  assert(restored.init(entitiesJson, questionsJson, dailyOversJson));
+  restored.startDailyOver(2026, 12, 7);
   const auto dailyQ0 = restored.getGameState().questionIds[0];
   nlohmann::json saved = nlohmann::json::array({
       {
@@ -329,14 +354,112 @@ void testStateMachineOverLifecycle(const std::string& entitiesJson, const std::s
           {"reason", "answered"},
       },
   });
-  assert(restored.restoreDailyOver(2026, 12, 4, saved.dump()));
+  assert(restored.restoreDailyOver(2026, 12, 7, saved.dump()));
   auto rSnap = restored.getGameState();
   assert(rSnap.results.size() == 1);
   assert(rSnap.totalRuns == 6);
   assert(rSnap.currentBallIndex == 1);
   assert(!rSnap.isOverComplete);
 
-  std::cout << "[PASS] 6-ball over lifecycle, missed sixers & state restoration\n";
+  std::cout << "[PASS] 6-ball over lifecycle, DRS hints, missed sixers & state restoration\n";
+}
+
+void testDifficultyModesAndSeedDeterminism(const std::string& entitiesJson,
+                                           const std::string& questionsJson,
+                                           const std::string& dailyOversJson) {
+  auto allQuestions = nlohmann::json::parse(questionsJson);
+  std::unordered_map<std::string, std::string> diffMap;
+  for (const auto& q : allQuestions) {
+    diffMap[q.at("id").get<std::string>()] = q.at("difficulty").get<std::string>();
+  }
+
+  GameEngine easyEng;
+  GameEngine hardEng;
+  assert(easyEng.init(entitiesJson, questionsJson, dailyOversJson));
+  assert(hardEng.init(entitiesJson, questionsJson, dailyOversJson));
+
+  // Verify difficulty pool filtering and time limits
+  easyEng.startEndlessNets(10101u, "easy");
+  auto easySnap = easyEng.getGameState();
+  assert(easySnap.difficulty == "easy");
+  assert(easySnap.timeLimitSeconds == 30);
+  assert(easySnap.questionIds.size() == 6);
+  for (const auto& qId : easySnap.questionIds) {
+    assert(diffMap[qId] == "easy");
+  }
+
+  hardEng.startEndlessNets(10101u, "hard");
+  auto hardSnap = hardEng.getGameState();
+  assert(hardSnap.difficulty == "hard");
+  assert(hardSnap.timeLimitSeconds == 15);
+  assert(hardSnap.questionIds.size() == 6);
+  for (const auto& qId : hardSnap.questionIds) {
+    assert(diffMap[qId] == "hard");
+  }
+
+  // Deterministic seeded matches regardless of prior engine history
+  GameEngine host;
+  GameEngine challenger;
+  assert(host.init(entitiesJson, questionsJson, dailyOversJson));
+  assert(challenger.init(entitiesJson, questionsJson, dailyOversJson));
+
+  host.startDailyOver(2026, 12, 7);
+  challenger.startEndlessNets(99999u, "easy");
+
+  host.startEndlessNets(777888u, "hard");
+  challenger.startEndlessNets(777888u, "hard");
+  assert(host.getGameState().questionIds == challenger.getGameState().questionIds);
+
+  // Verify difficulty-scaled BK-Tree fuzzy tolerances on controlled single-question pools
+  auto pickQuestion = [&](const std::string& id) {
+    for (const auto& q : allQuestions) {
+      if (q.at("id") == id) return q;
+    }
+    assert(false && "Requested question missing");
+    return nlohmann::json{};
+  };
+
+  auto makePool = [&](const std::string& qId, const std::string& difficulty) {
+    nlohmann::json arr = nlohmann::json::array();
+    auto base = pickQuestion(qId);
+    for (int i = 0; i < 6; ++i) {
+      auto copy = base;
+      copy["id"] = qId + "_" + std::to_string(i);
+      arr.push_back(std::move(copy));
+    }
+    GameEngine ge;
+    assert(ge.init(entitiesJson, arr.dump(), "{}"));
+    ge.startEndlessNets(12345u, difficulty);
+    return ge;
+  };
+
+  // Easy generous tolerance: "dveilier" (8 chars, edit dist 3 from "devilliers") passes Easy, rejected by Medium/Hard
+  {
+    auto geEasy = makePool("q_wk_captains", "easy");
+    auto geMed = makePool("q_wk_captains", "medium");
+    auto geHard = makePool("q_wk_captains", "hard");
+
+    auto hitEasy = geEasy.submitAnswer("dveilier");
+    assert(hitEasy.status == "VALID");
+    assert(hitEasy.canonicalName == "AB de Villiers");
+    assert(hitEasy.wasAutoCorrected == true);
+
+    assert(geMed.submitAnswer("dveilier").status == "NOT_FOUND");
+    assert(geHard.submitAnswer("dveilier").status == "NOT_FOUND");
+  }
+
+  // Hard strict tolerance: "murlidaran" (dist 3 on 10+ chars) passes Medium, rejected by Hard (max 2 for 8+ chars)
+  {
+    auto geMed = makePool("q_500_test_wickets", "medium");
+    auto geHard = makePool("q_500_test_wickets", "hard");
+
+    assert(geMed.submitAnswer("murlidaran").status == "VALID");
+    assert(geHard.submitAnswer("murlidaran").status == "NOT_FOUND");
+    // Hard still accepts distance 2 for 8+ chars ("muralidaran" -> "muralitharan")
+    assert(geHard.submitAnswer("muralidaran").status == "VALID");
+  }
+
+  std::cout << "[PASS] Difficulty filtering, BK-Tree scaling & seeded multiplayer determinism\n";
 }
 
 }  // namespace
@@ -344,12 +467,14 @@ void testStateMachineOverLifecycle(const std::string& entitiesJson, const std::s
 int main() {
   const std::string entitiesJson = readFile("src/data/entities.json");
   const std::string questionsJson = readFile("src/data/questions.json");
+  const std::string dailyOversJson = readFile("src/data/daily_overs.json");
 
   testNormalizer();
   testDamerauAndBKTree();
-  testDailyDeterminismAndTiers(entitiesJson, questionsJson);
+  testDailyDeterminismAndTiers(entitiesJson, questionsJson, dailyOversJson);
   testResolutionPipeline(entitiesJson);
-  testStateMachineOverLifecycle(entitiesJson, questionsJson);
+  testStateMachineOverLifecycle(entitiesJson, questionsJson, dailyOversJson);
+  testDifficultyModesAndSeedDeterminism(entitiesJson, questionsJson, dailyOversJson);
 
   std::cout << "All C++20 engine tests passed!\n";
   return 0;

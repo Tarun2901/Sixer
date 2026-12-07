@@ -10,6 +10,29 @@ export type CricketTierLabel =
 
 export type GameMode = 'DAILY_OVER' | 'ENDLESS_NETS';
 
+export type DifficultyMode = 'easy' | 'medium' | 'hard';
+
+export const DIFFICULTY_META: Record<
+  DifficultyMode,
+  { label: string; seconds: number; description: string }
+> = {
+  easy: {
+    label: 'Powerplay',
+    seconds: 30,
+    description: '30s clock, accessible pool, generous spelling tolerance',
+  },
+  medium: {
+    label: 'ODI',
+    seconds: 25,
+    description: '25s clock, balanced pool, standard spelling tolerance',
+  },
+  hard: {
+    label: 'Test Match',
+    seconds: 15,
+    description: '15s clock, deep-cut pool, strict spelling tolerance',
+  },
+};
+
 export type SubmitStatus =
   | 'VALID'
   | 'ALREADY_USED'
@@ -53,6 +76,9 @@ export interface MissedSixer {
 
 export interface GameStateSnapshot {
   mode: GameMode;
+  difficulty: DifficultyMode;
+  timeLimitSeconds: number;
+  seed: number;
   dateKey: string;
   overNumber: number;
   currentBallIndex: number;
@@ -69,12 +95,42 @@ export interface GameStateSnapshot {
 }
 
 export interface PlayerStats {
+  deviceId: string;
   dailyOversPlayed: number;
   dailyBestScore: number;
+  totalOversPlayed: number;
+  totalBallsPlayed: number;
   totalSixes: number;
   totalRuns: number;
   currentDailyStreak: number;
+  bestDailyStreak: number;
   lastDailyDateKey: string | null;
+}
+
+export interface ChallengePayload {
+  seed: number;
+  diff: DifficultyMode;
+  rivalScore: number;
+  rivalBalls: number[];
+}
+
+export interface MultiplayerBallScore {
+  ballIndex: number;
+  runs: number;
+  tierLabel: string;
+}
+
+export interface MultiplayerPlayer {
+  playerId: string;
+  displayName: string;
+  isHost: boolean;
+  joinedAt: string;
+  balls: MultiplayerBallScore[];
+}
+
+export interface RarityStats {
+  percentage: number;
+  totalPicks: number;
 }
 
 export type StadiumSequenceKind = 'idle' | '0' | '1' | '2' | '3' | '4' | '6';

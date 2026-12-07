@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -30,12 +31,14 @@ struct QuestionAnswer {
   int runs = 0;
   std::string tierLabel;
   std::string fact;
+  std::string hint;
 };
 
 struct CricketQuestion {
   std::string id;
   std::string prompt;
   std::string category;
+  std::string difficulty = "medium";
   std::unordered_map<std::string, QuestionAnswer> answers;
   std::vector<std::string> answerOrder;
 };
@@ -80,6 +83,9 @@ struct RankInfo {
 
 struct GameStateSnapshot {
   std::string mode;
+  std::string difficulty = "medium";
+  int timeLimitSeconds = 25;
+  uint32_t seed = 0;
   std::string dateKey;
   int overNumber = 1;
   int currentBallIndex = 0;

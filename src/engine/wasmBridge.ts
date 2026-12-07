@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import dailyOversData from '../data/daily_overs.json';
 import entitiesData from '../data/entities.json';
 import questionsData from '../data/questions.json';
 import createSixerEngine, {
@@ -12,6 +13,7 @@ import type {
   BallResult,
   BallRuns,
   CricketTierLabel,
+  DifficultyMode,
   GameMode,
   GameStateSnapshot,
   MissedSixer,
@@ -23,15 +25,57 @@ import type {
 
 const DAILY_STORAGE_PREFIX = 'sixer_daily_v2_';
 const STATS_STORAGE_KEY = 'sixer_stats_v2';
+const DEVICE_ID_KEY = 'sixer_device_id';
+const ROOM_SESSION_ID_KEY = 'sixer_room_session_id';
 
-const DEFAULT_STATS: PlayerStats = {
-  dailyOversPlayed: 0,
-  dailyBestScore: 0,
-  totalSixes: 0,
-  totalRuns: 0,
-  currentDailyStreak: 0,
-  lastDailyDateKey: null,
-};
+function createRandomUuid(): string {
+  return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+        const r = (Math.random() * 16) | 0;
+        const v = c === 'x' ? r : (r & 0x3) | 0x8;
+        return v.toString(16);
+      });
+}
+
+export function getOrCreateDeviceId(): string {
+  try {
+    const existing = window.localStorage.getItem(DEVICE_ID_KEY);
+    if (existing && existing.length >= 8) return existing;
+    const generated = createRandomUuid();
+    window.localStorage.setItem(DEVICE_ID_KEY, generated);
+    return generated;
+  } catch {
+    return 'local-device';
+  }
+}
+
+export function getOrCreateRoomPlayerId(): string {
+  try {
+    const existing = window.sessionStorage.getItem(ROOM_SESSION_ID_KEY);
+    if (existing && existing.length >= 8) return existing;
+    const generated = createRandomUuid();
+    window.sessionStorage.setItem(ROOM_SESSION_ID_KEY, generated);
+    return generated;
+  } catch {
+    return createRandomUuid();
+  }
+}
+
+function createDefaultStats(): PlayerStats {
+  return {
+    deviceId: getOrCreateDeviceId(),
+    dailyOversPlayed: 0,
+    dailyBestScore: 0,
+    totalOversPlayed: 0,
+    totalBallsPlayed: 0,
+    totalSixes: 0,
+    totalRuns: 0,
+    currentDailyStreak: 0,
+    bestDailyStreak: 0,
+    lastDailyDateKey: null,
+  };
+}
 
 interface PersistedDailyOver {
   dateKey: string;
@@ -79,8 +123,16 @@ function toBallResult(raw: WasmBallResult): BallResult {
 function snapshotFromWasm(raw: WasmGameStateSnapshot): GameStateSnapshot {
   const questionIds = readAndFreeVector<string>(raw.questionIds);
   const results = readAndFreeVector<WasmBallResult>(raw.results).map(toBallResult);
+  const difficulty: DifficultyMode =
+    raw.difficulty === 'easy' || raw.difficulty === 'hard' || raw.difficulty === 'medium'
+      ? raw.difficulty
+      : 'medium';
+
   return {
     mode: raw.mode === 'ENDLESS_NETS' ? 'ENDLESS_NETS' : 'DAILY_OVER',
+    difficulty,
+    timeLimitSeconds: raw.timeLimitSeconds > 0 ? raw.timeLimitSeconds : 25,
+    seed: raw.seed >>> 0,
     dateKey: raw.dateKey,
     overNumber: raw.overNumber,
     currentBallIndex: raw.currentBallIndex,
@@ -121,12 +173,23 @@ function saveDailyStorage(dateKey: string, results: BallResult[], completed: boo
 }
 
 function loadStats(): PlayerStats {
+  const base = createDefaultStats();
   try {
     const raw = window.localStorage.getItem(STATS_STORAGE_KEY);
-    if (!raw) return DEFAULT_STATS;
-    return { ...DEFAULT_STATS, ...(JSON.parse(raw) as Partial<PlayerStats>) };
+    if (!raw) return base;
+    const parsed = JSON.parse(raw) as Partial<PlayerStats>;
+    const legacyOvers = parsed.dailyOversPlayed ?? 0;
+    const currentStreak = parsed.currentDailyStreak ?? 0;
+    return {
+      ...base,
+      ...parsed,
+      deviceId: base.deviceId,
+      totalOversPlayed: parsed.totalOversPlayed ?? legacyOvers,
+      totalBallsPlayed: parsed.totalBallsPlayed ?? legacyOvers * 6,
+      bestDailyStreak: Math.max(parsed.bestDailyStreak ?? 0, currentStreak),
+    };
   } catch {
-    return DEFAULT_STATS;
+    return base;
   }
 }
 
@@ -143,21 +206,28 @@ function updateStatsOnOverComplete(
   dateKey: string
 ): PlayerStats {
   const prev = loadStats();
+  if (mode === 'DAILY_OVER' && prev.lastDailyDateKey === dateKey) {
+    return prev;
+  }
+
   const overRuns = results.reduce((sum, r) => sum + r.runs, 0);
   const overSixes = results.filter((r) => r.runs === 6).length;
 
   const next: PlayerStats = {
     ...prev,
+    totalOversPlayed: prev.totalOversPlayed + 1,
+    totalBallsPlayed: prev.totalBallsPlayed + results.length,
     totalRuns: prev.totalRuns + overRuns,
     totalSixes: prev.totalSixes + overSixes,
   };
 
-  if (mode === 'DAILY_OVER' && prev.lastDailyDateKey !== dateKey) {
+  if (mode === 'DAILY_OVER') {
     next.dailyOversPlayed = prev.dailyOversPlayed + 1;
     next.dailyBestScore = Math.max(prev.dailyBestScore, overRuns);
     next.currentDailyStreak = isPreviousCalendarDay(prev.lastDailyDateKey, dateKey)
       ? prev.currentDailyStreak + 1
       : 1;
+    next.bestDailyStreak = Math.max(prev.bestDailyStreak, next.currentDailyStreak);
     next.lastDailyDateKey = dateKey;
   }
 
@@ -175,7 +245,11 @@ async function getInitializedEngine(): Promise<WasmGameEngine> {
     sharedEnginePromise = (async () => {
       const wasmModule = await createSixerEngine();
       const engine = new wasmModule.GameEngine();
-      const ok = engine.init(JSON.stringify(entitiesData), JSON.stringify(questionsData));
+      const ok = engine.init(
+        JSON.stringify(entitiesData),
+        JSON.stringify(questionsData),
+        JSON.stringify(dailyOversData)
+      );
       if (!ok) {
         throw new Error('Failed to initialize C++ WebAssembly game engine.');
       }
@@ -194,7 +268,7 @@ async function getInitializedEngine(): Promise<WasmGameEngine> {
   return sharedEnginePromise;
 }
 
-export function useCricketEngine() {
+export function useCricketEngine(initialChallenge?: { seed: number; diff: DifficultyMode } | null) {
   const [engine, setEngine] = useState<WasmGameEngine | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [gameState, setGameState] = useState<GameStateSnapshot | null>(null);
@@ -210,6 +284,9 @@ export function useCricketEngine() {
       .then((instance) => {
         if (!active) return;
         setEngine(instance);
+        if (initialChallenge) {
+          instance.startEndlessNets(initialChallenge.seed >>> 0, initialChallenge.diff);
+        }
         const snap = snapshotFromWasm(instance.getGameState());
         setGameState(snap);
         if (snap.mode === 'DAILY_OVER' && snap.results.length >= 6) {
@@ -224,7 +301,7 @@ export function useCricketEngine() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [initialChallenge]);
 
   const syncAfterBallResolved = useCallback((instance: WasmGameEngine) => {
     const snap = snapshotFromWasm(instance.getGameState());
@@ -328,12 +405,18 @@ export function useCricketEngine() {
     setGameState(snapshotFromWasm(engine.getGameState()));
   }, [engine]);
 
-  const startEndlessNets = useCallback(() => {
-    if (!engine) return;
-    const randomSeed = Math.floor(Math.random() * 0xffffffff) >>> 0;
-    engine.startEndlessNets(randomSeed);
-    setGameState(snapshotFromWasm(engine.getGameState()));
-  }, [engine]);
+  const startEndlessNets = useCallback(
+    (difficulty: DifficultyMode = 'medium', explicitSeed?: number) => {
+      if (!engine) return;
+      const seed =
+        typeof explicitSeed === 'number'
+          ? explicitSeed >>> 0
+          : Math.floor(Math.random() * 0xffffffff) >>> 0;
+      engine.startEndlessNets(seed, difficulty);
+      setGameState(snapshotFromWasm(engine.getGameState()));
+    },
+    [engine]
+  );
 
   const getMissedSixers = useCallback(
     (ballIndex: number): MissedSixer[] => {
@@ -344,6 +427,14 @@ export function useCricketEngine() {
         canonicalName: item.canonicalName,
         fact: item.fact,
       }));
+    },
+    [engine]
+  );
+
+  const getDrsHint = useCallback(
+    (ballIndex: number): string => {
+      if (!engine) return '';
+      return engine.getDrsHint(ballIndex);
     },
     [engine]
   );
@@ -361,5 +452,6 @@ export function useCricketEngine() {
     startDailyOver,
     startEndlessNets,
     getMissedSixers,
+    getDrsHint,
   };
 }

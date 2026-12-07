@@ -79,6 +79,31 @@ inline void fisherYatesShuffle(std::vector<T>& items, DeterministicRng& rng) {
   }
 }
 
+inline void appendDiverseQuestions(
+    std::vector<const CricketQuestion*>& pool,
+    std::vector<const CricketQuestion*>& selected,
+    std::unordered_set<std::string>& usedCategories,
+    std::unordered_set<std::string>& usedIds,
+    DeterministicRng& rng) {
+  fisherYatesShuffle(pool, rng);
+
+  for (const auto* q : pool) {
+    if (selected.size() >= 6) break;
+    if (usedIds.find(q->id) != usedIds.end()) continue;
+    if (usedCategories.insert(q->category).second) {
+      usedIds.insert(q->id);
+      selected.push_back(q);
+    }
+  }
+
+  for (const auto* q : pool) {
+    if (selected.size() >= 6) break;
+    if (usedIds.insert(q->id).second) {
+      selected.push_back(q);
+    }
+  }
+}
+
 inline std::vector<std::string> selectDiverseOverIds(
     const std::vector<CricketQuestion>& allQuestions,
     uint64_t seed,
@@ -97,30 +122,49 @@ inline std::vector<std::string> selectDiverseOverIds(
   }
 
   DeterministicRng rng(seed);
-  fisherYatesShuffle(pool, rng);
-
   std::vector<const CricketQuestion*> selected;
   std::unordered_set<std::string> usedCategories;
+  std::unordered_set<std::string> usedIds;
+  appendDiverseQuestions(pool, selected, usedCategories, usedIds, rng);
 
-  for (const auto* q : pool) {
-    if (selected.size() >= 6) break;
-    if (usedCategories.insert(q->category).second) {
-      selected.push_back(q);
+  fisherYatesShuffle(selected, rng);
+
+  std::vector<std::string> ids;
+  ids.reserve(selected.size());
+  for (const auto* s : selected) {
+    ids.push_back(s->id);
+  }
+  return ids;
+}
+
+inline std::vector<std::string> selectEndlessOverIds(
+    const std::vector<CricketQuestion>& allQuestions,
+    uint64_t seed,
+    const std::string& difficulty) {
+  std::vector<const CricketQuestion*> primaryPool;
+  std::vector<const CricketQuestion*> mediumFallback;
+  std::vector<const CricketQuestion*> allPool;
+
+  for (const auto& q : allQuestions) {
+    allPool.push_back(&q);
+    if (difficulty == "medium" || q.difficulty == difficulty) {
+      primaryPool.push_back(&q);
+    } else if (q.difficulty == "medium") {
+      mediumFallback.push_back(&q);
     }
   }
 
-  for (const auto* q : pool) {
-    if (selected.size() >= 6) break;
-    bool already = false;
-    for (const auto* s : selected) {
-      if (s->id == q->id) {
-        already = true;
-        break;
-      }
-    }
-    if (!already) {
-      selected.push_back(q);
-    }
+  DeterministicRng rng(seed);
+  std::vector<const CricketQuestion*> selected;
+  std::unordered_set<std::string> usedCategories;
+  std::unordered_set<std::string> usedIds;
+
+  appendDiverseQuestions(primaryPool, selected, usedCategories, usedIds, rng);
+  if (selected.size() < 6 && !mediumFallback.empty()) {
+    appendDiverseQuestions(mediumFallback, selected, usedCategories, usedIds, rng);
+  }
+  if (selected.size() < 6) {
+    appendDiverseQuestions(allPool, selected, usedCategories, usedIds, rng);
   }
 
   fisherYatesShuffle(selected, rng);

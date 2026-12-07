@@ -1,3 +1,8 @@
+# Environment Variables (never commit secrets)
+.env
+.env.*
+!.env.example
+
 # Dependencies & Build Output
 node_modules/
 dist/

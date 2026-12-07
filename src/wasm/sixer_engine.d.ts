@@ -39,6 +39,9 @@ export interface WasmMissedSixer {
 
 export interface WasmGameStateSnapshot {
   mode: string;
+  difficulty: string;
+  timeLimitSeconds: number;
+  seed: number;
   dateKey: string;
   overNumber: number;
   currentBallIndex: number;
@@ -55,16 +58,17 @@ export interface WasmGameStateSnapshot {
 }
 
 export interface WasmGameEngine {
-  init(entitiesJson: string, questionsJson: string): boolean;
+  init(entitiesJson: string, questionsJson: string, dailyOversJson: string): boolean;
   startDailyOver(year: number, month: number, day: number): void;
   restoreDailyOver(year: number, month: number, day: number, savedResultsJson: string): boolean;
-  startEndlessNets(randomSeed: number): void;
+  startEndlessNets(randomSeed: number, difficulty: string): void;
   submitAnswer(rawInput: string): WasmSubmissionResult;
   recordTimeout(): WasmSubmissionResult;
   recordSkip(): WasmSubmissionResult;
   nextBall(): boolean;
   getGameState(): WasmGameStateSnapshot;
   getMissedSixers(ballIndex: number): WasmVector<WasmMissedSixer>;
+  getDrsHint(ballIndex: number): string;
   getShareText(): string;
   entityCount(): number;
   questionCount(): number;

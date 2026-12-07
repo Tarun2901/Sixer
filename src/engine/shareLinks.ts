@@ -1,0 +1,99 @@
+import type { DifficultyMode } from '../types';
+
+export interface ParsedChallenge extends Record<string, unknown> {
+  seed: number;
+  diff: DifficultyMode;
+  rivalScore: number;
+  rivalBalls: number[];
+}
+
+export function getShareBaseUrl(): string {
+  return `${window.location.origin}${window.location.pathname}`;
+}
+
+function toBase64Url(str: string): string {
+  const utf8 = encodeURIComponent(str).replace(/%([0-9A-F]{2})/g, (_, hex: string) =>
+    String.fromCharCode(parseInt(hex, 16))
+  );
+  return btoa(utf8).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromBase64Url(raw: string): string {
+  let b64 = raw.replace(/-/g, '+').replace(/_/g, '/');
+  while (b64.length % 4 !== 0) b64 += '=';
+  const bin = atob(b64);
+  const bytes = Array.from(bin, (ch) => `%${ch.charCodeAt(0).toString(16).padStart(2, '0')}`).join('');
+  return decodeURIComponent(bytes);
+}
+
+export function buildChallengeUrl(payload: {
+  seed: number;
+  diff: DifficultyMode;
+  rivalScore: number;
+  rivalBalls: number[];
+}): string {
+  const encoded = toBase64Url(JSON.stringify(payload));
+  return `${getShareBaseUrl()}?challenge=${encoded}`;
+}
+
+export function parseChallengeFromUrl(search: string = window.location.search): ParsedChallenge | null {
+  try {
+    const params = new URLSearchParams(search);
+    const raw = params.get('challenge');
+    if (!raw) return null;
+
+    const json = JSON.parse(fromBase64Url(raw)) as Partial<ParsedChallenge>;
+    if (!json || typeof json !== 'object') return null;
+    if (typeof json.seed !== 'number' || !Number.isFinite(json.seed)) return null;
+
+    const diff: DifficultyMode =
+      json.diff === 'easy' || json.diff === 'hard' || json.diff === 'medium' ? json.diff : 'medium';
+
+    const rivalScore =
+      typeof json.rivalScore === 'number' && Number.isFinite(json.rivalScore)
+        ? Math.max(0, Math.min(36, Math.round(json.rivalScore)))
+        : 0;
+
+    if (!Array.isArray(json.rivalBalls) || json.rivalBalls.length !== 6) return null;
+    const validRuns = new Set([0, 1, 2, 3, 4, 6]);
+    const rivalBalls = json.rivalBalls.map((r) => (typeof r === 'number' && validRuns.has(r) ? r : 0));
+
+    return {
+      seed: json.seed >>> 0,
+      diff,
+      rivalScore,
+      rivalBalls,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function buildRoomInviteUrl(roomCode: string): string {
+  return `${getShareBaseUrl()}?room=${encodeURIComponent(normalizeRoomCode(roomCode))}`;
+}
+
+export function parseRoomCodeFromUrl(search: string = window.location.search): string | null {
+  try {
+    const params = new URLSearchParams(search);
+    const raw = params.get('room');
+    if (!raw) return null;
+    const cleaned = normalizeRoomCode(raw);
+    return cleaned.length === 4 ? cleaned : null;
+  } catch {
+    return null;
+  }
+}
+
+export function normalizeRoomCode(raw: string): string {
+  return raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+}
+
+export function clearUrlQueryParams(): void {
+  try {
+    const cleanUrl = `${window.location.pathname}${window.location.hash}`;
+    window.history.replaceState({}, '', cleanUrl);
+  } catch {
+    // Ignore history API errors
+  }
+}

@@ -1,13 +1,35 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Award, Infinity as InfinityIcon, Sparkles } from 'lucide-react';
+import {
+  clearUrlQueryParams,
+  parseChallengeFromUrl,
+  parseRoomCodeFromUrl,
+} from './engine/shareLinks';
 import { soundEngine } from './engine/sound';
-import { useCricketEngine } from './engine/wasmBridge';
+import {
+  connectMultiplayerRoom,
+  generateRoomCode,
+  isSupabaseConfigured,
+  recordAnswerPick,
+  type RoomController,
+} from './engine/supabaseClient';
+import { getOrCreateRoomPlayerId, useCricketEngine } from './engine/wasmBridge';
 import { AnswerInput } from './components/AnswerInput';
 import { BroadcastHUD } from './components/BroadcastHUD';
 import { PostBallReveal } from './components/PostBallReveal';
 import { StadiumCanvas, type StadiumEvent } from './components/StadiumCanvas';
-import type { BallResult, BallRuns, GameMode, StadiumSequenceKind } from './types';
+import {
+  DIFFICULTY_META,
+  type BallResult,
+  type BallRuns,
+  type ChallengePayload,
+  type DifficultyMode,
+  type GameMode,
+  type MultiplayerPlayer,
+  type RarityStats,
+  type StadiumSequenceKind,
+} from './types';
 
 const ScorecardModal = lazy(() =>
   import('./components/ScorecardModal').then((m) => ({ default: m.ScorecardModal }))
@@ -15,12 +37,48 @@ const ScorecardModal = lazy(() =>
 const HowToPlayModal = lazy(() =>
   import('./components/HowToPlayModal').then((m) => ({ default: m.HowToPlayModal }))
 );
+const CareerStatsModal = lazy(() =>
+  import('./components/CareerStatsModal').then((m) => ({ default: m.CareerStatsModal }))
+);
+const MultiplayerModal = lazy(() =>
+  import('./components/MultiplayerModal').then((m) => ({ default: m.MultiplayerModal }))
+);
 
-const BALL_DURATION_MS = 25_000;
+const DAILY_DRS_PREFIX = 'sixer_daily_drs_';
+const DISPLAY_NAME_KEY = 'sixer_display_name';
+
+function hasUsedDailyDrs(dateKey: string): boolean {
+  try {
+    return window.localStorage.getItem(`${DAILY_DRS_PREFIX}${dateKey}`) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markDailyDrsUsed(dateKey: string): void {
+  try {
+    window.localStorage.setItem(`${DAILY_DRS_PREFIX}${dateKey}`, '1');
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function loadDisplayName(deviceId: string): string {
+  try {
+    const saved = window.localStorage.getItem(DISPLAY_NAME_KEY);
+    if (saved && saved.trim()) return saved;
+  } catch {
+    // Ignore storage errors
+  }
+  return `Batter ${deviceId.slice(0, 4).toUpperCase()}`;
+}
 
 type PlayPhase = 'playing' | 'animating' | 'reveal' | 'complete';
 
 export function App() {
+  const initialChallenge = useMemo(() => parseChallengeFromUrl(), []);
+  const initialRoomCode = useMemo(() => parseRoomCodeFromUrl(), []);
+
   const {
     ready,
     error,
@@ -34,12 +92,37 @@ export function App() {
     startDailyOver,
     startEndlessNets,
     getMissedSixers,
-  } = useCricketEngine();
+    getDrsHint,
+  } = useCricketEngine(initialChallenge);
 
   const [phase, setPhase] = useState<PlayPhase>('playing');
   const [showScorecard, setShowScorecard] = useState<boolean>(false);
   const [showHelp, setShowHelp] = useState<boolean>(false);
+  const [showCareerStats, setShowCareerStats] = useState<boolean>(false);
+  const [showMultiplayer, setShowMultiplayer] = useState<boolean>(() =>
+    Boolean(initialRoomCode && !initialChallenge)
+  );
   const [muted, setMuted] = useState<boolean>(() => soundEngine.isMuted());
+
+  const [selectedDifficulty, setSelectedDifficulty] = useState<DifficultyMode>(
+    () => initialChallenge?.diff ?? 'medium'
+  );
+  const [activeChallenge, setActiveChallenge] = useState<ChallengePayload | null>(
+    () => initialChallenge
+  );
+
+  const [drsUsedInOver, setDrsUsedInOver] = useState<boolean>(false);
+  const [activeBallHint, setActiveBallHint] = useState<string | null>(null);
+  const [freeHitPulse, setFreeHitPulse] = useState<boolean>(false);
+
+  const [displayName, setDisplayName] = useState<string>(() => loadDisplayName(stats.deviceId));
+  const roomPlayerId = useMemo(() => getOrCreateRoomPlayerId(), []);
+  const [activeRoomCode, setActiveRoomCode] = useState<string | null>(null);
+  const [isRoomHost, setIsRoomHost] = useState<boolean>(false);
+  const [roomStatus, setRoomStatus] = useState<'idle' | 'connecting' | 'connected' | 'error'>('idle');
+  const [roomError, setRoomError] = useState<string | null>(null);
+  const [roomPlayers, setRoomPlayers] = useState<MultiplayerPlayer[]>([]);
+  const roomControllerRef = useRef<RoomController | null>(null);
 
   const [inputValue, setInputValue] = useState('');
   const [feedback, setFeedback] = useState<{
@@ -48,16 +131,23 @@ export function App() {
     shakeKey: number;
   } | null>(null);
 
-  const [timeRemainingMs, setTimeRemainingMs] = useState<number>(BALL_DURATION_MS);
+  const initialDurationMs = (initialChallenge ? DIFFICULTY_META[initialChallenge.diff].seconds : 25) * 1000;
+  const [clockMaxMs, setClockMaxMs] = useState<number>(initialDurationMs);
+  const [timeRemainingMs, setTimeRemainingMs] = useState<number>(initialDurationMs);
   const [stadiumEvent, setStadiumEvent] = useState<StadiumEvent>({ id: 0, kind: 'idle' });
   const [lastRevealedResult, setLastRevealedResult] = useState<BallResult | null>(null);
+  const [lastRevealRarity, setLastRevealRarity] = useState<RarityStats | null>(null);
 
   const initializedViewRef = useRef(false);
   const eventCounterRef = useRef(1);
   const revealTimeoutRef = useRef<number | null>(null);
+  const freeHitTimeoutRef = useRef<number | null>(null);
+  const revealRequestKeyRef = useRef<string>('');
   const lastTickSecRef = useRef<number | null>(null);
-  const timerRemainingRef = useRef<number>(BALL_DURATION_MS);
+  const timerRemainingRef = useRef<number>(initialDurationMs);
   const lastFrameTimeRef = useRef<number | null>(null);
+
+  const supabaseConfigured = useMemo(() => isSupabaseConfigured(), []);
 
   const clearRevealTimer = useCallback(() => {
     if (revealTimeoutRef.current !== null) {
@@ -66,9 +156,11 @@ export function App() {
     }
   }, []);
 
-  const resetBallClock = useCallback(() => {
-    timerRemainingRef.current = BALL_DURATION_MS;
-    setTimeRemainingMs(BALL_DURATION_MS);
+  const resetBallClock = useCallback((durationMs: number) => {
+    timerRemainingRef.current = durationMs;
+    setClockMaxMs(durationMs);
+    setTimeRemainingMs(durationMs);
+    setFreeHitPulse(false);
     lastFrameTimeRef.current = performance.now();
     lastTickSecRef.current = null;
   }, []);
@@ -77,23 +169,50 @@ export function App() {
   useEffect(() => {
     if (!ready || !gameState || initializedViewRef.current) return;
     initializedViewRef.current = true;
+    const ms = gameState.timeLimitSeconds * 1000;
+    if (gameState.mode === 'DAILY_OVER') {
+      setDrsUsedInOver(hasUsedDailyDrs(gameState.dateKey));
+    } else {
+      setDrsUsedInOver(false);
+    }
+
     if (gameState.isOverComplete) {
       setPhase('complete');
       setShowScorecard(true);
+      setClockMaxMs(ms);
       setTimeRemainingMs(0);
     } else {
-      resetBallClock();
+      resetBallClock(ms);
       setPhase('playing');
     }
   }, [ready, gameState, resetBallClock]);
+
+  useEffect(() => {
+    return () => {
+      if (freeHitTimeoutRef.current !== null) {
+        window.clearTimeout(freeHitTimeoutRef.current);
+      }
+      void roomControllerRef.current?.leave();
+    };
+  }, []);
 
   const startBallRevealSequence = useCallback(
     (result: BallResult, sequenceKind: StadiumSequenceKind, revealDelayMs: number) => {
       clearRevealTimer();
       setFeedback(null);
       setInputValue('');
+      setActiveBallHint(null);
+      setLastRevealRarity(null);
       setLastRevealedResult(result);
       setPhase('animating');
+
+      if (roomControllerRef.current) {
+        void roomControllerRef.current.sendBallResult(
+          result.ballIndex,
+          result.runs,
+          result.tierLabel
+        );
+      }
 
       eventCounterRef.current += 1;
       setStadiumEvent({ id: eventCounterRef.current, kind: sequenceKind });
@@ -105,8 +224,10 @@ export function App() {
     [clearRevealTimer]
   );
 
+  const modalsOpen = showHelp || showScorecard || showCareerStats || showMultiplayer;
+
   useEffect(() => {
-    if (!ready || !gameState || phase !== 'playing' || showHelp || showScorecard || gameState.isOverComplete) {
+    if (!ready || !gameState || phase !== 'playing' || modalsOpen || gameState.isOverComplete) {
       lastFrameTimeRef.current = null;
       return;
     }
@@ -158,7 +279,7 @@ export function App() {
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [ready, gameState, phase, showHelp, showScorecard, recordTimeout, startBallRevealSequence]);
+  }, [ready, gameState, phase, modalsOpen, recordTimeout, startBallRevealSequence]);
 
   useEffect(() => {
     return () => clearRevealTimer();
@@ -181,6 +302,14 @@ export function App() {
     const runs = res.runs as Exclude<BallRuns, 0>;
     soundEngine.playBatThwack(runs);
     soundEngine.playCrowdSwell(runs);
+
+    const requestKey = `${gameState.currentQuestionId}:${res.entityId}:${gameState.currentBallIndex}`;
+    revealRequestKeyRef.current = requestKey;
+    void recordAnswerPick(gameState.currentQuestionId, res.entityId).then((rarity) => {
+      if (rarity && revealRequestKeyRef.current === requestKey) {
+        setLastRevealRarity(rarity);
+      }
+    });
 
     const delayMs = runs === 6 ? 1650 : runs === 4 ? 1400 : runs >= 2 ? 1450 : 1200;
 
@@ -230,6 +359,8 @@ export function App() {
     const hasMore = nextBall();
     setStadiumEvent((prev) => ({ id: prev.id + 1, kind: 'idle' }));
     setLastRevealedResult(null);
+    setLastRevealRarity(null);
+    setActiveBallHint(null);
     setFeedback(null);
     setInputValue('');
 
@@ -239,45 +370,183 @@ export function App() {
       return;
     }
 
-    resetBallClock();
+    const baseDurationMs = (gameState?.timeLimitSeconds ?? 25) * 1000;
+    resetBallClock(baseDurationMs);
     setPhase('playing');
-  }, [nextBall, resetBallClock]);
+  }, [nextBall, gameState, resetBallClock]);
 
-  const handlePlayEndless = useCallback(() => {
-    clearRevealTimer();
-    startEndlessNets();
-    setLastRevealedResult(null);
-    setFeedback(null);
-    setInputValue('');
-    setShowScorecard(false);
-    setStadiumEvent((prev) => ({ id: prev.id + 1, kind: 'idle' }));
-    resetBallClock();
-    setPhase('playing');
-  }, [clearRevealTimer, startEndlessNets, resetBallClock]);
+  const handlePlayEndless = useCallback(
+    (overrideDifficulty?: DifficultyMode, explicitSeed?: number, keepChallenge?: boolean) => {
+      const targetDiff = overrideDifficulty ?? selectedDifficulty;
+      if (overrideDifficulty) {
+        setSelectedDifficulty(overrideDifficulty);
+      }
+      if (!keepChallenge) {
+        setActiveChallenge(null);
+        clearUrlQueryParams();
+      }
+      clearRevealTimer();
+      startEndlessNets(targetDiff, explicitSeed);
+      setDrsUsedInOver(false);
+      setActiveBallHint(null);
+      setLastRevealRarity(null);
+      setLastRevealedResult(null);
+      setFeedback(null);
+      setInputValue('');
+      setShowScorecard(false);
+      setStadiumEvent((prev) => ({ id: prev.id + 1, kind: 'idle' }));
+      resetBallClock(DIFFICULTY_META[targetDiff].seconds * 1000);
+      setPhase('playing');
+    },
+    [selectedDifficulty, clearRevealTimer, startEndlessNets, resetBallClock]
+  );
+
+  const handleSelectDifficulty = useCallback(
+    (diff: DifficultyMode) => {
+      if (activeRoomCode) return;
+      handlePlayEndless(diff, undefined, false);
+    },
+    [activeRoomCode, handlePlayEndless]
+  );
 
   const handleSelectMode = (targetMode: GameMode) => {
     if (!gameState || targetMode === gameState.mode) return;
+    if (activeRoomCode) {
+      void roomControllerRef.current?.leave();
+      roomControllerRef.current = null;
+      setActiveRoomCode(null);
+      setRoomPlayers([]);
+      setIsRoomHost(false);
+      setRoomStatus('idle');
+    }
+    setActiveChallenge(null);
+    clearUrlQueryParams();
     clearRevealTimer();
     setFeedback(null);
     setInputValue('');
+    setActiveBallHint(null);
+    setLastRevealRarity(null);
     setLastRevealedResult(null);
     setStadiumEvent((prev) => ({ id: prev.id + 1, kind: 'idle' }));
 
     if (targetMode === 'DAILY_OVER') {
       startDailyOver();
+      const { dateKey } = gameState;
+      setDrsUsedInOver(hasUsedDailyDrs(dateKey));
       if (dailyCompleted) {
         setPhase('complete');
         setShowScorecard(true);
+        setClockMaxMs(25_000);
         setTimeRemainingMs(0);
       } else {
         setShowScorecard(false);
-        resetBallClock();
+        resetBallClock(25_000);
         setPhase('playing');
       }
     } else {
-      handlePlayEndless();
+      handlePlayEndless(selectedDifficulty, undefined, false);
     }
   };
+
+  const handleUseDrsHint = useCallback(() => {
+    if (!ready || !gameState || phase !== 'playing' || drsUsedInOver) return;
+    const hint = getDrsHint(gameState.currentBallIndex);
+    setActiveBallHint(hint || 'Look past obvious superstars for an era or country specialist.');
+    setDrsUsedInOver(true);
+    if (gameState.mode === 'DAILY_OVER') {
+      markDailyDrsUsed(gameState.dateKey);
+    }
+  }, [ready, gameState, phase, drsUsedInOver, getDrsHint]);
+
+  const handleUseDrsFreeHit = useCallback(() => {
+    if (!ready || !gameState || phase !== 'playing' || drsUsedInOver) return;
+    const boostedMs = timerRemainingRef.current + 10_000;
+    timerRemainingRef.current = boostedMs;
+    setClockMaxMs((prev) => Math.max(prev, boostedMs));
+    setTimeRemainingMs(boostedMs);
+    lastTickSecRef.current = null;
+    setFreeHitPulse(true);
+    if (freeHitTimeoutRef.current !== null) {
+      window.clearTimeout(freeHitTimeoutRef.current);
+    }
+    freeHitTimeoutRef.current = window.setTimeout(() => {
+      setFreeHitPulse(false);
+    }, 1500);
+
+    setDrsUsedInOver(true);
+    if (gameState.mode === 'DAILY_OVER') {
+      markDailyDrsUsed(gameState.dateKey);
+    }
+  }, [ready, gameState, phase, drsUsedInOver]);
+
+  const handleDisplayNameChange = useCallback((name: string) => {
+    setDisplayName(name);
+    try {
+      window.localStorage.setItem(DISPLAY_NAME_KEY, name);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const connectToRoom = useCallback(
+    (code: string, host: boolean) => {
+      void roomControllerRef.current?.leave();
+      setActiveRoomCode(code);
+      setIsRoomHost(host);
+      setRoomError(null);
+
+      const controller = connectMultiplayerRoom({
+        roomCode: code,
+        playerId: roomPlayerId,
+        displayName: displayName.trim() || 'Batter',
+        isHost: host,
+        onPlayersChange: setRoomPlayers,
+        onStartMatch: ({ seed, difficulty }) => {
+          setShowMultiplayer(false);
+          handlePlayEndless(difficulty, seed, false);
+        },
+        onBallResult: () => {
+          // Player scoreboard state syncs via presence update callback
+        },
+        onStatusChange: (status, errMsg) => {
+          setRoomStatus(status);
+          if (errMsg) setRoomError(errMsg);
+        },
+      });
+      roomControllerRef.current = controller;
+    },
+    [roomPlayerId, displayName, handlePlayEndless]
+  );
+
+  const handleCreateRoom = useCallback(() => {
+    const code = generateRoomCode();
+    connectToRoom(code, true);
+  }, [connectToRoom]);
+
+  const handleJoinRoom = useCallback(
+    (code: string) => {
+      if (code.length !== 4) return;
+      connectToRoom(code, false);
+    },
+    [connectToRoom]
+  );
+
+  const handleStartRoomMatch = useCallback(() => {
+    if (!roomControllerRef.current) return;
+    const matchSeed = Math.floor(Math.random() * 0xffffffff) >>> 0;
+    void roomControllerRef.current.sendStartMatch(matchSeed, selectedDifficulty);
+  }, [selectedDifficulty]);
+
+  const handleLeaveRoom = useCallback(() => {
+    void roomControllerRef.current?.leave();
+    roomControllerRef.current = null;
+    setActiveRoomCode(null);
+    setIsRoomHost(false);
+    setRoomStatus('idle');
+    setRoomError(null);
+    setRoomPlayers([]);
+    clearUrlQueryParams();
+  }, []);
 
   const handleToggleMute = () => {
     setMuted(soundEngine.toggleMute());
@@ -325,6 +594,9 @@ export function App() {
     <div className="min-h-dvh lg:h-dvh lg:overflow-hidden stadium-backdrop flex flex-col justify-between relative text-slate-100">
       <BroadcastHUD
         mode={gameState.mode}
+        difficulty={gameState.difficulty}
+        selectedDifficulty={selectedDifficulty}
+        onSelectDifficulty={handleSelectDifficulty}
         dailyOverNumber={gameState.overNumber || 1}
         dailyCompleted={dailyCompleted}
         onSelectMode={handleSelectMode}
@@ -333,11 +605,18 @@ export function App() {
         timeRemainingMs={
           phase === 'playing' ? timeRemainingMs : gameState.isOverComplete ? 0 : timeRemainingMs
         }
-        maxTimeMs={BALL_DURATION_MS}
-        isTimerActive={phase === 'playing' && !showHelp && !showScorecard}
+        maxTimeMs={clockMaxMs}
+        isTimerActive={phase === 'playing' && !modalsOpen}
         isBallActive={phase === 'playing'}
+        freeHitPulse={freeHitPulse}
+        activeChallenge={activeChallenge}
+        activeRoomCode={activeRoomCode}
+        roomPlayers={roomPlayers}
+        currentPlayerId={roomPlayerId}
         muted={muted}
         onToggleMute={handleToggleMute}
+        onOpenCareerStats={() => setShowCareerStats(true)}
+        onOpenMultiplayer={() => setShowMultiplayer(true)}
         onOpenHelp={() => setShowHelp(true)}
         onOpenScorecard={() => setShowScorecard(true)}
         isOverComplete={gameState.isOverComplete}
@@ -381,6 +660,7 @@ export function App() {
             result={lastRevealedResult}
             isLastBall={gameState.results.length >= 6}
             sampleGem={missedSampleGem}
+            rarity={lastRevealRarity}
             onNext={handleNextBall}
           />
         ) : phase === 'complete' ? (
@@ -408,7 +688,7 @@ export function App() {
                 </button>
                 <button
                   type="button"
-                  onClick={handlePlayEndless}
+                  onClick={() => handlePlayEndless()}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl font-display font-bold text-xs sm:text-sm bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 hover:brightness-110 transition cursor-pointer"
                 >
                   <InfinityIcon className="w-4 h-4" />
@@ -428,7 +708,11 @@ export function App() {
             onSubmit={handleSubmitAnswer}
             onLeaveBall={handleLeaveBall}
             disabled={phase !== 'playing'}
-            shouldAutofocus={phase === 'playing' && !showHelp && !showScorecard}
+            shouldAutofocus={phase === 'playing' && !modalsOpen}
+            drsAvailable={!drsUsedInOver}
+            activeHint={activeBallHint}
+            onUseDrsHint={handleUseDrsHint}
+            onUseDrsFreeHit={handleUseDrsFreeHit}
             feedback={feedback}
           />
         )}
@@ -440,9 +724,41 @@ export function App() {
             <ScorecardModal
               gameState={gameState}
               stats={stats}
+              activeChallenge={activeChallenge}
+              roomPlayers={roomPlayers}
+              currentPlayerId={roomPlayerId}
               getMissedSixers={getMissedSixers}
-              onPlayEndless={handlePlayEndless}
+              onPlayEndless={() => handlePlayEndless()}
               onClose={() => setShowScorecard(false)}
+            />
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {showCareerStats && (
+            <CareerStatsModal stats={stats} onClose={() => setShowCareerStats(false)} />
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {showMultiplayer && (
+            <MultiplayerModal
+              supabaseConfigured={supabaseConfigured}
+              displayName={displayName}
+              onDisplayNameChange={handleDisplayNameChange}
+              activeRoomCode={activeRoomCode}
+              isHost={isRoomHost}
+              connectionStatus={roomStatus}
+              connectionError={roomError}
+              players={roomPlayers}
+              initialJoinCode={initialRoomCode}
+              selectedDifficulty={selectedDifficulty}
+              onSelectDifficulty={setSelectedDifficulty}
+              onCreateRoom={handleCreateRoom}
+              onJoinRoom={handleJoinRoom}
+              onStartMatch={handleStartRoomMatch}
+              onLeaveRoom={handleLeaveRoom}
+              onClose={() => setShowMultiplayer(false)}
             />
           )}
         </AnimatePresence>

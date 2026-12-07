@@ -37,6 +37,9 @@ EMSCRIPTEN_BINDINGS(sixer_engine) {
 
   value_object<sixer::GameStateSnapshot>("GameStateSnapshot")
       .field("mode", &sixer::GameStateSnapshot::mode)
+      .field("difficulty", &sixer::GameStateSnapshot::difficulty)
+      .field("timeLimitSeconds", &sixer::GameStateSnapshot::timeLimitSeconds)
+      .field("seed", &sixer::GameStateSnapshot::seed)
       .field("dateKey", &sixer::GameStateSnapshot::dateKey)
       .field("overNumber", &sixer::GameStateSnapshot::overNumber)
       .field("currentBallIndex", &sixer::GameStateSnapshot::currentBallIndex)
@@ -67,6 +70,7 @@ EMSCRIPTEN_BINDINGS(sixer_engine) {
       .function("nextBall", &sixer::GameEngine::nextBall)
       .function("getGameState", &sixer::GameEngine::getGameState)
       .function("getMissedSixers", &sixer::GameEngine::getMissedSixers)
+      .function("getDrsHint", &sixer::GameEngine::getDrsHint)
       .function("getShareText", &sixer::GameEngine::getShareText)
       .function("entityCount", &sixer::GameEngine::entityCount)
       .function("questionCount", &sixer::GameEngine::questionCount)

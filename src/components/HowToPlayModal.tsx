@@ -37,8 +37,8 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ onClose }) => {
         </div>
 
         <p className="text-sm text-slate-300 leading-relaxed mb-4">
-          Think outside the obvious. Each match is a <strong className="text-white">6-ball over</strong> with{' '}
-          <strong className="text-emerald-300">25 seconds per ball</strong>. Obvious answers only score 1 run. The rarer your valid cricket answer, the bigger your shot!
+          Think outside the obvious. Each match is a <strong className="text-white">6-ball over</strong>{' '}
+          (25s Daily Over, or pick Powerplay 30s, ODI 25s, or Test Match 15s in Endless Nets). Obvious answers score 1 run; rarer cricket lore clears the rope for six!
         </p>
 
         <div className="space-y-2 mb-5">
@@ -60,9 +60,16 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ onClose }) => {
           ))}
         </div>
 
-        <div className="rounded-xl bg-cyan-500/10 border border-cyan-400/25 p-3 text-xs text-cyan-100 leading-relaxed mb-5">
-          <strong className="text-cyan-300">Forgiving Scorekeeper:</strong> Fan nicknames (
-          <code>Thala</code>, <code>Chepauk</code>, <code>Koach</code>, <code>MCG</code>), unambiguous surnames, and minor typos automatically resolve via our WebAssembly BK-Tree engine. Invalid guesses keep the ball alive while time remains.
+        <div className="rounded-xl bg-cyan-500/10 border border-cyan-400/25 p-3 text-xs text-cyan-100 leading-relaxed mb-5 space-y-1.5">
+          <div>
+            <strong className="text-cyan-300">Forgiving Scorekeeper:</strong> Fan nicknames (
+            <code>Thala</code>, <code>Chepauk</code>, <code>Koach</code>, <code>MCG</code>), unambiguous surnames, and minor typos automatically resolve via our WebAssembly BK-Tree engine. Invalid guesses keep the ball alive while time remains.
+          </div>
+          <div>
+            <strong className="text-purple-200">1 DRS Review per Over:</strong> Spend your tactical review on either a{' '}
+            <strong className="text-white">Third Umpire Hint</strong> (era/country clue for a 4 or 6) or a{' '}
+            <strong className="text-cyan-200">Free Hit (+10s)</strong> clock boost.
+          </div>
         </div>
 
         <button

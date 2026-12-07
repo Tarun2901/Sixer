@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { CornerDownLeft, Flag, Sparkles } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { CornerDownLeft, Eye, Flag, ShieldCheck, Sparkles, Timer } from 'lucide-react';
 
 interface AnswerInputProps {
   value: string;
@@ -8,6 +8,10 @@ interface AnswerInputProps {
   onLeaveBall: () => void;
   disabled: boolean;
   shouldAutofocus: boolean;
+  drsAvailable: boolean;
+  activeHint: string | null;
+  onUseDrsHint: () => void;
+  onUseDrsFreeHit: () => void;
   feedback: {
     text: string;
     tone: 'error' | 'hint';
@@ -22,9 +26,14 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
   onLeaveBall,
   disabled,
   shouldAutofocus,
+  drsAvailable,
+  activeHint,
+  onUseDrsHint,
+  onUseDrsFreeHit,
   feedback,
 }) => {
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const [drsOpen, setDrsOpen] = useState(false);
 
   useEffect(() => {
     if (shouldAutofocus && !disabled) {
@@ -35,6 +44,12 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
     }
   }, [shouldAutofocus, disabled]);
 
+  useEffect(() => {
+    if (!drsAvailable || disabled) {
+      setDrsOpen(false);
+    }
+  }, [drsAvailable, disabled]);
+
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!disabled) {
@@ -44,20 +59,84 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
 
   return (
     <div className="w-full max-w-3xl mx-auto px-3 sm:px-6 pb-3 sm:pb-4 shrink-0 z-20">
+      {/* DRS tactical choice drawer + Third Umpire Hint toast */}
+      {(drsOpen || activeHint) && !disabled && (
+        <div className="mb-2 flex flex-wrap items-center justify-center gap-2">
+          {activeHint && (
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-medium bg-purple-500/20 border border-purple-400/50 text-purple-100 backdrop-blur-md shadow-[0_0_20px_rgba(168,85,247,0.25)]">
+              <Eye className="w-3.5 h-3.5 text-purple-300 shrink-0" />
+              <span>
+                <strong className="text-purple-200">Third Umpire Hint:</strong> {activeHint}
+              </span>
+            </div>
+          )}
+
+          {drsOpen && drsAvailable && (
+            <div className="inline-flex flex-wrap items-center justify-center gap-2 px-2.5 py-1.5 rounded-2xl bg-slate-900/90 border border-cyan-400/40 backdrop-blur-md shadow-[0_10px_30px_rgba(0,0,0,0.65)]">
+              <button
+                type="button"
+                onClick={() => {
+                  setDrsOpen(false);
+                  onUseDrsHint();
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-purple-500/20 border border-purple-400/50 text-purple-200 hover:bg-purple-500/30 transition cursor-pointer"
+              >
+                <Eye className="w-3.5 h-3.5" />
+                <span>Third Umpire Hint</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDrsOpen(false);
+                  onUseDrsFreeHit();
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-cyan-500/20 border border-cyan-400/55 text-cyan-200 hover:bg-cyan-500/30 transition cursor-pointer"
+              >
+                <Timer className="w-3.5 h-3.5" />
+                <span>Free Hit (+10s)</span>
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Inline validation / out-of-prompt feedback pill */}
-      <div className="min-h-[26px] mb-1.5 flex items-center justify-center">
-        {feedback && (
-          <div
-            key={feedback.shakeKey}
-            className={`animate-shake inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border backdrop-blur-md ${
-              feedback.tone === 'hint'
-                ? 'bg-amber-500/15 border-amber-400/45 text-amber-200'
-                : 'bg-rose-500/15 border-rose-400/45 text-rose-200'
+      <div className="min-h-[26px] mb-1.5 flex items-center justify-between gap-2">
+        <div className="flex-1 flex items-center justify-center">
+          {feedback && (
+            <div
+              key={feedback.shakeKey}
+              className={`animate-shake inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border backdrop-blur-md ${
+                feedback.tone === 'hint'
+                  ? 'bg-amber-500/15 border-amber-400/45 text-amber-200'
+                  : 'bg-rose-500/15 border-rose-400/45 text-rose-200'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5 shrink-0" />
+              <span>{feedback.text}</span>
+            </div>
+          )}
+        </div>
+
+        {!disabled && (
+          <button
+            type="button"
+            onClick={() => setDrsOpen((prev) => !prev)}
+            disabled={!drsAvailable}
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-display font-semibold border transition shrink-0 ${
+              drsAvailable
+                ? 'bg-cyan-500/15 border-cyan-400/45 text-cyan-200 hover:bg-cyan-500/25 cursor-pointer shadow-[0_0_14px_rgba(6,182,212,0.2)]'
+                : 'bg-slate-900/70 border-white/10 text-slate-500 cursor-not-allowed'
             }`}
+            title={
+              drsAvailable
+                ? 'Use your 1 DRS Review per over (Hint or +10s Free Hit)'
+                : 'DRS Review already used this over'
+            }
           >
-            <Sparkles className="w-3.5 h-3.5 shrink-0" />
-            <span>{feedback.text}</span>
-          </div>
+            <ShieldCheck className="w-3.5 h-3.5" />
+            <span>{drsAvailable ? 'DRS Review (1)' : 'DRS Used'}</span>
+          </button>
         )}
       </div>
 

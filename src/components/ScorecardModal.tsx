@@ -1,11 +1,34 @@
 import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Award, Check, ChevronDown, ChevronUp, Flame, Infinity as InfinityIcon, Share2, Sparkles, X } from 'lucide-react';
-import type { GameStateSnapshot, MissedSixer, PlayerStats } from '../types';
+import {
+  Award,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Flame,
+  Infinity as InfinityIcon,
+  Share2,
+  Sparkles,
+  Swords,
+  Trophy,
+  X,
+} from 'lucide-react';
+import { buildChallengeUrl } from '../engine/shareLinks';
+import {
+  DIFFICULTY_META,
+  type ChallengePayload,
+  type GameStateSnapshot,
+  type MissedSixer,
+  type MultiplayerPlayer,
+  type PlayerStats,
+} from '../types';
 
 interface ScorecardModalProps {
   gameState: GameStateSnapshot;
   stats: PlayerStats;
+  activeChallenge: ChallengePayload | null;
+  roomPlayers: MultiplayerPlayer[];
+  currentPlayerId: string;
   getMissedSixers: (ballIndex: number) => MissedSixer[];
   onPlayEndless: () => void;
   onClose: () => void;
@@ -23,37 +46,86 @@ const RANK_BADGE_STYLES: Record<string, string> = {
 export const ScorecardModal: React.FC<ScorecardModalProps> = ({
   gameState,
   stats,
+  activeChallenge,
+  roomPlayers,
+  currentPlayerId,
   getMissedSixers,
   onPlayEndless,
   onClose,
 }) => {
   const [expandedBall, setExpandedBall] = useState<number | null>(0);
   const [copied, setCopied] = useState(false);
+  const [copiedChallenge, setCopiedChallenge] = useState(false);
 
-  const { mode, overNumber, results, totalRuns, rankTitle, rankSubtitle, shareText } = gameState;
+  const { mode, difficulty, seed, overNumber, results, totalRuns, rankTitle, rankSubtitle, shareText } = gameState;
   const sixesCount = results.filter((r) => r.runs === 6).length;
   const strikeRate = results.length > 0 ? ((totalRuns / results.length) * 100).toFixed(1) : '0.0';
   const badgeStyle = RANK_BADGE_STYLES[rankTitle] ?? RANK_BADGE_STYLES.Nightwatchman;
+
+  const challengeVerdict = useMemo(() => {
+    if (!activeChallenge) return null;
+    if (totalRuns > activeChallenge.rivalScore) {
+      return {
+        tag: 'WIN',
+        label: `YOU WIN BY ${totalRuns - activeChallenge.rivalScore} RUNS!`,
+        style: 'bg-emerald-500/20 border-emerald-400/55 text-emerald-200',
+      };
+    }
+    if (totalRuns < activeChallenge.rivalScore) {
+      return {
+        tag: 'LOSS',
+        label: `RIVAL WINS BY ${activeChallenge.rivalScore - totalRuns} RUNS`,
+        style: 'bg-rose-500/20 border-rose-400/55 text-rose-200',
+      };
+    }
+    return {
+      tag: 'TIE',
+      label: `MATCH TIED (${totalRuns} - ${activeChallenge.rivalScore})`,
+      style: 'bg-amber-500/20 border-amber-400/55 text-amber-200',
+    };
+  }, [activeChallenge, totalRuns]);
+
+  const sortedPodium = useMemo(() => {
+    if (roomPlayers.length === 0) return [];
+    return [...roomPlayers].sort((a, b) => {
+      const scoreA = a.balls.reduce((s, x) => s + x.runs, 0);
+      const scoreB = b.balls.reduce((s, x) => s + x.runs, 0);
+      if (scoreB !== scoreA) return scoreB - scoreA;
+      return b.balls.length - a.balls.length;
+    });
+  }, [roomPlayers]);
 
   const sixRunGemsByBall = useMemo(() => {
     return results.map((_, idx) => getMissedSixers(idx));
   }, [results, getMissedSixers]);
 
-  const handleShare = async () => {
+  const copyText = async (text: string, setFlag: React.Dispatch<React.SetStateAction<boolean>>) => {
     try {
-      await navigator.clipboard.writeText(shareText);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2600);
+      await navigator.clipboard.writeText(text);
+      setFlag(true);
+      window.setTimeout(() => setFlag(false), 2600);
     } catch {
       const el = document.createElement('textarea');
-      el.value = shareText;
+      el.value = text;
       document.body.appendChild(el);
       el.select();
       document.execCommand('copy');
       document.body.removeChild(el);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2600);
+      setFlag(true);
+      window.setTimeout(() => setFlag(false), 2600);
     }
+  };
+
+  const handleShare = () => copyText(shareText, setCopied);
+
+  const handleChallengeFriend = () => {
+    const challengeUrl = buildChallengeUrl({
+      seed,
+      diff: difficulty,
+      rivalScore: totalRuns,
+      rivalBalls: results.map((r) => r.runs),
+    });
+    copyText(challengeUrl, setCopiedChallenge);
   };
 
   return (
@@ -68,7 +140,11 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
         <div className="px-5 py-4 sm:px-7 sm:py-5 border-b border-white/10 flex items-start justify-between gap-4 bg-gradient-to-r from-emerald-500/10 via-cyan-500/5 to-purple-500/10">
           <div>
             <div className="flex items-center gap-2 text-xs font-mono-tabular uppercase tracking-widest text-slate-400">
-              <span>{mode === 'DAILY_OVER' ? `Daily Over #${overNumber}` : 'Endless Nets Over'}</span>
+              <span>
+                {mode === 'DAILY_OVER'
+                  ? `Daily Over #${overNumber}`
+                  : `Endless Nets (${DIFFICULTY_META[difficulty].label})`}
+              </span>
               <span>&bull;</span>
               <span>Innings Summary</span>
             </div>
@@ -118,6 +194,79 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-4 sm:px-7 space-y-2.5">
+          {activeChallenge && challengeVerdict && (
+            <div className={`rounded-2xl border p-4 mb-2 ${challengeVerdict.style}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                <div className="flex items-center gap-2 font-display font-bold text-sm">
+                  <Swords className="w-4 h-4" />
+                  <span>{challengeVerdict.tag}: {challengeVerdict.label}</span>
+                </div>
+                <span className="font-mono-tabular text-xs">
+                  You <strong>{totalRuns}</strong> vs Rival <strong>{activeChallenge.rivalScore}</strong>
+                </span>
+              </div>
+
+              <div className="grid grid-cols-6 gap-1.5 text-center">
+                {Array.from({ length: 6 }).map((_, idx) => {
+                  const yours = results[idx]?.runs ?? 0;
+                  const rival = activeChallenge.rivalBalls[idx] ?? 0;
+                  return (
+                    <div
+                      key={idx}
+                      className="rounded-xl bg-black/30 border border-white/10 py-1.5 px-1 text-[11px] font-mono-tabular"
+                    >
+                      <div className="text-[9px] text-slate-400">B{idx + 1}</div>
+                      <div className="text-white font-bold">{yours === 0 ? 'W' : yours}</div>
+                      <div className="text-[10px] text-slate-400">
+                        vs {rival === 0 ? 'W' : rival}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {sortedPodium.length > 0 && (
+            <div className="rounded-2xl bg-cyan-500/10 border border-cyan-400/35 p-4 mb-2">
+              <div className="flex items-center gap-2 text-xs font-display font-bold uppercase tracking-wider text-cyan-200 mb-2.5">
+                <Trophy className="w-4 h-4 text-amber-300" />
+                <span>Multiplayer Podium</span>
+              </div>
+              <div className="space-y-1.5">
+                {sortedPodium.map((player, rankIdx) => {
+                  const pScore = player.balls.reduce((s, b) => s + b.runs, 0);
+                  const isSelf = player.playerId === currentPlayerId;
+                  return (
+                    <div
+                      key={player.playerId}
+                      className={`flex items-center justify-between px-3 py-2 rounded-xl border text-xs ${
+                        isSelf
+                          ? 'bg-cyan-500/15 border-cyan-400/45 text-white'
+                          : 'bg-slate-900/75 border-white/10 text-slate-200'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <span className="font-mono-tabular font-bold text-amber-300">
+                          #{rankIdx + 1}
+                        </span>
+                        <span className="font-semibold">
+                          {player.displayName} {isSelf ? '(You)' : ''}
+                        </span>
+                      </div>
+                      <div className="font-mono-tabular">
+                        <strong className="text-white">{pScore}</strong> / 36{' '}
+                        <span className="text-[10px] text-slate-400">
+                          ({player.balls.length}/6)
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <div className="text-[11px] font-medium uppercase tracking-wider text-slate-400 mb-1">
             Tap any ball to inspect 6-run (&ldquo;Out of the Park&rdquo;) answers
           </div>
@@ -197,20 +346,31 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
           })}
         </div>
 
-        <div className="px-5 py-4 sm:px-7 border-t border-white/10 bg-slate-950/60 flex flex-wrap items-center justify-between gap-3">
+        <div className="px-5 py-4 sm:px-7 border-t border-white/10 bg-slate-950/60 flex flex-wrap items-center justify-between gap-2.5">
           <button
             type="button"
             onClick={handleShare}
-            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-display font-bold text-sm bg-gradient-to-r from-purple-500 via-fuchsia-500 to-amber-400 text-white hover:brightness-110 shadow-[0_0_24px_rgba(168,85,247,0.4)] transition cursor-pointer"
+            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-display font-bold text-xs sm:text-sm bg-gradient-to-r from-purple-500 via-fuchsia-500 to-amber-400 text-white hover:brightness-110 shadow-[0_0_24px_rgba(168,85,247,0.4)] transition cursor-pointer"
           >
             {copied ? <Check className="w-4 h-4" /> : <Share2 className="w-4 h-4" />}
             <span>{copied ? 'Copied Scorecard!' : 'Share Result'}</span>
           </button>
 
+          {mode === 'ENDLESS_NETS' && (
+            <button
+              type="button"
+              onClick={handleChallengeFriend}
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-display font-bold text-xs sm:text-sm bg-amber-500/20 text-amber-200 border border-amber-400/50 hover:bg-amber-500/30 transition cursor-pointer"
+            >
+              {copiedChallenge ? <Check className="w-4 h-4" /> : <Swords className="w-4 h-4" />}
+              <span>{copiedChallenge ? 'Copied 1v1 Link!' : 'Challenge a Friend (1v1)'}</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onPlayEndless}
-            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-display font-semibold text-sm bg-cyan-500/20 text-cyan-200 border border-cyan-400/45 hover:bg-cyan-500/30 transition cursor-pointer"
+            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-display font-semibold text-xs sm:text-sm bg-cyan-500/20 text-cyan-200 border border-cyan-400/45 hover:bg-cyan-500/30 transition cursor-pointer"
           >
             <InfinityIcon className="w-4 h-4" />
             <span>{mode === 'DAILY_OVER' ? 'Play Endless Nets' : 'New Endless Over'}</span>

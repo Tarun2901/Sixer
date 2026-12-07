@@ -1,6 +1,6 @@
 # SIXER
 
-A timed reverse-trivia cricket game: 6 balls, 25 seconds per prompt, where obvious answers score singles and deep cricket lore clears the rope for six.
+A timed reverse-trivia cricket game: 6 balls per over, where obvious household names score singles and deep cricket lore clears the rope for six.
 
 ![SIXER Gameplay](docs/demo.gif)
 
@@ -13,11 +13,28 @@ A timed reverse-trivia cricket game: 6 balls, 25 seconds per prompt, where obvio
 - **4 Runs (`Vintage Cut`):** Niche, era-specific, or lesser-cited picks.
 - **6 Runs (`Out of the Park`):** Ultra-obscure deep trivia.
 
+## What's New in SIXER v2
+
+- **Novel Daily Over Schedule:** Date-keyed daily lineup (`src/data/daily_overs.json`) with automatic deterministic PRNG fallback in C++20 for unmapped dates.
+- **Endless Nets Difficulty Modes:** Choose between **Powerplay** (`30s`, easy pool, generous BK-Tree tolerance), **ODI** (`25s`, balanced pool, standard tolerance), and **Test Match** (`15s`, hard pool, strict BK-Tree tolerance).
+- **DRS Lifelines:** 1 tactical DRS Review per over offering **Third Umpire Hint** (`4`/`6`-run clue) or **Free Hit (+10s)** timer boost.
+- **Super Over 1v1 Async Challenges:** Share `?challenge=` links preserving your exact seeded 6-ball over and compare ball-by-ball scores with a WIN / LOSS / TIE banner.
+- **Live Multiplayer Party Rooms & Community Rarity % (Optional Supabase):** No-login 2-6 player rooms via Supabase Realtime Broadcast/Presence (`?room=CODE`) plus live `Picked by X% of players` stats via Postgres RPC (`supabase/schema.sql`). Works 100% offline with graceful fallback when unconfigured.
+- **Career Stats & PWA Installability:** Local browser persistence (`localStorage` + `sixer_device_id` UUID, zero IP caching) for Overs Played, Batting Average, Career Strike Rate, Total Sixes, and Daily Streak, plus installable PWA manifest and service worker.
+
 ## Architecture
 
-- **C++20 / WebAssembly Core (`cpp/`):** Owns all game state, deterministic date-seeded Daily Over selection (`SplitMix64` / `FNV-1a`), and multi-stage entity resolution. Normalizes Unicode/punctuation, guards ambiguous surnames, and runs Lowrance-Wagner Damerau-Levenshtein fuzzy lookup over a **BK-Tree** index. Compiled via Emscripten (`embind`) to `src/wasm/sixer_engine.js` and `src/wasm/sixer_engine.wasm` (tracked in repo for zero-setup JS builds).
-- **Thin Presentation Layer (`src/`):** React 19, TypeScript, Tailwind CSS v4, Framer Motion, Web Audio API synthesis (`sound.ts`), and an interactive 2.5D HTML5 Canvas + SVG stadium (`StadiumCanvas.tsx`) wired through `src/engine/wasmBridge.ts`.
-- **Audited Data (`src/data/`):** Curated `entities.json` and `questions.json` loaded dynamically into the C++ engine at startup.
+- **C++20 / WebAssembly Core (`cpp/`):** Owns all game state, curated Daily Over / PRNG over selection (`SplitMix64` / `FNV-1a`), difficulty-scaled BK-Tree fuzzy resolution (Lowrance-Wagner Damerau-Levenshtein), and DRS hints. Compiled via Emscripten (`embind`) to committed `src/wasm/sixer_engine.js` and `src/wasm/sixer_engine.wasm`.
+- **Thin Presentation Layer (`src/`):** React 19, TypeScript, Tailwind CSS v4, Framer Motion, Web Audio API synthesis (`sound.ts`), interactive 2.5D HTML5 Canvas + SVG stadium (`StadiumCanvas.tsx`), and optional `@supabase/supabase-js` realtime/RPC layer.
+- **Audited Data (`src/data/`):** Curated `entities.json`, difficulty-tagged `questions.json` (with non-spoiler DRS hints), and `daily_overs.json`.
+
+## GitHub Pages + Optional Supabase Setup
+
+1. **GitHub Pages Deployment:** Configured via `.github/workflows/deploy.yml` with relative Vite `base: './'` so `/Sixer/` assets, `.wasm`, `?challenge=`, `?room=`, `manifest.json`, and `sw.js` resolve cleanly without root path assumptions.
+2. **Optional Supabase Features (Multiplayer & Rarity %):**
+   - Run `supabase/schema.sql` in your Supabase project's **SQL Editor** to create `public.answer_picks` and `record_answer_pick(p_question_id, p_entity_id)`.
+   - Enable Realtime in your Supabase project settings.
+   - Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env` locally (see `.env.example`) or as GitHub Actions Repository Variables for CI builds. Single-player and Super Over 1v1 work cleanly even without these variables.
 
 ## Local Development
 
@@ -25,7 +42,7 @@ A timed reverse-trivia cricket game: 6 balls, 25 seconds per prompt, where obvio
 # Install frontend dependencies
 npm install
 
-# Validate cricket JSON schema, tier calibration, and entity links
+# Validate cricket JSON schema, difficulty tags, DRS hints, and daily_overs.json
 npm run validate:data
 
 # Compile and run native C++20 engine unit tests (requires g++ or clang++)

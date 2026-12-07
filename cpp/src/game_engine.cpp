@@ -41,15 +41,56 @@ std::string emojiForRuns(int runs) {
   }
 }
 
+std::string normalizeDifficulty(const std::string& raw) {
+  if (raw == "easy" || raw == "Powerplay" || raw == "powerplay") return "easy";
+  if (raw == "hard" || raw == "Test Match" || raw == "test") return "hard";
+  return "medium";
+}
+
+int timeLimitForDifficulty(const std::string& difficulty) {
+  if (difficulty == "easy") return 30;
+  if (difficulty == "hard") return 15;
+  return 25;
+}
+
+std::string displayDifficultyLabel(const std::string& difficulty) {
+  if (difficulty == "easy") return "Powerplay";
+  if (difficulty == "hard") return "Test Match";
+  return "ODI";
+}
+
 }  // namespace
 
-bool GameEngine::init(const std::string& entitiesJson, const std::string& questionsJson) {
+bool GameEngine::init(const std::string& entitiesJson,
+                      const std::string& questionsJson,
+                      const std::string& dailyOversJson) {
   auto parsedEntities = json::parse(entitiesJson, nullptr, false);
   auto parsedQuestions = json::parse(questionsJson, nullptr, false);
   if (parsedEntities.is_discarded() || parsedQuestions.is_discarded() ||
       !parsedEntities.is_array() || !parsedQuestions.is_array()) {
     initialized_ = false;
     return false;
+  }
+
+  dailyOvers_.clear();
+  if (!dailyOversJson.empty()) {
+    auto parsedDaily = json::parse(dailyOversJson, nullptr, false);
+    if (parsedDaily.is_discarded() || !parsedDaily.is_object()) {
+      initialized_ = false;
+      return false;
+    }
+    for (auto it = parsedDaily.begin(); it != parsedDaily.end(); ++it) {
+      if (!it.value().is_array()) continue;
+      std::vector<std::string> ids;
+      for (const auto& qIdVal : it.value()) {
+        if (qIdVal.is_string()) {
+          ids.push_back(qIdVal.get<std::string>());
+        }
+      }
+      if (ids.size() == 6) {
+        dailyOvers_.emplace(it.key(), std::move(ids));
+      }
+    }
   }
 
   entities_.clear();
@@ -82,6 +123,7 @@ bool GameEngine::init(const std::string& entitiesJson, const std::string& questi
     q.id = item["id"].get<std::string>();
     q.prompt = item["prompt"].get<std::string>();
     q.category = item["category"].get<std::string>();
+    q.difficulty = normalizeDifficulty(item.value("difficulty", "medium"));
     const auto& ansObj = item["answers"];
     for (auto it = ansObj.begin(); it != ansObj.end(); ++it) {
       if (!it.value().is_object() || !it.value().contains("runs") || !it.value().contains("fact")) {
@@ -91,6 +133,7 @@ bool GameEngine::init(const std::string& entitiesJson, const std::string& questi
       qa.runs = it.value()["runs"].get<int>();
       qa.tierLabel = tierLabelForRuns(qa.runs);
       qa.fact = it.value()["fact"].get<std::string>();
+      qa.hint = it.value().value("hint", "");
       q.answerOrder.push_back(it.key());
       q.answers.emplace(it.key(), std::move(qa));
     }
@@ -195,10 +238,35 @@ void GameEngine::rebuildIndexes() {
 
 void GameEngine::startDailyOver(int year, int month, int day) {
   mode_ = GameMode::DailyOver;
+  difficulty_ = "medium";
+  timeLimitSeconds_ = 25;
   dateKey_ = formatDateKey(year, month, day);
   overNumber_ = computeDailyOverNumber(year, month, day);
-  const uint64_t seed = static_cast<uint64_t>(fnv1aHash("SIXER_DAILY_" + dateKey_));
-  activeQuestionIds_ = selectDiverseOverIds(questions_, seed, {});
+  const uint32_t rawSeed = fnv1aHash("SIXER_DAILY_" + dateKey_);
+  seed_ = rawSeed;
+
+  bool usedCurated = false;
+  const auto dIt = dailyOvers_.find(dateKey_);
+  if (dIt != dailyOvers_.end() && dIt->second.size() == 6) {
+    bool allValid = true;
+    std::unordered_set<std::string> seen;
+    for (const auto& qId : dIt->second) {
+      if (questionIndexById_.find(qId) == questionIndexById_.end() || !seen.insert(qId).second) {
+        allValid = false;
+        break;
+      }
+    }
+    if (allValid) {
+      activeQuestionIds_ = dIt->second;
+      usedCurated = true;
+    }
+  }
+
+  if (!usedCurated) {
+    const uint64_t seed = static_cast<uint64_t>(rawSeed);
+    activeQuestionIds_ = selectDiverseOverIds(questions_, seed, {});
+  }
+
   results_.clear();
   usedEntityIds_.clear();
   awaitingNextBall_ = false;
@@ -243,15 +311,40 @@ bool GameEngine::restoreDailyOver(int year, int month, int day, const std::strin
   return true;
 }
 
-void GameEngine::startEndlessNets(uint32_t randomSeed) {
-  std::unordered_set<std::string> prev(activeQuestionIds_.begin(), activeQuestionIds_.end());
+void GameEngine::startEndlessNets(uint32_t randomSeed, const std::string& difficulty) {
   mode_ = GameMode::EndlessNets;
+  difficulty_ = normalizeDifficulty(difficulty);
+  timeLimitSeconds_ = timeLimitForDifficulty(difficulty_);
+  seed_ = randomSeed;
   const uint64_t seed =
-      (static_cast<uint64_t>(randomSeed) << 32) ^ static_cast<uint64_t>(fnv1aHash("SIXER_ENDLESS"));
-  activeQuestionIds_ = selectDiverseOverIds(questions_, seed, prev);
+      (static_cast<uint64_t>(randomSeed) << 32) ^
+      static_cast<uint64_t>(fnv1aHash("SIXER_ENDLESS_" + difficulty_));
+  activeQuestionIds_ = selectEndlessOverIds(questions_, seed, difficulty_);
   results_.clear();
   usedEntityIds_.clear();
   awaitingNextBall_ = false;
+}
+
+int GameEngine::maxAllowedEditDistance(std::size_t len) const {
+  if (len <= 3) return 0;
+  if (difficulty_ == "hard") {
+    return len < 8 ? 1 : 2;
+  }
+  const int stdMax = maxEditDistanceForLength(len);
+  if (difficulty_ == "easy" && len >= 7) {
+    return stdMax + 1;
+  }
+  return stdMax;
+}
+
+double GameEngine::maxNormalizedFuzzyScore() const {
+  if (difficulty_ == "easy") return 0.44;
+  if (difficulty_ == "hard") return 0.25;
+  return 0.28;
+}
+
+double GameEngine::minFuzzyLengthRatio() const {
+  return difficulty_ == "easy" ? 0.58 : 0.65;
 }
 
 const CricketEntity* GameEngine::findExactMatch(
@@ -312,7 +405,7 @@ const CricketEntity* GameEngine::findFuzzyMatch(
     if (q.size() < 4) continue;
     const std::string qCompact = compactSpaces(q);
 
-    const int maxByInput = maxEditDistanceForLength(q.size());
+    const int maxByInput = maxAllowedEditDistance(q.size());
     if (maxByInput <= 0) continue;
 
     // Query BK-Tree on both spaced & compact query forms
@@ -325,21 +418,23 @@ const CricketEntity* GameEngine::findFuzzyMatch(
     const std::string* bestEntityId = nullptr;
     int bestDistance = 999;
     double bestScore = 999.0;
+    const double maxNormScore = maxNormalizedFuzzyScore();
+    const double minLenRatio = minFuzzyLengthRatio();
 
     for (const auto& match : candidates) {
-      const std::size_t refLen = std::max(qCompact.size(), compactSpaces(match.term).size());
-      const int maxAllowed = std::min(maxByInput, maxEditDistanceForLength(refLen));
+      const std::size_t compTermLen = compactSpaces(match.term).size();
+      const std::size_t refLen = std::max(qCompact.size(), compTermLen);
+      const int maxAllowed = std::min(maxByInput, maxAllowedEditDistance(refLen));
       if (match.distance > maxAllowed) continue;
 
       const double normalizedScore =
           static_cast<double>(match.distance) / static_cast<double>(std::max<std::size_t>(1, refLen));
-      if (normalizedScore > 0.28) continue;
+      if (normalizedScore > maxNormScore) continue;
 
-      const std::size_t compTermLen = compactSpaces(match.term).size();
       const double lenRatio =
           static_cast<double>(std::min(qCompact.size(), compTermLen)) /
           static_cast<double>(std::max(qCompact.size(), compTermLen));
-      if (lenRatio < 0.65) continue;
+      if (lenRatio < minLenRatio) continue;
 
       for (const auto& entityId : match.entityIds) {
         if (allowedIds && allowedIds->find(entityId) == allowedIds->end()) continue;
@@ -562,6 +657,9 @@ bool GameEngine::nextBall() {
 GameStateSnapshot GameEngine::getGameState() const {
   GameStateSnapshot snap;
   snap.mode = mode_ == GameMode::DailyOver ? "DAILY_OVER" : "ENDLESS_NETS";
+  snap.difficulty = difficulty_;
+  snap.timeLimitSeconds = timeLimitSeconds_;
+  snap.seed = seed_;
   snap.dateKey = dateKey_;
   snap.overNumber = overNumber_;
   snap.results = results_;
@@ -618,6 +716,43 @@ std::vector<MissedSixer> GameEngine::getMissedSixers(int ballIndex) const {
   return gems;
 }
 
+std::string GameEngine::getDrsHint(int ballIndex) const {
+  if (ballIndex < 0 || ballIndex >= static_cast<int>(activeQuestionIds_.size())) return "";
+
+  const auto qIt = questionIndexById_.find(activeQuestionIds_[ballIndex]);
+  if (qIt == questionIndexById_.end()) return "";
+  const CricketQuestion& q = questions_[qIt->second];
+
+  std::vector<std::string> sixHints;
+  std::vector<std::string> fourHints;
+  std::vector<std::string> anyHighHints;
+
+  for (const auto& entityId : q.answerOrder) {
+    const auto& qa = q.answers.at(entityId);
+    if ((qa.runs != 6 && qa.runs != 4) || qa.hint.empty()) continue;
+
+    anyHighHints.push_back(qa.hint);
+    if (usedEntityIds_.find(entityId) == usedEntityIds_.end()) {
+      if (qa.runs == 6) {
+        sixHints.push_back(qa.hint);
+      } else {
+        fourHints.push_back(qa.hint);
+      }
+    }
+  }
+
+  const auto pickFrom = [&](const std::vector<std::string>& pool) -> std::string {
+    const std::size_t idx =
+        static_cast<std::size_t>(seed_ + static_cast<uint32_t>(ballIndex * 31)) % pool.size();
+    return pool[idx];
+  };
+
+  if (!sixHints.empty()) return pickFrom(sixHints);
+  if (!fourHints.empty()) return pickFrom(fourHints);
+  if (!anyHighHints.empty()) return pickFrom(anyHighHints);
+  return "Look beyond household stars: consider era and country specifics.";
+}
+
 std::string GameEngine::getShareText() const {
   int total = 0;
   for (const auto& r : results_) total += r.runs;
@@ -627,7 +762,8 @@ std::string GameEngine::getShareText() const {
   if (mode_ == GameMode::DailyOver) {
     oss << "\xF0\x9F\x8F\x8F SIXER: Daily Over #" << overNumber_ << "\n";
   } else {
-    oss << "\xF0\x9F\x8F\x8F SIXER: Endless Nets\n";
+    oss << "\xF0\x9F\x8F\x8F SIXER: Endless Nets (" << displayDifficultyLabel(difficulty_)
+        << ")\n";
   }
   oss << "Score: " << total << " / 36 (" << rank.title << ")\n";
   for (std::size_t i = 0; i < results_.size(); ++i) {

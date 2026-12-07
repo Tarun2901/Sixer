@@ -1,9 +1,30 @@
 import React from 'react';
-import { Flame, HelpCircle, Infinity as InfinityIcon, Calendar, Volume2, VolumeX } from 'lucide-react';
-import type { BallResult, BallRuns, GameMode } from '../types';
+import {
+  BarChart3,
+  Calendar,
+  Flame,
+  HelpCircle,
+  Infinity as InfinityIcon,
+  Swords,
+  Users,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import {
+  DIFFICULTY_META,
+  type BallResult,
+  type BallRuns,
+  type ChallengePayload,
+  type DifficultyMode,
+  type GameMode,
+  type MultiplayerPlayer,
+} from '../types';
 
 interface BroadcastHUDProps {
   mode: GameMode;
+  difficulty: DifficultyMode;
+  selectedDifficulty: DifficultyMode;
+  onSelectDifficulty: (diff: DifficultyMode) => void;
   dailyOverNumber: number;
   dailyCompleted: boolean;
   onSelectMode: (mode: GameMode) => void;
@@ -13,8 +34,15 @@ interface BroadcastHUDProps {
   maxTimeMs: number;
   isTimerActive: boolean;
   isBallActive: boolean;
+  freeHitPulse: boolean;
+  activeChallenge: ChallengePayload | null;
+  activeRoomCode: string | null;
+  roomPlayers: MultiplayerPlayer[];
+  currentPlayerId: string;
   muted: boolean;
   onToggleMute: () => void;
+  onOpenCareerStats: () => void;
+  onOpenMultiplayer: () => void;
   onOpenHelp: () => void;
   onOpenScorecard: () => void;
   isOverComplete: boolean;
@@ -39,6 +67,9 @@ function getPipStyle(runs: BallRuns): string {
 
 export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
   mode,
+  difficulty,
+  selectedDifficulty,
+  onSelectDifficulty,
   dailyOverNumber,
   dailyCompleted,
   onSelectMode,
@@ -48,8 +79,15 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
   maxTimeMs,
   isTimerActive,
   isBallActive,
+  freeHitPulse,
+  activeChallenge,
+  activeRoomCode,
+  roomPlayers,
+  currentPlayerId,
   muted,
   onToggleMute,
+  onOpenCareerStats,
+  onOpenMultiplayer,
   onOpenHelp,
   onOpenScorecard,
   isOverComplete,
@@ -62,6 +100,13 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
 
   const isUrgent = isTimerActive && secondsLeft <= 5.0;
   const isWarning = isTimerActive && secondsLeft > 5.0 && secondsLeft <= 10.0;
+
+  const sortedLeaderboard = [...roomPlayers].sort((a, b) => {
+    const scoreA = a.balls.reduce((sum, x) => sum + x.runs, 0);
+    const scoreB = b.balls.reduce((sum, x) => sum + x.runs, 0);
+    if (scoreB !== scoreA) return scoreB - scoreA;
+    return b.balls.length - a.balls.length;
+  });
 
   return (
     <header className="w-full max-w-6xl mx-auto px-3 sm:px-6 pt-2.5 sm:pt-3 shrink-0 z-20">
@@ -174,18 +219,28 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
               </div>
             </div>
 
-            {/* 25s Shot Clock */}
+            {/* Shot Clock */}
             <div
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border font-mono-tabular text-sm sm:text-base font-bold transition-colors ${
-                isUrgent
-                  ? 'bg-rose-500/20 border-rose-400/70 text-rose-300 animate-pulse'
-                  : isWarning
-                    ? 'bg-amber-500/15 border-amber-400/50 text-amber-300'
-                    : 'bg-slate-900/85 border-white/10 text-emerald-300'
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border font-mono-tabular text-sm sm:text-base font-bold transition-all ${
+                freeHitPulse
+                  ? 'bg-cyan-500/25 border-cyan-300 text-cyan-200 ring-2 ring-cyan-400/50 shadow-[0_0_20px_rgba(6,182,212,0.5)] animate-pulse'
+                  : isUrgent
+                    ? 'bg-rose-500/20 border-rose-400/70 text-rose-300 animate-pulse'
+                    : isWarning
+                      ? 'bg-amber-500/15 border-amber-400/50 text-amber-300'
+                      : 'bg-slate-900/85 border-white/10 text-emerald-300'
               }`}
               aria-label="Shot clock timer"
             >
-              <Flame className={`w-3.5 h-3.5 ${isUrgent ? 'text-rose-400' : 'text-current opacity-80'}`} />
+              <Flame
+                className={`w-3.5 h-3.5 ${
+                  freeHitPulse
+                    ? 'text-cyan-300'
+                    : isUrgent
+                      ? 'text-rose-400'
+                      : 'text-current opacity-80'
+                }`}
+              />
               <span>{secondsLeft.toFixed(1)}s</span>
             </div>
 
@@ -198,6 +253,31 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
                 Scorecard
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={onOpenMultiplayer}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+                activeRoomCode
+                  ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200'
+                  : 'bg-slate-900/80 border-white/10 text-slate-300 hover:text-white hover:border-white/20'
+              }`}
+              aria-label="Live Multiplayer Party Room"
+              title="Live Party Room (2-6 players)"
+            >
+              <Users className="w-4 h-4" />
+              <span className="hidden lg:inline">{activeRoomCode ? activeRoomCode : 'Party'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenCareerStats}
+              className="p-2 rounded-xl bg-slate-900/80 border border-white/10 text-slate-300 hover:text-white hover:border-white/20 transition cursor-pointer"
+              aria-label="Career Stats"
+              title="Career Stats & Streaks"
+            >
+              <BarChart3 className="w-4 h-4 text-cyan-300" />
+            </button>
 
             <button
               type="button"
@@ -221,15 +301,100 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
           </div>
         </div>
 
+        {/* Sub-row: Difficulty modes (Endless Nets), VS RIVAL badge, or Party Room indicator */}
+        {(mode === 'ENDLESS_NETS' || activeChallenge || activeRoomCode) && (
+          <div className="mt-2 pt-2 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
+            {mode === 'ENDLESS_NETS' ? (
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Endless Nets difficulty">
+                <span className="text-[10px] uppercase tracking-wider text-slate-400 mr-1">
+                  Pace:
+                </span>
+                {(['easy', 'medium', 'hard'] as DifficultyMode[]).map((diffKey) => {
+                  const meta = DIFFICULTY_META[diffKey];
+                  const active = (activeChallenge || activeRoomCode ? difficulty : selectedDifficulty) === diffKey;
+                  return (
+                    <button
+                      key={diffKey}
+                      type="button"
+                      disabled={Boolean(activeRoomCode)}
+                      onClick={() => onSelectDifficulty(diffKey)}
+                      title={meta.description}
+                      className={`px-2.5 py-0.5 rounded-lg text-[11px] font-medium border transition ${
+                        active
+                          ? 'bg-cyan-500/20 border-cyan-400/55 text-cyan-200'
+                          : 'bg-slate-900/70 border-white/10 text-slate-400 hover:text-white'
+                      } ${activeRoomCode ? 'opacity-65 cursor-not-allowed' : 'cursor-pointer'}`}
+                    >
+                      {meta.label} ({meta.seconds}s)
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="text-[11px] text-slate-400">
+                Daily Over #{dailyOverNumber} &bull; Standard ODI Rules (25s)
+              </div>
+            )}
+
+            <div className="flex items-center gap-2">
+              {activeChallenge && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono-tabular font-bold bg-amber-500/20 border border-amber-400/50 text-amber-200">
+                  <Swords className="w-3 h-3 text-amber-300" />
+                  <span>VS RIVAL &bull; Target {activeChallenge.rivalScore}/36</span>
+                </span>
+              )}
+
+              {activeRoomCode && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono-tabular font-semibold bg-emerald-500/15 border border-emerald-400/45 text-emerald-200">
+                  <Users className="w-3 h-3" />
+                  <span>ROOM {activeRoomCode}</span>
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Compact Live Leaderboard Strip during multiplayer matches */}
+        {activeRoomCode && sortedLeaderboard.length > 0 && (
+          <div className="mt-2 pt-2 border-t border-white/[0.06] flex items-center gap-2 overflow-x-auto pb-0.5">
+            <span className="text-[10px] uppercase tracking-wider text-cyan-300 shrink-0 font-semibold">
+              Live Table:
+            </span>
+            {sortedLeaderboard.map((p, idx) => {
+              const score = p.balls.reduce((s, b) => s + b.runs, 0);
+              const isSelf = p.playerId === currentPlayerId;
+              return (
+                <div
+                  key={p.playerId}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] shrink-0 ${
+                    isSelf
+                      ? 'bg-cyan-500/15 border-cyan-400/45 text-cyan-100'
+                      : 'bg-slate-900/75 border-white/10 text-slate-300'
+                  }`}
+                >
+                  <span className="font-mono-tabular text-slate-400">#{idx + 1}</span>
+                  <span className="font-medium truncate max-w-[90px]">{p.displayName}</span>
+                  <span className="font-mono-tabular font-bold text-white">{score}</span>
+                  <span className="font-mono-tabular text-[10px] text-slate-400">
+                    ({p.balls.length}/6)
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
         {/* Sleek Pressure Timer Bar */}
         <div className="mt-2.5 h-1 w-full rounded-full bg-slate-800/90 overflow-hidden">
           <div
             className={`h-full transition-[width] duration-100 ease-linear rounded-full ${
-              isUrgent
-                ? 'bg-gradient-to-r from-rose-500 to-red-400 shadow-[0_0_10px_#f43f5e]'
-                : isWarning
-                  ? 'bg-gradient-to-r from-amber-500 to-yellow-400'
-                  : 'bg-gradient-to-r from-emerald-500 via-cyan-400 to-purple-500'
+              freeHitPulse
+                ? 'bg-gradient-to-r from-cyan-400 via-sky-300 to-cyan-400 shadow-[0_0_12px_#22d3ee]'
+                : isUrgent
+                  ? 'bg-gradient-to-r from-rose-500 to-red-400 shadow-[0_0_10px_#f43f5e]'
+                  : isWarning
+                    ? 'bg-gradient-to-r from-amber-500 to-yellow-400'
+                    : 'bg-gradient-to-r from-emerald-500 via-cyan-400 to-purple-500'
             }`}
             style={{ width: `${progressPct}%` }}
           />
