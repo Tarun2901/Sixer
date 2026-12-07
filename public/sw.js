@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sixer-v2-static-v1';
+const CACHE_NAME = 'sixer-v2-static-v2';
 
 const PRECACHE_ASSETS = [
   './',

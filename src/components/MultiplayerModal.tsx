@@ -75,24 +75,24 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/75 backdrop-blur-md">
       <motion.div
         initial={{ opacity: 0, scale: 0.94, y: 16 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.96, y: 12 }}
-        className="glass-panel w-full max-w-lg rounded-3xl border border-white/15 p-5 sm:p-6 shadow-[0_24px_80px_rgba(0,0,0,0.85)]"
+        className="glass-panel w-full max-w-lg max-h-[88dvh] rounded-3xl border border-white/15 shadow-[0_24px_80px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden"
       >
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-center text-cyan-300">
+        <div className="px-4 py-3.5 sm:px-6 sm:py-4 border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-center text-cyan-300 shrink-0">
               <Users className="w-4 h-4" />
             </div>
-            <div>
-              <h2 className="font-display text-xl font-bold text-white leading-tight">
+            <div className="min-w-0">
+              <h2 className="font-display text-lg sm:text-xl font-bold text-white leading-tight">
                 Live Party Room
               </h2>
-              <p className="text-[11px] text-slate-400">
-                2 to 6 players synced via Supabase Realtime (No login required)
+              <p className="text-[11px] text-slate-400 truncate">
+                2 to 6 players synced via Supabase Realtime (No login)
               </p>
             </div>
           </div>
@@ -100,12 +100,14 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition cursor-pointer"
+            className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition cursor-pointer shrink-0"
             aria-label="Close multiplayer lobby"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
+
+        <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 min-h-0">
 
         {!supabaseConfigured ? (
           <div className="space-y-4">
@@ -326,6 +328,7 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
             )}
           </div>
         )}
+        </div>
       </motion.div>
     </div>
   );
