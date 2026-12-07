@@ -14,9 +14,14 @@ import {
   recordAnswerPick,
   type RoomController,
 } from './engine/supabaseClient';
-import { getOrCreateRoomPlayerId, useCricketEngine } from './engine/wasmBridge';
+import {
+  getOrCreateRoomPlayerId,
+  getTodayDailyProgress,
+  useCricketEngine,
+} from './engine/wasmBridge';
 import { AnswerInput } from './components/AnswerInput';
 import { BroadcastHUD } from './components/BroadcastHUD';
+import { HomeScreen } from './components/HomeScreen';
 import { PostBallReveal } from './components/PostBallReveal';
 import { StadiumCanvas, type StadiumEvent } from './components/StadiumCanvas';
 import {
@@ -73,7 +78,7 @@ function loadDisplayName(deviceId: string): string {
   return `Batter ${deviceId.slice(0, 4).toUpperCase()}`;
 }
 
-type PlayPhase = 'playing' | 'animating' | 'reveal' | 'complete';
+type PlayPhase = 'home' | 'playing' | 'animating' | 'reveal' | 'complete';
 
 export function App() {
   const initialChallenge = useMemo(() => parseChallengeFromUrl(), []);
@@ -95,7 +100,7 @@ export function App() {
     getDrsHint,
   } = useCricketEngine(initialChallenge);
 
-  const [phase, setPhase] = useState<PlayPhase>('playing');
+  const [phase, setPhase] = useState<PlayPhase>(() => (initialChallenge ? 'playing' : 'home'));
   const [showScorecard, setShowScorecard] = useState<boolean>(false);
   const [showHelp, setShowHelp] = useState<boolean>(false);
   const [showCareerStats, setShowCareerStats] = useState<boolean>(false);
@@ -176,16 +181,16 @@ export function App() {
       setDrsUsedInOver(false);
     }
 
-    if (gameState.isOverComplete) {
-      setPhase('complete');
-      setShowScorecard(true);
-      setClockMaxMs(ms);
-      setTimeRemainingMs(0);
-    } else {
+    if (initialChallenge) {
       resetBallClock(ms);
       setPhase('playing');
+      return;
     }
-  }, [ready, gameState, resetBallClock]);
+
+    setClockMaxMs(ms);
+    setTimeRemainingMs(gameState.isOverComplete ? 0 : ms);
+    setPhase('home');
+  }, [ready, gameState, initialChallenge, resetBallClock]);
 
   useEffect(() => {
     return () => {
@@ -548,6 +553,63 @@ export function App() {
     clearUrlQueryParams();
   }, []);
 
+  const handleGoHome = useCallback(() => {
+    clearRevealTimer();
+    setShowScorecard(false);
+    setFeedback(null);
+    setInputValue('');
+    setActiveBallHint(null);
+    setStadiumEvent((prev) => ({ id: prev.id + 1, kind: 'idle' }));
+    setPhase('home');
+  }, [clearRevealTimer]);
+
+  const handleEnterDailyOver = useCallback(() => {
+    if (!ready || !gameState) return;
+    if (activeRoomCode) {
+      void roomControllerRef.current?.leave();
+      roomControllerRef.current = null;
+      setActiveRoomCode(null);
+      setRoomPlayers([]);
+      setIsRoomHost(false);
+      setRoomStatus('idle');
+    }
+    setActiveChallenge(null);
+    clearUrlQueryParams();
+    clearRevealTimer();
+    setFeedback(null);
+    setInputValue('');
+    setActiveBallHint(null);
+    setLastRevealRarity(null);
+    setLastRevealedResult(null);
+    setStadiumEvent((prev) => ({ id: prev.id + 1, kind: 'idle' }));
+
+    startDailyOver();
+    setDrsUsedInOver(hasUsedDailyDrs(gameState.dateKey));
+    if (dailyCompleted) {
+      setPhase('complete');
+      setShowScorecard(true);
+      setClockMaxMs(25_000);
+      setTimeRemainingMs(0);
+    } else {
+      setShowScorecard(false);
+      resetBallClock(25_000);
+      setPhase('playing');
+    }
+  }, [ready, gameState, activeRoomCode, clearRevealTimer, startDailyOver, dailyCompleted, resetBallClock]);
+
+  const handleCreateRoomFromHome = useCallback(() => {
+    setShowMultiplayer(true);
+    handleCreateRoom();
+  }, [handleCreateRoom]);
+
+  const handleJoinRoomFromHome = useCallback(
+    (code: string) => {
+      setShowMultiplayer(true);
+      handleJoinRoom(code);
+    },
+    [handleJoinRoom]
+  );
+
   const handleToggleMute = () => {
     setMuted(soundEngine.toggleMute());
   };
@@ -571,13 +633,96 @@ export function App() {
     );
   }
 
-  if (!ready || !gameState) {
+  const renderModals = () => (
+    <Suspense fallback={null}>
+      <AnimatePresence>
+        {showScorecard && gameState && gameState.isOverComplete && (
+          <ScorecardModal
+            gameState={gameState}
+            stats={stats}
+            activeChallenge={activeChallenge}
+            roomPlayers={roomPlayers}
+            currentPlayerId={roomPlayerId}
+            getMissedSixers={getMissedSixers}
+            onPlayEndless={() => handlePlayEndless()}
+            onGoHome={handleGoHome}
+            onClose={() => setShowScorecard(false)}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {showCareerStats && (
+          <CareerStatsModal stats={stats} onClose={() => setShowCareerStats(false)} />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {showMultiplayer && (
+          <MultiplayerModal
+            supabaseConfigured={supabaseConfigured}
+            displayName={displayName}
+            onDisplayNameChange={handleDisplayNameChange}
+            activeRoomCode={activeRoomCode}
+            isHost={isRoomHost}
+            connectionStatus={roomStatus}
+            connectionError={roomError}
+            players={roomPlayers}
+            initialJoinCode={initialRoomCode}
+            selectedDifficulty={selectedDifficulty}
+            onSelectDifficulty={setSelectedDifficulty}
+            onCreateRoom={handleCreateRoom}
+            onJoinRoom={handleJoinRoom}
+            onStartMatch={handleStartRoomMatch}
+            onLeaveRoom={handleLeaveRoom}
+            onClose={() => setShowMultiplayer(false)}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {showHelp && <HowToPlayModal onClose={() => setShowHelp(false)} />}
+      </AnimatePresence>
+    </Suspense>
+  );
+
+  if (phase === 'home' || !ready || !gameState) {
+    const todayProgress = getTodayDailyProgress();
+    const dailyScore =
+      gameState?.mode === 'DAILY_OVER'
+        ? gameState.totalRuns
+        : todayProgress.totalRuns;
+    const dailyBallsPlayed =
+      gameState?.mode === 'DAILY_OVER'
+        ? gameState.results.length
+        : todayProgress.ballsPlayed;
+
     return (
-      <div className="min-h-dvh stadium-backdrop flex items-center justify-center p-6">
-        <div className="glass-panel rounded-2xl px-6 py-4 text-sm font-mono-tabular text-emerald-300 animate-pulse">
-          Initializing SIXER C++ Wasm Engine...
-        </div>
-      </div>
+      <>
+        <HomeScreen
+          ready={Boolean(ready && gameState)}
+          dailyOverNumber={gameState?.overNumber || 1}
+          dailyDateKey={todayProgress.dateKey}
+          dailyCompleted={dailyCompleted || todayProgress.completed}
+          dailyScore={dailyScore}
+          dailyBallsPlayed={dailyBallsPlayed}
+          stats={stats}
+          selectedDifficulty={selectedDifficulty}
+          onSelectDifficulty={setSelectedDifficulty}
+          activeRoomCode={activeRoomCode}
+          supabaseConfigured={supabaseConfigured}
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onOpenCareerStats={() => setShowCareerStats(true)}
+          onOpenHelp={() => setShowHelp(true)}
+          onPlayDaily={handleEnterDailyOver}
+          onPlayEndless={() => handlePlayEndless(selectedDifficulty, undefined, false)}
+          onCreateRoom={handleCreateRoomFromHome}
+          onJoinRoomFromHome={handleJoinRoomFromHome}
+          onOpenMultiplayerModal={() => setShowMultiplayer(true)}
+        />
+        {renderModals()}
+      </>
     );
   }
 
@@ -617,6 +762,7 @@ export function App() {
         onToggleMute={handleToggleMute}
         onOpenCareerStats={() => setShowCareerStats(true)}
         onOpenMultiplayer={() => setShowMultiplayer(true)}
+        onOpenHome={handleGoHome}
         onOpenHelp={() => setShowHelp(true)}
         onOpenScorecard={() => setShowScorecard(true)}
         isOverComplete={gameState.isOverComplete}
@@ -718,55 +864,7 @@ export function App() {
         )}
       </AnimatePresence>
 
-      <Suspense fallback={null}>
-        <AnimatePresence>
-          {showScorecard && gameState.isOverComplete && (
-            <ScorecardModal
-              gameState={gameState}
-              stats={stats}
-              activeChallenge={activeChallenge}
-              roomPlayers={roomPlayers}
-              currentPlayerId={roomPlayerId}
-              getMissedSixers={getMissedSixers}
-              onPlayEndless={() => handlePlayEndless()}
-              onClose={() => setShowScorecard(false)}
-            />
-          )}
-        </AnimatePresence>
-
-        <AnimatePresence>
-          {showCareerStats && (
-            <CareerStatsModal stats={stats} onClose={() => setShowCareerStats(false)} />
-          )}
-        </AnimatePresence>
-
-        <AnimatePresence>
-          {showMultiplayer && (
-            <MultiplayerModal
-              supabaseConfigured={supabaseConfigured}
-              displayName={displayName}
-              onDisplayNameChange={handleDisplayNameChange}
-              activeRoomCode={activeRoomCode}
-              isHost={isRoomHost}
-              connectionStatus={roomStatus}
-              connectionError={roomError}
-              players={roomPlayers}
-              initialJoinCode={initialRoomCode}
-              selectedDifficulty={selectedDifficulty}
-              onSelectDifficulty={setSelectedDifficulty}
-              onCreateRoom={handleCreateRoom}
-              onJoinRoom={handleJoinRoom}
-              onStartMatch={handleStartRoomMatch}
-              onLeaveRoom={handleLeaveRoom}
-              onClose={() => setShowMultiplayer(false)}
-            />
-          )}
-        </AnimatePresence>
-
-        <AnimatePresence>
-          {showHelp && <HowToPlayModal onClose={() => setShowHelp(false)} />}
-        </AnimatePresence>
-      </Suspense>
+      {renderModals()}
     </div>
   );
 }

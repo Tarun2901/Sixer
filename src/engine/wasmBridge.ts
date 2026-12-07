@@ -172,6 +172,25 @@ function saveDailyStorage(dateKey: string, results: BallResult[], completed: boo
   }
 }
 
+export function getTodayDailyProgress(): {
+  dateKey: string;
+  ballsPlayed: number;
+  totalRuns: number;
+  completed: boolean;
+} {
+  const { dateKey } = getLocalDateParts();
+  const saved = loadDailyStorage(dateKey);
+  if (!saved) {
+    return { dateKey, ballsPlayed: 0, totalRuns: 0, completed: false };
+  }
+  return {
+    dateKey,
+    ballsPlayed: saved.results.length,
+    totalRuns: saved.results.reduce((sum, r) => sum + r.runs, 0),
+    completed: Boolean(saved.completed || saved.results.length >= 6),
+  };
+}
+
 function loadStats(): PlayerStats {
   const base = createDefaultStats();
   try {

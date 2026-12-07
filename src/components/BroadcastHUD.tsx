@@ -43,6 +43,7 @@ interface BroadcastHUDProps {
   onToggleMute: () => void;
   onOpenCareerStats: () => void;
   onOpenMultiplayer: () => void;
+  onOpenHome: () => void;
   onOpenHelp: () => void;
   onOpenScorecard: () => void;
   isOverComplete: boolean;
@@ -88,6 +89,7 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
   onToggleMute,
   onOpenCareerStats,
   onOpenMultiplayer,
+  onOpenHome,
   onOpenHelp,
   onOpenScorecard,
   isOverComplete,
@@ -114,7 +116,13 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           {/* Brand + Mode Switcher */}
           <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onOpenHome}
+              title="Back to Match Pavilion"
+              aria-label="Back to Match Pavilion"
+              className="flex items-center gap-2 text-left hover:opacity-85 transition cursor-pointer"
+            >
               <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-400 via-cyan-400 to-purple-500 p-[1.5px] shadow-[0_0_18px_rgba(16,185,129,0.4)]">
                 <div className="w-full h-full rounded-[10px] bg-[#070B14] flex items-center justify-center">
                   <span className="font-display font-bold text-sm bg-gradient-to-r from-emerald-300 to-cyan-300 bg-clip-text text-transparent">
@@ -128,14 +136,14 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
                     SIXER
                   </h1>
                   <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono-tabular uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                    LIVE
+                    HOME
                   </span>
                 </div>
                 <p className="text-[10px] text-slate-400 hidden sm:block leading-tight mt-0.5">
-                  Reverse Cricket Trivia
+                  Match Pavilion
                 </p>
               </div>
-            </div>
+            </button>
 
             <div className="flex items-center rounded-xl bg-slate-900/90 p-0.5 border border-white/10">
               <button

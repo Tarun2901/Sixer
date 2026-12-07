@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronUp,
   Flame,
+  Home,
   Infinity as InfinityIcon,
   Share2,
   Sparkles,
@@ -31,6 +32,7 @@ interface ScorecardModalProps {
   currentPlayerId: string;
   getMissedSixers: (ballIndex: number) => MissedSixer[];
   onPlayEndless: () => void;
+  onGoHome: () => void;
   onClose: () => void;
 }
 
@@ -51,6 +53,7 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
   currentPlayerId,
   getMissedSixers,
   onPlayEndless,
+  onGoHome,
   onClose,
 }) => {
   const [expandedBall, setExpandedBall] = useState<number | null>(0);
@@ -374,6 +377,15 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
           >
             <InfinityIcon className="w-4 h-4" />
             <span>{mode === 'DAILY_OVER' ? 'Play Endless Nets' : 'New Endless Over'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onGoHome}
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl font-display font-semibold text-xs sm:text-sm bg-white/5 text-slate-200 border border-white/15 hover:bg-white/10 transition cursor-pointer"
+          >
+            <Home className="w-4 h-4" />
+            <span>Pavilion</span>
           </button>
         </div>
       </motion.div>
