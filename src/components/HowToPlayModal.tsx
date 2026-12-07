@@ -1,101 +1,114 @@
 import React from 'react';
-import { motion } from 'framer-motion';
-import { X } from 'lucide-react';
+import { BookOpen } from 'lucide-react';
+import { ModalShell } from './ui/ModalShell';
 
 interface HowToPlayModalProps {
   onClose: () => void;
 }
 
 const TIERS = [
-  { runs: '6', label: 'Out of the Park', desc: 'Ultra-obscure deep trivia reserved for the rarest answers', style: 'bg-purple-500/25 border-purple-400/60 text-purple-200' },
-  { runs: '4', label: 'Vintage Cut', desc: 'Niche, era-specific, or lesser-cited cricket lore', style: 'bg-amber-500/25 border-amber-400/60 text-amber-200' },
-  { runs: '3', label: 'All-Run Three', desc: 'Sharp cricket-fan knowledge and uncommon picks', style: 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200' },
-  { runs: '2', label: 'Quick Double', desc: 'Well-known, mainstream cricket pick', style: 'bg-lime-500/20 border-lime-400/50 text-lime-200' },
-  { runs: '1', label: 'Tap & Run', desc: 'Obvious immediate household superstar or venue', style: 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200' },
-  { runs: 'W', label: 'Clean Bowled', desc: '0 runs on shot-clock timeout or left delivery', style: 'bg-rose-500/20 border-rose-400/50 text-rose-200' },
+  {
+    runs: '6',
+    label: 'Out of the Park',
+    desc: 'Ultra-obscure deep trivia reserved for the rarest answers',
+    style: 'bg-[#8B5CF6]/20 border-[#8B5CF6]/60 text-[#DDD6FE]',
+  },
+  {
+    runs: '4',
+    label: 'Vintage Cut',
+    desc: 'Niche, era-specific, or lesser-cited cricket lore',
+    style: 'bg-[#F59E0B]/18 border-[#F59E0B]/55 text-[#FCD34D]',
+  },
+  {
+    runs: '3',
+    label: 'All-Run Three',
+    desc: 'Sharp cricket-fan knowledge and uncommon picks',
+    style: 'bg-[#38BDF8]/15 border-[#38BDF8]/50 text-[#7DD3FC]',
+  },
+  {
+    runs: '2',
+    label: 'Quick Double',
+    desc: 'Well-known, mainstream cricket pick',
+    style: 'bg-[#22C55E]/22 border-[#22C55E]/60 text-[#4ADE80]',
+  },
+  {
+    runs: '1',
+    label: 'Tap & Run',
+    desc: 'Obvious immediate household superstar or venue',
+    style: 'bg-[#22C55E]/12 border-[#22C55E]/40 text-[#86EFAC]',
+  },
+  {
+    runs: 'W',
+    label: 'Clean Bowled',
+    desc: '0 runs on shot-clock timeout or left delivery',
+    style: 'bg-[#E11D48]/15 border-[#E11D48]/55 text-[#FDA4AF]',
+  },
 ];
 
 export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ onClose }) => {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/75 backdrop-blur-md">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.94, y: 16 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.96, y: 12 }}
-        className="glass-panel w-full max-w-lg max-h-[88dvh] rounded-3xl border border-white/15 shadow-[0_24px_80px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden"
-      >
-        {/* Pinned Header */}
-        <div className="px-4 py-3.5 sm:px-6 sm:py-4 border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
-          <h2 className="font-display text-lg sm:text-xl font-bold text-white">
-            How to Play SIXER
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition cursor-pointer shrink-0"
-            aria-label="Close rules"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+    <ModalShell
+      title="How to Play SIXER"
+      subtitle="6-ball reverse trivia: rarer valid picks score bigger"
+      icon={<BookOpen className="w-4 h-4 text-[#22C55E]" />}
+      closeLabel="Close rules"
+      onClose={onClose}
+      footer={
+        <button
+          type="button"
+          onClick={onClose}
+          className="w-full min-h-[44px] py-2.5 rounded-xl font-display font-bold uppercase tracking-wider text-base bg-[#22C55E] hover:bg-[#16A34A] text-[#090C10] transition cursor-pointer active:scale-[0.985]"
+        >
+          Take Guard
+        </button>
+      }
+    >
+      <div className="space-y-4">
+        <p className="text-xs sm:text-sm text-[#9CA8B8] leading-relaxed">
+          Think outside the obvious. Each match is a{' '}
+          <strong className="text-[#F3F1EC]">6-ball over</strong> (25s Daily Over, or pick
+          Powerplay 30s, ODI 25s, or Test Match 15s in Endless Nets). Obvious answers score 1 run;
+          deeper cricket lore clears the rope for six!
+        </p>
 
-        {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto px-4 py-3.5 sm:px-6 sm:py-4 space-y-3.5 min-h-0">
-          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-            Think outside the obvious. Each match is a{' '}
-            <strong className="text-white">6-ball over</strong> (25s Daily Over, or pick
-            Powerplay 30s, ODI 25s, or Test Match 15s in Endless Nets). Obvious answers score 1
-            run; rarer cricket lore clears the rope for six!
-          </p>
-
-          <div className="space-y-2">
-            {TIERS.map((tier) => (
-              <div
-                key={tier.label}
-                className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-3 px-3 py-2 rounded-xl bg-slate-900/70 border border-white/10"
-              >
-                <div className="flex items-center gap-2.5 shrink-0">
-                  <span
-                    className={`w-7 h-7 rounded-lg border flex items-center justify-center font-mono-tabular text-xs font-bold shrink-0 ${tier.style}`}
-                  >
-                    {tier.runs}
-                  </span>
-                  <span className="text-xs font-semibold text-white">{tier.label}</span>
-                </div>
-                <span className="text-[11px] sm:text-xs text-slate-400 sm:text-right leading-snug">
-                  {tier.desc}
+        <div className="space-y-2">
+          {TIERS.map((tier) => (
+            <div
+              key={tier.label}
+              className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-3 px-3 py-2.5 rounded-xl broadcast-inset"
+            >
+              <div className="flex items-center gap-2.5 shrink-0">
+                <span
+                  className={`w-7 h-7 rounded-lg border flex items-center justify-center font-mono-tabular text-xs font-bold shrink-0 ${tier.style}`}
+                >
+                  {tier.runs}
                 </span>
+                <span className="text-xs font-semibold text-[#F3F1EC]">{tier.label}</span>
               </div>
-            ))}
-          </div>
-
-          <div className="rounded-xl bg-cyan-500/10 border border-cyan-400/25 p-3 text-xs text-cyan-100 leading-relaxed space-y-1.5">
-            <div>
-              <strong className="text-cyan-300">Forgiving Scorekeeper:</strong> Fan nicknames (
-              <code>Thala</code>, <code>Chepauk</code>, <code>Koach</code>, <code>MCG</code>),
-              unambiguous surnames, and minor typos automatically resolve via our WebAssembly
-              BK-Tree engine. Invalid guesses keep the ball alive while time remains.
+              <span className="text-[11px] sm:text-xs text-[#9CA8B8] sm:text-right leading-snug">
+                {tier.desc}
+              </span>
             </div>
-            <div>
-              <strong className="text-purple-200">1 DRS Review per Over:</strong> Spend your
-              tactical review on either a{' '}
-              <strong className="text-white">Third Umpire Hint</strong> (era/country clue for a 4
-              or 6) or a <strong className="text-cyan-200">Free Hit (+10s)</strong> clock boost.
-            </div>
-          </div>
+          ))}
         </div>
 
-        {/* Pinned Footer CTA */}
-        <div className="px-4 py-3 sm:px-6 sm:py-4 border-t border-white/10 bg-slate-950/60 shrink-0">
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-full py-2.5 rounded-xl font-display font-bold text-sm bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 hover:brightness-110 transition cursor-pointer"
-          >
-            Take Guard
-          </button>
+        <div className="rounded-xl broadcast-inset border border-white/10 p-3.5 text-xs text-[#9CA8B8] leading-relaxed space-y-2">
+          <div>
+            <strong className="text-[#F3F1EC]">Forgiving Scorekeeper:</strong> Fan nicknames (
+            <code className="text-[#4ADE80]">Thala</code>,{' '}
+            <code className="text-[#4ADE80]">Chepauk</code>,{' '}
+            <code className="text-[#4ADE80]">Koach</code>,{' '}
+            <code className="text-[#4ADE80]">MCG</code>), unambiguous surnames, and minor typos
+            automatically resolve. Invalid guesses keep the ball alive while time remains.
+          </div>
+          <div>
+            <strong className="text-[#DDD6FE]">1 DRS Review per Over:</strong> Spend your tactical
+            review on a <strong className="text-[#F3F1EC]">Third Umpire Hint</strong> (era/country
+            clue for a 4 or 6) or a <strong className="text-[#FCD34D]">Free Hit (+10s)</strong>{' '}
+            clock boost.
+          </div>
         </div>
-      </motion.div>
-    </div>
+      </div>
+    </ModalShell>
   );
 };

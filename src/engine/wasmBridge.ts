@@ -270,7 +270,7 @@ async function getInitializedEngine(): Promise<WasmGameEngine> {
         JSON.stringify(dailyOversData)
       );
       if (!ok) {
-        throw new Error('Failed to initialize C++ WebAssembly game engine.');
+        throw new Error('Failed to initialize the match scorebook engine.');
       }
 
       const { year, month, day, dateKey } = getLocalDateParts();
@@ -314,7 +314,7 @@ export function useCricketEngine(initialChallenge?: { seed: number; diff: Diffic
       })
       .catch((err: unknown) => {
         if (!active) return;
-        setError(err instanceof Error ? err.message : 'Unable to load WebAssembly engine.');
+        setError(err instanceof Error ? err.message : 'Unable to load the match engine.');
       });
 
     return () => {

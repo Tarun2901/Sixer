@@ -1,17 +1,12 @@
 import React, { useState } from 'react';
-import { motion } from 'framer-motion';
 import {
-  Award,
   BarChart3,
   Calendar,
-  Flame,
   HelpCircle,
   Infinity as InfinityIcon,
   Play,
   Plus,
   Radio,
-  ShieldCheck,
-  Sparkles,
   Users,
   Volume2,
   VolumeX,
@@ -47,6 +42,36 @@ interface HomeScreenProps {
   onOpenMultiplayerModal: () => void;
 }
 
+export const CricketBallMark: React.FC<{ className?: string }> = ({ className = 'w-8 h-8' }) => (
+  <svg viewBox="0 0 36 36" className={className} aria-hidden="true">
+    <defs>
+      <radialGradient id="sixerLeather" cx="35%" cy="30%" r="70%">
+        <stop offset="0%" stopColor="#EF4444" />
+        <stop offset="60%" stopColor="#B91C1C" />
+        <stop offset="100%" stopColor="#450A0A" />
+      </radialGradient>
+    </defs>
+    <rect width="36" height="36" rx="10" fill="#10151C" stroke="rgba(255,255,255,0.12)" />
+    <circle cx="18" cy="18" r="11" fill="url(#sixerLeather)" />
+    <path
+      d="M11 9.5 C16.5 14.5, 16.5 21.5, 11 26.5"
+      fill="none"
+      stroke="#F3F1EC"
+      strokeWidth="1.25"
+      strokeDasharray="2 1.8"
+      strokeLinecap="round"
+    />
+    <path
+      d="M25 9.5 C19.5 14.5, 19.5 21.5, 25 26.5"
+      fill="none"
+      stroke="#F3F1EC"
+      strokeWidth="1.25"
+      strokeDasharray="2 1.8"
+      strokeLinecap="round"
+    />
+  </svg>
+);
+
 export const HomeScreen: React.FC<HomeScreenProps> = ({
   ready,
   dailyOverNumber,
@@ -77,43 +102,51 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       : '0.0';
 
   return (
-    <div className="min-h-dvh stadium-backdrop text-slate-100 flex flex-col justify-between relative overflow-x-hidden">
-      {/* Pavilion Top Header */}
+    <div className="min-h-dvh stadium-backdrop text-[#F3F1EC] flex flex-col justify-between relative overflow-x-hidden">
+      {/* Top Broadcast Bar */}
       <header className="w-full max-w-6xl mx-auto px-3 sm:px-6 pt-3 sm:pt-4 z-20">
-        <div className="glass-panel rounded-2xl px-4 py-2.5 sm:px-5 sm:py-3 flex items-center justify-between gap-3 shadow-[0_12px_40px_rgba(0,0,0,0.55)]">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 via-cyan-400 to-purple-500 p-[1.5px] shadow-[0_0_20px_rgba(16,185,129,0.4)]">
-              <div className="w-full h-full rounded-[10px] bg-[#070B14] flex items-center justify-center">
-                <span className="font-display font-bold text-base bg-gradient-to-r from-emerald-300 to-cyan-300 bg-clip-text text-transparent">
-                  6
-                </span>
-              </div>
-            </div>
-            <div>
+        <div className="broadcast-surface rounded-2xl px-3.5 py-2.5 sm:px-5 sm:py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <CricketBallMark className="w-9 h-9 shrink-0" />
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h1 className="font-display font-bold tracking-wider text-lg leading-none text-white">
+                <h1 className="font-display font-bold tracking-wider text-2xl leading-none text-[#F3F1EC]">
                   SIXER
                 </h1>
-                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono-tabular uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                  {ready ? 'MATCH PAVILION' : 'LOADING WASM...'}
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-mono-tabular uppercase tracking-wider border ${
+                    ready
+                      ? 'bg-[#22C55E]/10 text-[#4ADE80] border-[#22C55E]/25'
+                      : 'bg-[#161D27] text-[#9CA8B8] border-white/10'
+                  }`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                      ready ? 'bg-[#22C55E]' : 'bg-[#F59E0B] animate-pulse'
+                    }`}
+                  />
+                  <span className="whitespace-nowrap">
+                    <span className="hidden sm:inline">{ready ? 'MATCH ' : 'PREPARING '}</span>
+                    {ready ? 'PAVILION' : 'PITCH'}
+                  </span>
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400 hidden sm:block mt-0.5">
-                C++20 WebAssembly Reverse Cricket Trivia
+              <p className="text-[11px] text-[#9CA8B8] hidden sm:block mt-0.5">
+                Reverse Cricket Trivia
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={onOpenCareerStats}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900/80 border border-white/10 text-xs font-medium text-slate-200 hover:text-white hover:border-cyan-400/40 transition cursor-pointer"
+              className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#161D27] hover:bg-[#1D2633] border border-white/10 text-xs font-medium text-[#F3F1EC] transition cursor-pointer active:scale-[0.985]"
               aria-label="Career Stats"
             >
-              <BarChart3 className="w-4 h-4 text-cyan-300" />
+              <BarChart3 className="w-4 h-4 text-[#9CA8B8]" />
               <span className="hidden sm:inline">Career Stats</span>
-              <span className="font-mono-tabular text-[11px] text-emerald-300 hidden md:inline">
+              <span className="font-mono-tabular text-[11px] text-[#4ADE80] hidden md:inline">
                 ({stats.totalOversPlayed} overs &bull; Avg {battingAverage})
               </span>
             </button>
@@ -121,277 +154,275 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <button
               type="button"
               onClick={onToggleMute}
-              className="p-2 rounded-xl bg-slate-900/80 border border-white/10 text-slate-300 hover:text-white hover:border-white/20 transition cursor-pointer"
+              className="min-w-[40px] min-h-[40px] p-2 rounded-xl bg-[#161D27] hover:bg-[#1D2633] border border-white/10 text-[#9CA8B8] hover:text-[#F3F1EC] flex items-center justify-center transition cursor-pointer active:scale-[0.985]"
               aria-label={muted ? 'Unmute stadium audio' : 'Mute stadium audio'}
             >
               {muted ? (
-                <VolumeX className="w-4 h-4 text-slate-400" />
+                <VolumeX className="w-4 h-4 text-[#647285]" />
               ) : (
-                <Volume2 className="w-4 h-4 text-emerald-400" />
+                <Volume2 className="w-4 h-4 text-[#22C55E]" />
               )}
             </button>
 
             <button
               type="button"
               onClick={onOpenHelp}
-              className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-900/80 border border-white/10 text-xs font-medium text-slate-300 hover:text-white hover:border-white/20 transition cursor-pointer"
+              className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#161D27] hover:bg-[#1D2633] border border-white/10 text-xs font-medium text-[#F3F1EC] transition cursor-pointer active:scale-[0.985]"
               aria-label="How to play SIXER"
             >
-              <HelpCircle className="w-4 h-4" />
+              <HelpCircle className="w-4 h-4 text-[#9CA8B8]" />
               <span className="hidden sm:inline">Rules</span>
             </button>
           </div>
         </div>
       </header>
 
-      {/* Main Hero Graphic + 3 Mode Cards */}
-      <main className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col justify-center gap-5 z-10">
-        {/* Floodlit Stadium Graphic Hero Card */}
-        <motion.section
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3 }}
-          className="glass-panel rounded-3xl border border-white/12 p-4 sm:p-6 relative overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.65)]"
-        >
+      {/* Main Content */}
+      <main className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col justify-center gap-4 sm:gap-5 z-10">
+        {/* Editorial Floodlit Stadium Hero */}
+        <section className="animate-pavilion-rise broadcast-surface rounded-2xl p-4 sm:p-6 relative overflow-hidden">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
             <div className="lg:col-span-7 space-y-3 text-center lg:text-left">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-mono-tabular uppercase tracking-widest bg-emerald-500/15 border border-emerald-400/35 text-emerald-200">
-                <Sparkles className="w-3.5 h-3.5 text-emerald-300" />
-                <span>6 Balls &bull; Rarer Answers Score Higher</span>
+              <div className="text-[11px] font-mono-tabular uppercase tracking-[0.2em] text-[#9CA8B8]">
+                Reverse Cricket Trivia &bull; <span className="whitespace-nowrap">Six-Ball Over</span>
               </div>
 
-              <h2 className="font-display text-2xl sm:text-4xl font-bold text-white leading-tight">
+              <h2 className="font-display text-4xl sm:text-5xl font-bold uppercase tracking-tight text-[#F3F1EC] leading-[0.96]">
                 Think Past the Obvious.{' '}
-                <span className="bg-gradient-to-r from-emerald-300 via-cyan-300 to-purple-300 bg-clip-text text-transparent">
-                  Clear the Boundary.
-                </span>
+                <span className="text-[#22C55E] block sm:inline">Clear the Rope.</span>
               </h2>
 
-              <p className="text-xs sm:text-sm text-slate-300 max-w-xl mx-auto lg:mx-0 leading-relaxed">
-                Household cricket names tap for a single. Deep-cut international trivia launches
-                out of the park for <strong className="text-purple-200">6 runs</strong>. Pick
-                your format below before the floodlights turn up.
+              <p className="text-xs sm:text-sm text-[#9CA8B8] max-w-xl mx-auto lg:mx-0 leading-relaxed">
+                Household superstars only tap for 1 run. Niche eras and deep cricket lore launch over
+                the boundary for <strong className="text-[#F3F1EC]">6 runs</strong>. Pick your match
+                format below before stepping to the crease.
               </p>
 
-              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2 pt-1 text-[11px] text-slate-300">
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900/75 border border-white/10">
-                  <ShieldCheck className="w-3.5 h-3.5 text-cyan-300" />1 DRS Review / Over
-                </span>
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900/75 border border-white/10">
-                  <Award className="w-3.5 h-3.5 text-amber-300" />
-                  1v1 Super Over Links
-                </span>
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900/75 border border-white/10">
-                  <Flame className="w-3.5 h-3.5 text-orange-400" />
-                  Daily Streak: {stats.currentDailyStreak}
-                </span>
+              <div className="pt-1 flex flex-wrap items-center justify-center lg:justify-start gap-x-3.5 gap-y-1.5 text-xs font-mono-tabular text-[#9CA8B8]">
+                <span className="whitespace-nowrap">1 DRS Review / Over</span>
+                <span className="hidden sm:inline text-white/20" aria-hidden="true">|</span>
+                <span className="whitespace-nowrap">1v1 Challenge Links</span>
+                <span className="hidden sm:inline text-white/20" aria-hidden="true">|</span>
+                <span className="whitespace-nowrap text-[#F59E0B]">Daily Streak: {stats.currentDailyStreak}</span>
               </div>
             </div>
 
-            {/* Live Interactive Floodlit Stadium Graphic */}
-            <div className="lg:col-span-5 h-44 sm:h-52 rounded-2xl bg-slate-950/60 border border-white/10 flex items-center justify-center overflow-hidden p-2">
+            {/* Interactive Stadium Field Frame */}
+            <div className="lg:col-span-5 h-44 sm:h-52 rounded-xl broadcast-inset relative flex items-center justify-center overflow-hidden p-2">
+              <div
+                aria-hidden="true"
+                className="animate-floodlight-breathe absolute inset-0 pointer-events-none"
+                style={{
+                  background:
+                    'radial-gradient(ellipse 65% 55% at 50% 50%, rgba(34,197,94,0.12), transparent 70%)',
+                }}
+              />
               <StadiumCanvas event={{ id: 0, kind: 'idle' }} isTimeCritical={false} />
             </div>
           </div>
-        </motion.section>
+        </section>
 
-        {/* Three Mode Cards: Daily Over | Endless Nets | Live Party Room */}
+        {/* Three Match Format Panels */}
         <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {/* Card 1: Daily Over */}
-          <motion.div
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, delay: 0.05 }}
-            className="glass-panel rounded-3xl border border-emerald-400/25 p-5 flex flex-col justify-between gap-4 hover:border-emerald-400/50 transition-colors"
-          >
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-emerald-200 text-xs font-semibold">
-                  <Calendar className="w-3.5 h-3.5" />
-                  <span>Daily Over #{dailyOverNumber}</span>
+          {/* 01: Daily Over */}
+          <div className="animate-pavilion-delay-1 broadcast-surface rounded-2xl overflow-hidden flex flex-col justify-between transition-colors hover:border-white/16">
+            <div className="h-[2px] w-full bg-[#22C55E]" />
+            <div className="p-5 flex-1 flex flex-col justify-between gap-5">
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2 text-[11px] font-mono-tabular uppercase tracking-wider">
+                  <span className="inline-flex items-center gap-1.5 text-[#4ADE80] font-semibold">
+                    <Calendar className="w-3.5 h-3.5" />
+                    01 / Daily #{dailyOverNumber}
+                  </span>
+                  <span className="text-[#647285]">{dailyDateKey || 'Today'}</span>
                 </div>
-                <span className="font-mono-tabular text-[11px] text-slate-400">
-                  {dailyDateKey || 'Today'}
-                </span>
-              </div>
 
-              <h3 className="font-display text-lg font-bold text-white">Solo Daily Challenge</h3>
-              <p className="text-xs text-slate-300 leading-relaxed">
-                {dailyCompleted
-                  ? `You finished today's curated 6-ball over with ${dailyScore} / 36 runs.`
-                  : dailyBallsPlayed > 0
-                    ? `Resume your in-progress Daily Over (${dailyBallsPlayed}/6 balls bowled, ${dailyScore} runs).`
-                    : "Play today's curated 6-ball cricket over (25s clock) and build your daily streak."}
-              </p>
-            </div>
+                <h3 className="font-display text-2xl font-bold tracking-wide text-[#F3F1EC] leading-none">
+                  Solo Daily Challenge
+                </h3>
 
-            <button
-              type="button"
-              disabled={!ready}
-              onClick={onPlayDaily}
-              className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-display font-bold text-sm bg-gradient-to-r from-emerald-400 to-teal-400 text-slate-950 hover:brightness-110 disabled:opacity-50 transition cursor-pointer shadow-[0_0_24px_rgba(16,185,129,0.28)]"
-            >
-              <Play className="w-4 h-4" />
-              <span>
-                {!ready
-                  ? 'Loading Engine...'
-                  : dailyCompleted
-                    ? "View Today's Scorecard"
+                <p className="text-xs text-[#9CA8B8] leading-relaxed">
+                  {dailyCompleted
+                    ? `Completed today's curated 6-ball over with ${dailyScore} / 36 runs.`
                     : dailyBallsPlayed > 0
-                      ? 'Resume Daily Over'
-                      : 'Play Daily Over'}
-              </span>
-            </button>
-          </motion.div>
-
-          {/* Card 2: Endless Nets + Difficulty Selector */}
-          <motion.div
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, delay: 0.1 }}
-            className="glass-panel rounded-3xl border border-cyan-400/25 p-5 flex flex-col justify-between gap-4 hover:border-cyan-400/50 transition-colors"
-          >
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-xl bg-cyan-500/15 border border-cyan-400/35 text-cyan-200 text-xs font-semibold">
-                  <InfinityIcon className="w-3.5 h-3.5" />
-                  <span>Endless Nets</span>
-                </div>
-                <span className="font-mono-tabular text-[11px] text-cyan-300">
-                  {DIFFICULTY_META[selectedDifficulty].seconds}s Clock
-                </span>
-              </div>
-
-              <div>
-                <h3 className="font-display text-lg font-bold text-white">Practice & 1v1 Seed</h3>
-                <p className="text-xs text-slate-400 mt-1">
-                  {DIFFICULTY_META[selectedDifficulty].description}
+                      ? `Resume your in-progress Daily Over (${dailyBallsPlayed}/6 balls bowled, ${dailyScore} runs).`
+                      : "Today's curated 6-ball cricket over (25s clock). Build and defend your daily streak."}
                 </p>
               </div>
 
-              <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Choose match difficulty">
-                {(['easy', 'medium', 'hard'] as DifficultyMode[]).map((diffKey) => {
-                  const meta = DIFFICULTY_META[diffKey];
-                  const active = selectedDifficulty === diffKey;
-                  return (
-                    <button
-                      key={diffKey}
-                      type="button"
-                      onClick={() => onSelectDifficulty(diffKey)}
-                      className={`py-1.5 px-2 rounded-xl border text-center transition cursor-pointer ${
-                        active
-                          ? 'bg-cyan-500/25 border-cyan-400/65 text-cyan-100'
-                          : 'bg-slate-900/75 border-white/10 text-slate-400 hover:text-white'
-                      }`}
-                    >
-                      <div className="text-[11px] font-bold leading-tight">{meta.label}</div>
-                      <div className="text-[10px] font-mono-tabular opacity-80">
-                        {meta.seconds}s
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <button
-              type="button"
-              disabled={!ready}
-              onClick={onPlayEndless}
-              className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-display font-bold text-sm bg-gradient-to-r from-cyan-400 to-sky-400 text-slate-950 hover:brightness-110 disabled:opacity-50 transition cursor-pointer shadow-[0_0_24px_rgba(6,182,212,0.28)]"
-            >
-              <InfinityIcon className="w-4 h-4" />
-              <span>{ready ? 'Enter the Nets' : 'Loading Engine...'}</span>
-            </button>
-          </motion.div>
-
-          {/* Card 3: Live Party Room */}
-          <motion.div
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, delay: 0.15 }}
-            className="glass-panel rounded-3xl border border-purple-400/25 p-5 flex flex-col justify-between gap-4 hover:border-purple-400/50 transition-colors"
-          >
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-xl bg-purple-500/15 border border-purple-400/35 text-purple-200 text-xs font-semibold">
-                  <Users className="w-3.5 h-3.5" />
-                  <span>Party Room (2-6)</span>
-                </div>
-                <span className="font-mono-tabular text-[11px] text-purple-300">
-                  {activeRoomCode
-                    ? `Active: ${activeRoomCode}`
-                    : supabaseConfigured
-                      ? 'Realtime Ready'
-                      : 'Setup Needed'}
-                </span>
-              </div>
-
-              <h3 className="font-display text-lg font-bold text-white">Play With Friends Live</h3>
-              <p className="text-xs text-slate-300 leading-relaxed">
-                Host a 4-letter room code, share the invite link, and race through identical prompts
-                with a live leaderboard.
-              </p>
-            </div>
-
-            {activeRoomCode ? (
               <button
                 type="button"
-                onClick={onOpenMultiplayerModal}
-                className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-display font-bold text-sm bg-gradient-to-r from-purple-500 to-fuchsia-500 text-white hover:brightness-110 transition cursor-pointer"
+                disabled={!ready}
+                onClick={onPlayDaily}
+                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl font-display text-base font-bold uppercase tracking-wider bg-[#22C55E] hover:bg-[#16A34A] text-[#090C10] disabled:opacity-45 transition cursor-pointer active:scale-[0.985]"
               >
-                <Users className="w-4 h-4" />
-                <span>Reopen Room {activeRoomCode}</span>
+                <Play className="w-4 h-4 fill-current" />
+                <span>
+                  {!ready
+                    ? 'Preparing Pitch...'
+                    : dailyCompleted
+                      ? "View Today's Scorecard"
+                      : dailyBallsPlayed > 0
+                        ? 'Resume Daily Over'
+                        : 'Play Daily Over'}
+                </span>
               </button>
-            ) : (
-              <div className="space-y-2">
+            </div>
+          </div>
+
+          {/* 02: Endless Nets */}
+          <div className="animate-pavilion-delay-2 broadcast-surface rounded-2xl overflow-hidden flex flex-col justify-between transition-colors hover:border-white/16">
+            <div className="h-[2px] w-full bg-[#F3F1EC]/50" />
+            <div className="p-5 flex-1 flex flex-col justify-between gap-5">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2 text-[11px] font-mono-tabular uppercase tracking-wider">
+                  <span className="inline-flex items-center gap-1.5 text-[#F3F1EC] font-semibold">
+                    <InfinityIcon className="w-3.5 h-3.5" />
+                    02 / Endless Nets
+                  </span>
+                  <span className="text-[#9CA8B8]">
+                    {DIFFICULTY_META[selectedDifficulty].seconds}s Clock
+                  </span>
+                </div>
+
+                <div>
+                  <h3 className="font-display text-2xl font-bold tracking-wide text-[#F3F1EC] leading-none">
+                    Practice &amp; 1v1 Seed
+                  </h3>
+                  <p className="text-xs text-[#9CA8B8] mt-1.5 leading-snug">
+                    {DIFFICULTY_META[selectedDifficulty].description}
+                  </p>
+                </div>
+
+                <div
+                  className="grid grid-cols-3 gap-1 p-1 rounded-xl broadcast-inset"
+                  role="group"
+                  aria-label="Choose match difficulty"
+                >
+                  {(['easy', 'medium', 'hard'] as DifficultyMode[]).map((diffKey) => {
+                    const meta = DIFFICULTY_META[diffKey];
+                    const active = selectedDifficulty === diffKey;
+                    return (
+                      <button
+                        key={diffKey}
+                        type="button"
+                        onClick={() => onSelectDifficulty(diffKey)}
+                        className={`py-1.5 px-2 rounded-lg border text-center transition cursor-pointer ${
+                          active
+                            ? 'bg-[#161D27] border-white/20 text-[#F3F1EC]'
+                            : 'bg-transparent border-transparent text-[#647285] hover:text-[#9CA8B8]'
+                        }`}
+                      >
+                        <div className="text-[11px] font-semibold leading-tight">{meta.label}</div>
+                        <div className="text-[10px] font-mono-tabular opacity-80">
+                          {meta.seconds}s
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={!ready}
+                onClick={onPlayEndless}
+                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl font-display text-base font-bold uppercase tracking-wider bg-[#F3F1EC] hover:bg-white text-[#090C10] disabled:opacity-45 transition cursor-pointer active:scale-[0.985]"
+              >
+                <InfinityIcon className="w-4 h-4" />
+                <span>{ready ? 'Enter the Nets' : 'Preparing Pitch...'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* 03: Party Room */}
+          <div className="animate-pavilion-delay-3 broadcast-surface rounded-2xl overflow-hidden flex flex-col justify-between transition-colors hover:border-white/16">
+            <div className="h-[2px] w-full bg-[#8B5CF6]" />
+            <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2 text-[11px] font-mono-tabular uppercase tracking-wider">
+                  <span className="inline-flex items-center gap-1.5 text-[#C4B5FD] font-semibold">
+                    <Users className="w-3.5 h-3.5" />
+                    03 / Party Room
+                  </span>
+                  <span className="text-[#9CA8B8]">
+                    {activeRoomCode
+                      ? `Room ${activeRoomCode}`
+                      : supabaseConfigured
+                        ? '2-6 Players'
+                        : 'Setup Required'}
+                  </span>
+                </div>
+
+                <h3 className="font-display text-2xl font-bold tracking-wide text-[#F3F1EC] leading-none">
+                  Play With Friends Live
+                </h3>
+
+                <p className="text-xs text-[#9CA8B8] leading-relaxed">
+                  Create a 4-character room code, share the link, and compete over identical prompts
+                  with a live scoreboard.
+                </p>
+              </div>
+
+              {activeRoomCode ? (
                 <button
                   type="button"
-                  disabled={!ready}
-                  onClick={onCreateRoom}
-                  className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl font-display font-bold text-sm bg-gradient-to-r from-purple-500 to-fuchsia-500 text-white hover:brightness-110 disabled:opacity-50 transition cursor-pointer shadow-[0_0_24px_rgba(168,85,247,0.3)]"
+                  onClick={onOpenMultiplayerModal}
+                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl font-display text-base font-bold uppercase tracking-wider bg-[#8B5CF6] hover:bg-[#7C3AED] text-white transition cursor-pointer active:scale-[0.985]"
                 >
-                  <Plus className="w-4 h-4" />
-                  <span>Create Room</span>
+                  <Users className="w-4 h-4" />
+                  <span>Reopen Room {activeRoomCode}</span>
                 </button>
-
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (cleanJoinCode.length === 4) {
-                      onJoinRoomFromHome(cleanJoinCode);
-                    } else {
-                      onOpenMultiplayerModal();
-                    }
-                  }}
-                  className="flex items-center gap-2"
-                >
-                  <input
-                    type="text"
-                    maxLength={4}
-                    value={joinCode}
-                    onChange={(e) => setJoinCode(normalizeRoomCode(e.target.value))}
-                    placeholder="ROOM CODE"
-                    aria-label="Join room code"
-                    className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-900/85 border border-white/15 font-mono-tabular uppercase tracking-widest text-xs text-center text-cyan-200 placeholder:text-slate-500 focus:outline-none focus:border-purple-400/60"
-                  />
+              ) : (
+                <div className="space-y-2">
                   <button
-                    type="submit"
+                    type="button"
                     disabled={!ready}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-display font-bold bg-white/10 hover:bg-white/15 border border-white/15 text-white transition cursor-pointer shrink-0 disabled:opacity-50"
+                    onClick={onCreateRoom}
+                    className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl font-display text-base font-bold uppercase tracking-wider bg-[#8B5CF6] hover:bg-[#7C3AED] text-white disabled:opacity-45 transition cursor-pointer active:scale-[0.985]"
                   >
-                    <Radio className="w-3.5 h-3.5 text-cyan-300" />
-                    <span>Join</span>
+                    <Plus className="w-4 h-4" />
+                    <span>Create Room</span>
                   </button>
-                </form>
-              </div>
-            )}
-          </motion.div>
+
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (cleanJoinCode.length === 4) {
+                        onJoinRoomFromHome(cleanJoinCode);
+                      } else {
+                        onOpenMultiplayerModal();
+                      }
+                    }}
+                    className="flex items-center gap-2"
+                  >
+                    <input
+                      type="text"
+                      maxLength={4}
+                      value={joinCode}
+                      onChange={(e) => setJoinCode(normalizeRoomCode(e.target.value))}
+                      placeholder="ROOM CODE"
+                      aria-label="Join room code"
+                      className="flex-1 min-w-0 min-h-[40px] px-3 py-2 rounded-xl broadcast-inset font-mono-tabular uppercase tracking-widest text-xs text-center text-[#F3F1EC] placeholder:text-[#647285] focus:outline-none focus:border-white/30"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!ready}
+                      className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-display font-bold uppercase tracking-wider bg-[#161D27] hover:bg-[#1D2633] border border-white/12 text-[#F3F1EC] transition cursor-pointer shrink-0 disabled:opacity-45 active:scale-[0.985]"
+                    >
+                      <Radio className="w-3.5 h-3.5 text-[#A78BFA]" />
+                      <span>Join</span>
+                    </button>
+                  </form>
+                </div>
+              )}
+            </div>
+          </div>
         </section>
       </main>
 
-      <footer className="w-full max-w-6xl mx-auto px-4 pb-4 text-center text-[11px] text-slate-500">
-        Powered locally in your browser by C++20 &amp; WebAssembly BK-Tree matching
+      <footer className="w-full max-w-6xl mx-auto px-4 pb-4 text-center text-[11px] font-mono-tabular text-[#647285]">
+        Instant offline scorebook &bull; No sign-up required
       </footer>
     </div>
   );

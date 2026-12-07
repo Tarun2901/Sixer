@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowRight, Globe, Sparkles, Wand2 } from 'lucide-react';
+import { ArrowRight, Globe, Trophy, Wand2 } from 'lucide-react';
 import type { BallResult, BallRuns, MissedSixer, RarityStats } from '../types';
 
 interface PostBallRevealProps {
@@ -14,17 +14,17 @@ interface PostBallRevealProps {
 function getTierBadgeStyle(runs: BallRuns): string {
   switch (runs) {
     case 0:
-      return 'bg-rose-500/20 border-rose-400/50 text-rose-200';
+      return 'bg-[#E11D48]/15 border-[#E11D48]/55 text-[#FDA4AF]';
     case 1:
-      return 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200';
+      return 'bg-[#22C55E]/15 border-[#22C55E]/45 text-[#86EFAC]';
     case 2:
-      return 'bg-lime-500/20 border-lime-400/50 text-lime-200';
+      return 'bg-[#22C55E]/22 border-[#22C55E]/65 text-[#4ADE80]';
     case 3:
-      return 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200';
+      return 'bg-[#38BDF8]/15 border-[#38BDF8]/50 text-[#7DD3FC]';
     case 4:
-      return 'bg-amber-500/25 border-amber-400/60 text-amber-200';
+      return 'bg-[#F59E0B]/18 border-[#F59E0B]/60 text-[#FCD34D]';
     case 6:
-      return 'bg-purple-500/25 border-purple-400/70 text-purple-200 shadow-[0_0_18px_rgba(168,85,247,0.35)]';
+      return 'bg-[#8B5CF6]/22 border-[#8B5CF6]/70 text-[#DDD6FE]';
   }
 }
 
@@ -48,36 +48,40 @@ export const PostBallReveal: React.FC<PostBallRevealProps> = ({
 
   return (
     <motion.div
-      initial={{ y: 48, opacity: 0 }}
+      initial={{ y: 24, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
-      exit={{ y: 36, opacity: 0 }}
-      transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+      exit={{ y: 16, opacity: 0 }}
+      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
       className="w-full max-w-3xl mx-auto px-3 sm:px-6 pb-3 sm:pb-4 z-30 shrink-0"
     >
-      <div className="glass-panel rounded-2xl p-4 sm:p-5 border border-white/15 shadow-[0_-8px_45px_rgba(0,0,0,0.75)]">
+      <div className="broadcast-surface rounded-2xl p-4 sm:p-5 border border-white/12 shadow-[0_-12px_40px_rgba(0,0,0,0.6)]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
-          <div className="space-y-1.5 flex-1">
+          <div className="space-y-2 flex-1 min-w-0">
             {result.autoCorrectedFrom && result.canonicalName && (
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-cyan-500/15 border border-cyan-400/40 text-cyan-200 mb-1">
-                <Wand2 className="w-3 h-3 text-cyan-300" />
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-medium broadcast-inset text-[#9CA8B8]">
+                <Wand2 className="w-3 h-3 text-[#F59E0B]" />
                 <span>
-                  Auto-corrected: &ldquo;{result.autoCorrectedFrom}&rdquo; &rarr; {result.canonicalName}
+                  Matched: &ldquo;{result.autoCorrectedFrom}&rdquo; &rarr; {result.canonicalName}
                 </span>
               </div>
             )}
 
             <div className="flex flex-wrap items-center gap-2.5">
               <span
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border font-mono-tabular text-sm font-bold ${getTierBadgeStyle(
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-mono-tabular text-xs font-bold ${getTierBadgeStyle(
                   result.runs
                 )}`}
               >
-                <span>{result.runs === 0 ? '0 RUNS • W' : `+${result.runs} ${result.runs === 1 ? 'RUN' : 'RUNS'}`}</span>
-                <span className="opacity-50">&bull;</span>
-                <span className="font-sans text-xs tracking-wide">{result.tierLabel}</span>
+                <span>
+                  {result.runs === 0
+                    ? '0 RUNS • W'
+                    : `+${result.runs} ${result.runs === 1 ? 'RUN' : 'RUNS'}`}
+                </span>
+                <span className="opacity-45">&bull;</span>
+                <span className="font-sans tracking-normal">{result.tierLabel}</span>
               </span>
 
-              <h3 className="font-display text-lg sm:text-xl font-bold text-white">
+              <h3 className="font-display text-2xl font-bold tracking-wide text-[#F3F1EC] leading-none">
                 {result.canonicalName ||
                   (result.reason === 'timeout'
                     ? 'Time Expired: Clean Bowled!'
@@ -85,23 +89,21 @@ export const PostBallReveal: React.FC<PostBallRevealProps> = ({
               </h3>
 
               {rarity && result.runs > 0 && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-white/[0.06] border border-white/15 text-cyan-200">
-                  <Globe className="w-3 h-3 text-cyan-300" />
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-mono-tabular broadcast-inset text-[#9CA8B8]">
+                  <Globe className="w-3 h-3 text-[#22C55E]" />
                   <span>Picked by {rarity.percentage}% of players</span>
                 </span>
               )}
             </div>
 
             {result.fact ? (
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                {result.fact}
-              </p>
+              <p className="text-xs sm:text-sm text-[#9CA8B8] leading-relaxed">{result.fact}</p>
             ) : sampleGem ? (
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed flex items-start gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-purple-300 shrink-0 mt-0.5" />
+              <p className="text-xs sm:text-sm text-[#9CA8B8] leading-relaxed flex items-start gap-1.5">
+                <Trophy className="w-3.5 h-3.5 text-[#A78BFA] shrink-0 mt-0.5" />
                 <span>
-                  <span className="text-purple-200 font-semibold">
-                    Out of the Park Gem: {sampleGem.canonicalName}
+                  <span className="text-[#DDD6FE] font-semibold">
+                    Out of the Park Pick: {sampleGem.canonicalName}
                   </span>
                   : {sampleGem.fact}
                 </span>
@@ -112,7 +114,7 @@ export const PostBallReveal: React.FC<PostBallRevealProps> = ({
           <button
             type="button"
             onClick={onNext}
-            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-display font-bold text-sm bg-gradient-to-r from-emerald-400 via-cyan-400 to-teal-400 text-slate-950 hover:brightness-110 shadow-[0_0_24px_rgba(6,182,212,0.35)] transition shrink-0 cursor-pointer"
+            className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-display font-bold uppercase tracking-wider text-base bg-[#22C55E] hover:bg-[#16A34A] text-[#090C10] transition shrink-0 cursor-pointer active:scale-[0.985]"
           >
             <span>{isLastBall ? 'View Scorecard' : 'Next Ball'}</span>
             <ArrowRight className="w-4 h-4" />

@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Award, Infinity as InfinityIcon, Sparkles } from 'lucide-react';
+import { Award, Infinity as InfinityIcon } from 'lucide-react';
 import {
   clearUrlQueryParams,
   parseChallengeFromUrl,
@@ -623,11 +623,11 @@ export function App() {
   if (error) {
     return (
       <div className="min-h-dvh stadium-backdrop flex items-center justify-center p-6 text-center">
-        <div className="glass-panel rounded-2xl p-6 max-w-md border border-rose-500/40">
-          <h1 className="font-display text-xl font-bold text-rose-300 mb-2">
-            WebAssembly Engine Error
+        <div className="broadcast-surface rounded-2xl p-6 max-w-md border border-[#E11D48]/40">
+          <h1 className="font-display text-2xl font-bold uppercase tracking-wide text-[#FDA4AF] mb-2">
+            Match Engine Error
           </h1>
-          <p className="text-sm text-slate-300">{error}</p>
+          <p className="text-sm text-[#9CA8B8]">{error}</p>
         </div>
       </div>
     );
@@ -736,7 +736,7 @@ export function App() {
   const isTimeCritical = phase === 'playing' && timeRemainingMs <= 5000;
 
   return (
-    <div className="min-h-dvh lg:h-dvh lg:overflow-hidden stadium-backdrop flex flex-col justify-between relative text-slate-100">
+    <div className="min-h-dvh lg:h-dvh lg:overflow-hidden stadium-backdrop flex flex-col justify-between relative text-[#F3F1EC]">
       <BroadcastHUD
         mode={gameState.mode}
         difficulty={gameState.difficulty}
@@ -772,23 +772,23 @@ export function App() {
         {gameState.currentPrompt && (
           <motion.div
             key={gameState.currentQuestionId}
-            initial={{ opacity: 0, y: -8 }}
+            initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.25 }}
-            className="w-full max-w-3xl glass-panel rounded-2xl px-4 py-2.5 sm:px-6 sm:py-3 text-center shadow-[0_8px_32px_rgba(0,0,0,0.45)] shrink-0"
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="w-full max-w-3xl broadcast-surface rounded-2xl px-4 py-3 sm:px-6 sm:py-3.5 text-center shrink-0"
           >
-            <div className="flex items-center justify-center gap-2 text-[11px] font-mono-tabular uppercase tracking-widest mb-1">
-              <span className="text-emerald-300 font-semibold">
+            <div className="flex items-center justify-center gap-2 text-[11px] font-mono-tabular uppercase tracking-widest mb-1.5">
+              <span className="text-[#4ADE80] font-semibold">
                 Ball {displayedBallNumber} of 6
               </span>
-              <span className="text-slate-600">&bull;</span>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/10 text-cyan-300 font-sans font-medium tracking-normal">
-                <Sparkles className="w-3 h-3" />
+              <span className="text-white/20">&bull;</span>
+              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded broadcast-inset text-[#9CA8B8]">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E]" />
                 {gameState.currentCategory}
               </span>
             </div>
 
-            <h2 className="font-display text-base sm:text-xl lg:text-2xl font-bold text-white leading-snug">
+            <h2 className="font-sans text-base sm:text-xl font-semibold text-[#F3F1EC] leading-snug">
               {gameState.currentPrompt}
             </h2>
           </motion.div>
@@ -812,14 +812,18 @@ export function App() {
         ) : phase === 'complete' ? (
           <motion.div
             key="complete-bar"
-            initial={{ opacity: 0, y: 16 }}
+            initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             className="w-full max-w-3xl mx-auto px-3 sm:px-6 pb-4 shrink-0 z-20"
           >
-            <div className="glass-panel rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 border border-white/15">
-              <div className="text-sm text-slate-300">
-                <span className="font-display font-bold text-white">Over Complete!</span> Final Score:{' '}
-                <span className="font-mono-tabular font-bold text-emerald-300">
+            <div className="broadcast-surface rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 border border-white/12">
+              <div className="text-sm text-[#9CA8B8]">
+                <span className="font-display text-lg font-bold tracking-wide text-[#F3F1EC] mr-1.5">
+                  OVER COMPLETE
+                </span>
+                Final Score:{' '}
+                <span className="font-mono-tabular font-bold text-[#4ADE80]">
                   {gameState.totalRuns} / 36
                 </span>
               </div>
@@ -827,15 +831,15 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => setShowScorecard(true)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl font-display font-semibold text-xs sm:text-sm bg-purple-500/25 text-purple-200 border border-purple-400/45 hover:bg-purple-500/35 transition cursor-pointer"
+                  className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl font-display font-bold uppercase tracking-wider text-sm bg-[#161D27] hover:bg-[#1D2633] text-[#F3F1EC] border border-white/12 transition cursor-pointer active:scale-[0.985]"
                 >
-                  <Award className="w-4 h-4" />
+                  <Award className="w-4 h-4 text-[#F59E0B]" />
                   <span>Open Scorecard</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handlePlayEndless()}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl font-display font-bold text-xs sm:text-sm bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 hover:brightness-110 transition cursor-pointer"
+                  className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl font-display font-bold uppercase tracking-wider text-sm bg-[#22C55E] hover:bg-[#16A34A] text-[#090C10] transition cursor-pointer active:scale-[0.985]"
                 >
                   <InfinityIcon className="w-4 h-4" />
                   <span>{gameState.mode === 'DAILY_OVER' ? 'Play Endless Nets' : 'New Endless Over'}</span>

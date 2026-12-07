@@ -10,6 +10,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { CricketBallMark } from './HomeScreen';
 import {
   DIFFICULTY_META,
   type BallResult,
@@ -52,17 +53,17 @@ interface BroadcastHUDProps {
 function getPipStyle(runs: BallRuns): string {
   switch (runs) {
     case 0:
-      return 'bg-rose-500/20 border-rose-400/60 text-rose-300';
+      return 'bg-[#E11D48]/15 border-[#E11D48]/55 text-[#FDA4AF]';
     case 1:
-      return 'bg-emerald-500/20 border-emerald-400/60 text-emerald-300';
+      return 'bg-[#22C55E]/15 border-[#22C55E]/50 text-[#86EFAC]';
     case 2:
-      return 'bg-lime-500/20 border-lime-400/60 text-lime-300';
+      return 'bg-[#22C55E]/22 border-[#22C55E]/65 text-[#4ADE80]';
     case 3:
-      return 'bg-cyan-500/20 border-cyan-400/60 text-cyan-300';
+      return 'bg-[#38BDF8]/15 border-[#38BDF8]/50 text-[#7DD3FC]';
     case 4:
-      return 'bg-amber-500/25 border-amber-400/75 text-amber-300 shadow-[0_0_12px_rgba(245,158,11,0.35)]';
+      return 'bg-[#F59E0B]/20 border-[#F59E0B]/65 text-[#FCD34D]';
     case 6:
-      return 'bg-purple-500/30 border-purple-400/80 text-purple-200 shadow-[0_0_14px_rgba(168,85,247,0.5)]';
+      return 'bg-[#8B5CF6]/25 border-[#8B5CF6]/75 text-[#DDD6FE]';
   }
 }
 
@@ -112,10 +113,10 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
 
   return (
     <header className="w-full max-w-6xl mx-auto px-3 sm:px-6 pt-2.5 sm:pt-3 shrink-0 z-20">
-      <div className="glass-panel rounded-2xl px-3.5 py-2.5 sm:px-5 sm:py-3 shadow-[0_12px_40px_rgba(0,0,0,0.55)]">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          {/* Brand + Mode Switcher */}
-          <div className="flex items-center gap-3">
+      <div className="broadcast-surface rounded-2xl overflow-hidden relative">
+        <div className="px-3.5 py-2.5 sm:px-5 sm:py-3 flex flex-wrap items-center justify-between gap-2.5">
+          {/* Brand Home Link + Mode Switcher */}
+          <div className="flex items-center gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={onOpenHome}
@@ -123,74 +124,68 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
               aria-label="Back to Match Pavilion"
               className="flex items-center gap-2 text-left hover:opacity-85 transition cursor-pointer"
             >
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-400 via-cyan-400 to-purple-500 p-[1.5px] shadow-[0_0_18px_rgba(16,185,129,0.4)]">
-                <div className="w-full h-full rounded-[10px] bg-[#070B14] flex items-center justify-center">
-                  <span className="font-display font-bold text-sm bg-gradient-to-r from-emerald-300 to-cyan-300 bg-clip-text text-transparent">
-                    6
-                  </span>
-                </div>
-              </div>
+              <CricketBallMark className="w-8 h-8 shrink-0" />
               <div>
                 <div className="flex items-center gap-1.5">
-                  <h1 className="font-display font-bold tracking-wider text-base sm:text-lg leading-none text-white">
+                  <h1 className="font-display font-bold tracking-wider text-xl leading-none text-[#F3F1EC]">
                     SIXER
                   </h1>
-                  <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono-tabular uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                  <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono-tabular uppercase tracking-wider bg-[#161D27] text-[#9CA8B8] border border-white/10">
                     HOME
                   </span>
                 </div>
-                <p className="text-[10px] text-slate-400 hidden sm:block leading-tight mt-0.5">
+                <p className="text-[10px] text-[#647285] hidden sm:block leading-tight">
                   Match Pavilion
                 </p>
               </div>
             </button>
 
-            <div className="flex items-center rounded-xl bg-slate-900/90 p-0.5 border border-white/10">
+            <div className="flex items-center rounded-xl broadcast-inset p-0.5">
               <button
                 type="button"
                 onClick={() => onSelectMode('DAILY_OVER')}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer ${
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
                   mode === 'DAILY_OVER'
-                    ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/40 shadow-[0_0_12px_rgba(16,185,129,0.2)]'
-                    : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                    ? 'bg-[#161D27] text-[#4ADE80] border border-white/12'
+                    : 'text-[#647285] hover:text-[#F3F1EC] border border-transparent'
                 }`}
               >
                 <Calendar className="w-3.5 h-3.5" />
                 <span>Daily #{dailyOverNumber}</span>
                 {dailyCompleted && (
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" title="Completed" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E]" title="Completed" />
                 )}
               </button>
               <button
                 type="button"
                 onClick={() => onSelectMode('ENDLESS_NETS')}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer ${
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
                   mode === 'ENDLESS_NETS'
-                    ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/40 shadow-[0_0_12px_rgba(6,182,212,0.2)]'
-                    : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                    ? 'bg-[#161D27] text-[#F3F1EC] border border-white/12'
+                    : 'text-[#647285] hover:text-[#F3F1EC] border border-transparent'
                 }`}
               >
                 <InfinityIcon className="w-3.5 h-3.5" />
-                <span>Endless Nets</span>
+                <span>Endless</span>
               </button>
             </div>
           </div>
 
-          {/* 6-Ball Over Tracker */}
-          <div className="order-3 sm:order-2 w-full sm:w-auto flex items-center justify-center gap-1.5 sm:gap-2">
+          {/* 6-Ball Scorebug Pips */}
+          <div className="order-3 sm:order-2 w-full sm:w-auto flex items-center justify-center gap-1.5">
             {Array.from({ length: 6 }).map((_, idx) => {
               const result = results[idx];
               const isCurrent = isBallActive && !isOverComplete && idx === currentBallIndex && !result;
 
               return (
                 <div
-                  key={idx}
-                  className={`relative w-8 h-8 sm:w-9 sm:h-9 rounded-full border flex items-center justify-center font-mono-tabular text-xs font-bold transition-all ${
+                  key={`${idx}-${result ? result.runs : 'empty'}`}
+                  className={`w-8 h-8 rounded-lg border flex items-center justify-center font-mono-tabular text-xs font-bold transition-colors ${
                     result
-                      ? getPipStyle(result.runs)
+                      ? `animate-pip-lock ${getPipStyle(result.runs)}`
                       : isCurrent
-                        ? 'bg-cyan-500/15 border-cyan-400 text-cyan-200 ring-2 ring-cyan-400/30 animate-pulse'
-                        : 'bg-slate-900/60 border-white/10 text-slate-500'
+                        ? 'bg-[#161D27] border-[#F3F1EC]/65 text-[#F3F1EC]'
+                        : 'broadcast-inset text-[#647285]'
                   }`}
                   title={
                     result
@@ -204,24 +199,24 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
             })}
           </div>
 
-          {/* Scoreboard + Pressure Clock + Actions */}
-          <div className="order-2 sm:order-3 flex items-center gap-2.5 sm:gap-3">
-            <div className="flex items-center gap-3 px-3 py-1.5 rounded-xl bg-slate-900/85 border border-white/10">
+          {/* Scoreboard Readout + Clock + Utility Actions */}
+          <div className="order-2 sm:order-3 flex items-center gap-2">
+            <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl broadcast-inset">
               <div className="text-right">
-                <div className="text-[10px] uppercase tracking-wider text-slate-400 leading-none">
+                <div className="text-[9px] uppercase tracking-widest text-[#647285] leading-none">
                   Runs
                 </div>
-                <div className="font-mono-tabular text-sm sm:text-base font-bold text-white leading-tight">
+                <div className="font-mono-tabular text-sm font-bold text-[#F3F1EC] leading-tight">
                   {totalRuns}
-                  <span className="text-slate-500 text-xs">/36</span>
+                  <span className="text-[#647285] text-[11px]">/36</span>
                 </div>
               </div>
-              <div className="w-px h-6 bg-white/10 hidden sm:block" />
+              <div className="w-px h-5 bg-white/10 hidden sm:block" />
               <div className="text-right hidden sm:block">
-                <div className="text-[10px] uppercase tracking-wider text-slate-400 leading-none">
+                <div className="text-[9px] uppercase tracking-widest text-[#647285] leading-none">
                   SR
                 </div>
-                <div className="font-mono-tabular text-sm font-semibold text-cyan-300 leading-tight">
+                <div className="font-mono-tabular text-sm font-semibold text-[#9CA8B8] leading-tight">
                   {strikeRate}
                 </div>
               </div>
@@ -229,23 +224,23 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
 
             {/* Shot Clock */}
             <div
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border font-mono-tabular text-sm sm:text-base font-bold transition-all ${
+              className={`relative overflow-hidden flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border font-mono-tabular text-sm font-bold transition-colors ${
                 freeHitPulse
-                  ? 'bg-cyan-500/25 border-cyan-300 text-cyan-200 ring-2 ring-cyan-400/50 shadow-[0_0_20px_rgba(6,182,212,0.5)] animate-pulse'
+                  ? 'animate-free-hit-sweep bg-[#F59E0B]/15 border-[#F59E0B]/70 text-[#FCD34D]'
                   : isUrgent
-                    ? 'bg-rose-500/20 border-rose-400/70 text-rose-300 animate-pulse'
+                    ? 'animate-clock-urgency bg-[#E11D48]/15 border-[#E11D48]/70 text-[#FDA4AF]'
                     : isWarning
-                      ? 'bg-amber-500/15 border-amber-400/50 text-amber-300'
-                      : 'bg-slate-900/85 border-white/10 text-emerald-300'
+                      ? 'bg-[#F59E0B]/12 border-[#F59E0B]/45 text-[#FCD34D]'
+                      : 'broadcast-inset text-[#4ADE80]'
               }`}
               aria-label="Shot clock timer"
             >
               <Flame
                 className={`w-3.5 h-3.5 ${
                   freeHitPulse
-                    ? 'text-cyan-300'
+                    ? 'text-[#F59E0B]'
                     : isUrgent
-                      ? 'text-rose-400'
+                      ? 'text-[#FB7185]'
                       : 'text-current opacity-80'
                 }`}
               />
@@ -256,7 +251,7 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
               <button
                 type="button"
                 onClick={onOpenScorecard}
-                className="hidden md:inline-flex px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-purple-500/20 text-purple-200 border border-purple-400/40 hover:bg-purple-500/30 transition cursor-pointer"
+                className="hidden md:inline-flex px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#161D27] text-[#F3F1EC] border border-white/15 hover:bg-[#1D2633] transition cursor-pointer"
               >
                 Scorecard
               </button>
@@ -265,10 +260,10 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
             <button
               type="button"
               onClick={onOpenMultiplayer}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+              className={`min-w-[40px] min-h-[40px] inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl border text-xs font-semibold transition cursor-pointer ${
                 activeRoomCode
-                  ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200'
-                  : 'bg-slate-900/80 border-white/10 text-slate-300 hover:text-white hover:border-white/20'
+                  ? 'bg-[#8B5CF6]/20 border-[#8B5CF6]/55 text-[#DDD6FE]'
+                  : 'bg-[#161D27] border-white/10 text-[#9CA8B8] hover:text-[#F3F1EC]'
               }`}
               aria-label="Live Multiplayer Party Room"
               title="Live Party Room (2-6 players)"
@@ -280,27 +275,31 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
             <button
               type="button"
               onClick={onOpenCareerStats}
-              className="p-2 rounded-xl bg-slate-900/80 border border-white/10 text-slate-300 hover:text-white hover:border-white/20 transition cursor-pointer"
+              className="min-w-[40px] min-h-[40px] p-2 rounded-xl bg-[#161D27] border border-white/10 text-[#9CA8B8] hover:text-[#F3F1EC] flex items-center justify-center transition cursor-pointer"
               aria-label="Career Stats"
               title="Career Stats & Streaks"
             >
-              <BarChart3 className="w-4 h-4 text-cyan-300" />
+              <BarChart3 className="w-4 h-4" />
             </button>
 
             <button
               type="button"
               onClick={onToggleMute}
-              className="p-2 rounded-xl bg-slate-900/80 border border-white/10 text-slate-300 hover:text-white hover:border-white/20 transition cursor-pointer"
+              className="min-w-[40px] min-h-[40px] p-2 rounded-xl bg-[#161D27] border border-white/10 text-[#9CA8B8] hover:text-[#F3F1EC] flex items-center justify-center transition cursor-pointer"
               aria-label={muted ? 'Unmute stadium audio' : 'Mute stadium audio'}
               title={muted ? 'Unmute audio' : 'Mute audio'}
             >
-              {muted ? <VolumeX className="w-4 h-4 text-slate-400" /> : <Volume2 className="w-4 h-4 text-emerald-400" />}
+              {muted ? (
+                <VolumeX className="w-4 h-4 text-[#647285]" />
+              ) : (
+                <Volume2 className="w-4 h-4 text-[#22C55E]" />
+              )}
             </button>
 
             <button
               type="button"
               onClick={onOpenHelp}
-              className="p-2 rounded-xl bg-slate-900/80 border border-white/10 text-slate-300 hover:text-white hover:border-white/20 transition cursor-pointer"
+              className="min-w-[40px] min-h-[40px] p-2 rounded-xl bg-[#161D27] border border-white/10 text-[#9CA8B8] hover:text-[#F3F1EC] flex items-center justify-center transition cursor-pointer"
               aria-label="How to play SIXER"
               title="Rules & Rarity Scoring"
             >
@@ -309,17 +308,22 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
           </div>
         </div>
 
-        {/* Sub-row: Difficulty modes (Endless Nets), VS RIVAL badge, or Party Room indicator */}
+        {/* Sub-strip: Endless Nets Pace, VS RIVAL, or Room Badge */}
         {(mode === 'ENDLESS_NETS' || activeChallenge || activeRoomCode) && (
-          <div className="mt-2 pt-2 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
+          <div className="px-3.5 py-2 sm:px-5 border-t border-white/[0.06] bg-[#0B0F15] flex flex-wrap items-center justify-between gap-2">
             {mode === 'ENDLESS_NETS' ? (
-              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Endless Nets difficulty">
-                <span className="text-[10px] uppercase tracking-wider text-slate-400 mr-1">
+              <div
+                className="flex flex-wrap items-center gap-1.5"
+                role="group"
+                aria-label="Endless Nets difficulty"
+              >
+                <span className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#647285] mr-1">
                   Pace:
                 </span>
                 {(['easy', 'medium', 'hard'] as DifficultyMode[]).map((diffKey) => {
                   const meta = DIFFICULTY_META[diffKey];
-                  const active = (activeChallenge || activeRoomCode ? difficulty : selectedDifficulty) === diffKey;
+                  const active =
+                    (activeChallenge || activeRoomCode ? difficulty : selectedDifficulty) === diffKey;
                   return (
                     <button
                       key={diffKey}
@@ -327,33 +331,41 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
                       disabled={Boolean(activeRoomCode)}
                       onClick={() => onSelectDifficulty(diffKey)}
                       title={meta.description}
-                      className={`px-2.5 py-0.5 rounded-lg text-[11px] font-medium border transition ${
+                      className={`px-2 sm:px-2.5 py-1 rounded-lg text-[11px] font-medium border transition whitespace-nowrap ${
                         active
-                          ? 'bg-cyan-500/20 border-cyan-400/55 text-cyan-200'
-                          : 'bg-slate-900/70 border-white/10 text-slate-400 hover:text-white'
+                          ? 'bg-[#161D27] border-white/22 text-[#F3F1EC]'
+                          : 'bg-transparent border-white/8 text-[#647285] hover:text-[#9CA8B8]'
                       } ${activeRoomCode ? 'opacity-65 cursor-not-allowed' : 'cursor-pointer'}`}
                     >
-                      {meta.label} ({meta.seconds}s)
+                      {diffKey === 'hard' ? (
+                        <>
+                          <span className="sm:hidden">Test</span>
+                          <span className="hidden sm:inline">{meta.label}</span>
+                        </>
+                      ) : (
+                        meta.label
+                      )}{' '}
+                      ({meta.seconds}s)
                     </button>
                   );
                 })}
               </div>
             ) : (
-              <div className="text-[11px] text-slate-400">
-                Daily Over #{dailyOverNumber} &bull; Standard ODI Rules (25s)
+              <div className="text-[11px] font-mono-tabular text-[#9CA8B8]">
+                Daily Over #{dailyOverNumber} &bull; Standard 25s Clock
               </div>
             )}
 
             <div className="flex items-center gap-2">
               {activeChallenge && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono-tabular font-bold bg-amber-500/20 border border-amber-400/50 text-amber-200">
-                  <Swords className="w-3 h-3 text-amber-300" />
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-mono-tabular font-bold bg-[#F59E0B]/15 border border-[#F59E0B]/45 text-[#FCD34D]">
+                  <Swords className="w-3 h-3" />
                   <span>VS RIVAL &bull; Target {activeChallenge.rivalScore}/36</span>
                 </span>
               )}
 
               {activeRoomCode && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono-tabular font-semibold bg-emerald-500/15 border border-emerald-400/45 text-emerald-200">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-mono-tabular font-semibold bg-[#8B5CF6]/15 border border-[#8B5CF6]/45 text-[#DDD6FE]">
                   <Users className="w-3 h-3" />
                   <span>ROOM {activeRoomCode}</span>
                 </span>
@@ -362,10 +374,10 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
           </div>
         )}
 
-        {/* Compact Live Leaderboard Strip during multiplayer matches */}
+        {/* Live Party Leaderboard Strip */}
         {activeRoomCode && sortedLeaderboard.length > 0 && (
-          <div className="mt-2 pt-2 border-t border-white/[0.06] flex items-center gap-2 overflow-x-auto pb-0.5">
-            <span className="text-[10px] uppercase tracking-wider text-cyan-300 shrink-0 font-semibold">
+          <div className="px-3.5 py-2 sm:px-5 border-t border-white/[0.06] bg-[#0B0F15] flex items-center gap-2 overflow-x-auto">
+            <span className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#C4B5FD] shrink-0 font-semibold">
               Live Table:
             </span>
             {sortedLeaderboard.map((p, idx) => {
@@ -376,14 +388,14 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
                   key={p.playerId}
                   className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] shrink-0 ${
                     isSelf
-                      ? 'bg-cyan-500/15 border-cyan-400/45 text-cyan-100'
-                      : 'bg-slate-900/75 border-white/10 text-slate-300'
+                      ? 'bg-[#161D27] border-[#8B5CF6]/50 text-[#F3F1EC]'
+                      : 'bg-[#10151C] border-white/10 text-[#9CA8B8]'
                   }`}
                 >
-                  <span className="font-mono-tabular text-slate-400">#{idx + 1}</span>
+                  <span className="font-mono-tabular text-[#647285]">#{idx + 1}</span>
                   <span className="font-medium truncate max-w-[90px]">{p.displayName}</span>
-                  <span className="font-mono-tabular font-bold text-white">{score}</span>
-                  <span className="font-mono-tabular text-[10px] text-slate-400">
+                  <span className="font-mono-tabular font-bold text-[#F3F1EC]">{score}</span>
+                  <span className="font-mono-tabular text-[10px] text-[#647285]">
                     ({p.balls.length}/6)
                   </span>
                 </div>
@@ -392,17 +404,21 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
           </div>
         )}
 
-        {/* Sleek Pressure Timer Bar */}
-        <div className="mt-2.5 h-1 w-full rounded-full bg-slate-800/90 overflow-hidden">
+        {/* Razor-thin Pinned Timer Progress Track */}
+        <div
+          className={`relative h-[3px] w-full bg-[#161D27] overflow-hidden ${
+            freeHitPulse ? 'animate-free-hit-sweep' : ''
+          }`}
+        >
           <div
-            className={`h-full transition-[width] duration-100 ease-linear rounded-full ${
+            className={`h-full transition-[width] duration-100 ease-linear ${
               freeHitPulse
-                ? 'bg-gradient-to-r from-cyan-400 via-sky-300 to-cyan-400 shadow-[0_0_12px_#22d3ee]'
+                ? 'bg-[#F59E0B]'
                 : isUrgent
-                  ? 'bg-gradient-to-r from-rose-500 to-red-400 shadow-[0_0_10px_#f43f5e]'
+                  ? 'bg-[#E11D48]'
                   : isWarning
-                    ? 'bg-gradient-to-r from-amber-500 to-yellow-400'
-                    : 'bg-gradient-to-r from-emerald-500 via-cyan-400 to-purple-500'
+                    ? 'bg-[#F59E0B]'
+                    : 'bg-[#22C55E]'
             }`}
             style={{ width: `${progressPct}%` }}
           />

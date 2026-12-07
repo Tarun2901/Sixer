@@ -1,13 +1,13 @@
 {
   "name": "SIXER — Cricket Reverse-Trivia",
   "short_name": "SIXER",
-  "description": "6 balls, timed cricket reverse-trivia powered by C++20 WebAssembly. Deep cricket lore clears the rope for six.",
+  "description": "6 balls, timed cricket reverse-trivia. Common answers score singles; deep cricket lore clears the rope for six.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "theme_color": "#070B14",
-  "background_color": "#070B14",
+  "theme_color": "#090C10",
+  "background_color": "#090C10",
   "categories": ["games", "sports"],
   "icons": [
     {
