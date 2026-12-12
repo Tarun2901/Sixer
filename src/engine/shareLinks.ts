@@ -1,8 +1,9 @@
-import type { DifficultyMode } from '../types';
+import { CATEGORY_OPTIONS, type CategoryFilter, type DifficultyMode } from '../types';
 
 export interface ParsedChallenge extends Record<string, unknown> {
   seed: number;
   diff: DifficultyMode;
+  cat?: CategoryFilter;
   rivalScore: number;
   rivalBalls: number[];
 }
@@ -29,11 +30,27 @@ function fromBase64Url(raw: string): string {
 export function buildChallengeUrl(payload: {
   seed: number;
   diff: DifficultyMode;
+  cat?: CategoryFilter;
   rivalScore: number;
   rivalBalls: number[];
 }): string {
-  const encoded = toBase64Url(JSON.stringify(payload));
+  const cleanPayload: Record<string, unknown> = {
+    seed: payload.seed,
+    diff: payload.diff,
+    rivalScore: payload.rivalScore,
+    rivalBalls: payload.rivalBalls,
+  };
+  if (payload.cat && payload.cat !== 'all') {
+    cleanPayload.cat = payload.cat;
+  }
+  const encoded = toBase64Url(JSON.stringify(cleanPayload));
   return `${getShareBaseUrl()}?challenge=${encoded}`;
+}
+
+export function normalizeCategoryFilter(raw: unknown): CategoryFilter {
+  if (typeof raw !== 'string') return 'all';
+  const match = CATEGORY_OPTIONS.find((opt) => opt.id === raw);
+  return match ? match.id : 'all';
 }
 
 export function parseChallengeFromUrl(search: string = window.location.search): ParsedChallenge | null {
@@ -48,6 +65,7 @@ export function parseChallengeFromUrl(search: string = window.location.search): 
 
     const diff: DifficultyMode =
       json.diff === 'easy' || json.diff === 'hard' || json.diff === 'medium' ? json.diff : 'medium';
+    const cat = normalizeCategoryFilter(json.cat);
 
     const rivalScore =
       typeof json.rivalScore === 'number' && Number.isFinite(json.rivalScore)
@@ -61,6 +79,7 @@ export function parseChallengeFromUrl(search: string = window.location.search): 
     return {
       seed: json.seed >>> 0,
       diff,
+      cat,
       rivalScore,
       rivalBalls,
     };

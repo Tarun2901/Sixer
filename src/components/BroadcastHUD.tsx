@@ -4,6 +4,7 @@ import {
   Calendar,
   Flame,
   HelpCircle,
+  History,
   Infinity as InfinityIcon,
   Swords,
   Users,
@@ -12,9 +13,11 @@ import {
 } from 'lucide-react';
 import { CricketBallMark } from './HomeScreen';
 import {
+  CATEGORY_OPTIONS,
   DIFFICULTY_META,
   type BallResult,
   type BallRuns,
+  type CategoryFilter,
   type ChallengePayload,
   type DifficultyMode,
   type GameMode,
@@ -24,11 +27,16 @@ import {
 interface BroadcastHUDProps {
   mode: GameMode;
   difficulty: DifficultyMode;
+  categoryFilter: CategoryFilter;
   selectedDifficulty: DifficultyMode;
   onSelectDifficulty: (diff: DifficultyMode) => void;
+  selectedCategory: CategoryFilter;
+  onSelectCategory: (cat: CategoryFilter) => void;
   dailyOverNumber: number;
+  isArchiveDaily: boolean;
   dailyCompleted: boolean;
   onSelectMode: (mode: GameMode) => void;
+  onOpenArchive: () => void;
   results: BallResult[];
   currentBallIndex: number;
   timeRemainingMs: number;
@@ -70,11 +78,16 @@ function getPipStyle(runs: BallRuns): string {
 export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
   mode,
   difficulty,
+  categoryFilter,
   selectedDifficulty,
   onSelectDifficulty,
+  selectedCategory,
+  onSelectCategory,
   dailyOverNumber,
+  isArchiveDaily,
   dailyCompleted,
   onSelectMode,
+  onOpenArchive,
   results,
   currentBallIndex,
   timeRemainingMs,
@@ -152,7 +165,12 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
               >
                 <Calendar className="w-3.5 h-3.5" />
                 <span>Daily #{dailyOverNumber}</span>
-                {dailyCompleted && (
+                {isArchiveDaily && (
+                  <span className="px-1 py-0.2 rounded text-[9px] font-mono-tabular uppercase bg-[#F59E0B]/15 text-[#FCD34D] border border-[#F59E0B]/35">
+                    Practice
+                  </span>
+                )}
+                {dailyCompleted && !isArchiveDaily && (
                   <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E]" title="Completed" />
                 )}
               </button>
@@ -308,16 +326,16 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
           </div>
         </div>
 
-        {/* Sub-strip: Endless Nets Pace, VS RIVAL, or Room Badge */}
-        {(mode === 'ENDLESS_NETS' || activeChallenge || activeRoomCode) && (
-          <div className="px-3.5 py-2 sm:px-5 border-t border-white/[0.06] bg-[#0B0F15] flex flex-wrap items-center justify-between gap-2">
-            {mode === 'ENDLESS_NETS' ? (
+        {/* Sub-strip: Daily Archive / Endless Nets Pace & Category, VS RIVAL, or Room Badge */}
+        <div className="px-3.5 py-2 sm:px-5 border-t border-white/[0.06] bg-[#0B0F15] flex flex-wrap items-center justify-between gap-2">
+          {mode === 'ENDLESS_NETS' ? (
+            <div className="flex flex-wrap items-center gap-2.5">
               <div
                 className="flex flex-wrap items-center gap-1.5"
                 role="group"
                 aria-label="Endless Nets difficulty"
               >
-                <span className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#647285] mr-1">
+                <span className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#647285] mr-0.5">
                   Pace:
                 </span>
                 {(['easy', 'medium', 'hard'] as DifficultyMode[]).map((diffKey) => {
@@ -350,29 +368,78 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
                   );
                 })}
               </div>
-            ) : (
-              <div className="text-[11px] font-mono-tabular text-[#9CA8B8]">
-                Daily Over #{dailyOverNumber} &bull; Standard 25s Clock
+
+              <div
+                className="flex flex-wrap items-center gap-1"
+                role="group"
+                aria-label="Endless Nets category pack"
+              >
+                <span className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#647285] mr-0.5">
+                  Pack:
+                </span>
+                {CATEGORY_OPTIONS.map((opt) => {
+                  const active =
+                    (activeChallenge || activeRoomCode ? categoryFilter : selectedCategory) === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      disabled={Boolean(activeRoomCode)}
+                      onClick={() => onSelectCategory(opt.id)}
+                      className={`px-2 py-0.5 rounded-md text-[11px] font-medium border transition whitespace-nowrap ${
+                        active
+                          ? 'bg-[#161D27] border-[#22C55E]/45 text-[#4ADE80]'
+                          : 'bg-transparent border-white/8 text-[#647285] hover:text-[#9CA8B8]'
+                      } ${activeRoomCode ? 'opacity-65 cursor-not-allowed' : 'cursor-pointer'}`}
+                    >
+                      {opt.shortLabel}
+                    </button>
+                  );
+                })}
               </div>
-            )}
-
-            <div className="flex items-center gap-2">
-              {activeChallenge && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-mono-tabular font-bold bg-[#F59E0B]/15 border border-[#F59E0B]/45 text-[#FCD34D]">
-                  <Swords className="w-3 h-3" />
-                  <span>VS RIVAL &bull; Target {activeChallenge.rivalScore}/36</span>
-                </span>
-              )}
-
-              {activeRoomCode && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-mono-tabular font-semibold bg-[#8B5CF6]/15 border border-[#8B5CF6]/45 text-[#DDD6FE]">
-                  <Users className="w-3 h-3" />
-                  <span>ROOM {activeRoomCode}</span>
-                </span>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono-tabular text-[#9CA8B8]">
+              <span>
+                Daily Over #{dailyOverNumber} &bull;{' '}
+                {isArchiveDaily ? 'Practice Archive (Streak Safe)' : 'Standard 25s Clock'}
+              </span>
+              <button
+                type="button"
+                onClick={onOpenArchive}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] bg-[#161D27] hover:bg-[#1D2633] border border-white/12 text-[#F3F1EC] cursor-pointer transition"
+              >
+                <History className="w-3 h-3 text-[#22C55E]" />
+                <span>Archive</span>
+              </button>
+              {isArchiveDaily && (
+                <button
+                  type="button"
+                  onClick={() => onSelectMode('DAILY_OVER')}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] bg-[#22C55E]/15 hover:bg-[#22C55E]/25 border border-[#22C55E]/40 text-[#86EFAC] cursor-pointer transition"
+                >
+                  <span>Back to Today</span>
+                </button>
               )}
             </div>
+          )}
+
+          <div className="flex items-center gap-2">
+            {activeChallenge && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-mono-tabular font-bold bg-[#F59E0B]/15 border border-[#F59E0B]/45 text-[#FCD34D]">
+                <Swords className="w-3 h-3" />
+                <span>VS RIVAL &bull; Target {activeChallenge.rivalScore}/36</span>
+              </span>
+            )}
+
+            {activeRoomCode && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-mono-tabular font-semibold bg-[#8B5CF6]/15 border border-[#8B5CF6]/45 text-[#DDD6FE]">
+                <Users className="w-3 h-3" />
+                <span>ROOM {activeRoomCode}</span>
+              </span>
+            )}
           </div>
-        )}
+        </div>
 
         {/* Live Party Leaderboard Strip */}
         {activeRoomCode && sortedLeaderboard.length > 0 && (

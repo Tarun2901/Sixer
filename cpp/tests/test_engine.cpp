@@ -237,6 +237,14 @@ void testResolutionPipeline(const std::string& entitiesJson,
     assert(ge.nextBall() == true);
     auto ambig = ge.submitAnswer("Sharma");
     assert(ambig.status == "AMBIGUOUS");
+    assert(ambig.candidates.size() >= 2);
+    bool sawRohit = false;
+    for (const auto& cand : ambig.candidates) {
+      if (cand.canonicalName == "Rohit Sharma") sawRohit = true;
+    }
+    assert(sawRohit);
+    auto rohit = ge.submitAnswer(ambig.candidates[0].canonicalName);
+    assert(rohit.status == "VALID" || rohit.status == "WRONG_FOR_PROMPT");
   }
 
   {
@@ -413,6 +421,36 @@ void testDifficultyModesAndSeedDeterminism(const std::string& entitiesJson,
   host.startEndlessNets(777888u, "hard");
   challenger.startEndlessNets(777888u, "hard");
   assert(host.getGameState().questionIds == challenger.getGameState().questionIds);
+
+  // Verify category filter packs and curated date enumeration
+  {
+    auto curatedDates = host.getCuratedDailyDates();
+    assert(curatedDates.size() >= 30);
+    assert(std::is_sorted(curatedDates.begin(), curatedDates.end()));
+
+    std::unordered_map<std::string, std::string> catMap;
+    for (const auto& q : allQuestions) {
+      catMap[q.at("id").get<std::string>()] = q.at("category").get<std::string>();
+    }
+
+    GameEngine catEng;
+    assert(catEng.init(entitiesJson, questionsJson, dailyOversJson));
+    catEng.startEndlessNetsFiltered(424242u, "hard", "Coaches");
+    auto catSnap = catEng.getGameState();
+    assert(catSnap.categoryFilter == "Coaches");
+    assert(catSnap.questionIds.size() == 6);
+    for (const auto& qId : catSnap.questionIds) {
+      assert(catMap[qId] == "Coaches");
+    }
+
+    catEng.startEndlessNetsFiltered(424242u, "medium", "Players");
+    catSnap = catEng.getGameState();
+    assert(catSnap.categoryFilter == "Players");
+    assert(catSnap.questionIds.size() == 6);
+    for (const auto& qId : catSnap.questionIds) {
+      assert(catMap[qId] == "Players");
+    }
+  }
 
   // Verify difficulty-scaled BK-Tree fuzzy tolerances on controlled single-question pools
   auto pickQuestion = [&](const std::string& id) {

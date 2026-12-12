@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { buildRoomInviteUrl, normalizeRoomCode } from '../engine/shareLinks';
 import { ModalShell } from './ui/ModalShell';
-import { DIFFICULTY_META, type DifficultyMode, type MultiplayerPlayer } from '../types';
+import { CATEGORY_OPTIONS, DIFFICULTY_META, type CategoryFilter, type DifficultyMode, type MultiplayerPlayer } from '../types';
 
 interface MultiplayerModalProps {
   supabaseConfigured: boolean;
@@ -26,6 +26,8 @@ interface MultiplayerModalProps {
   initialJoinCode: string | null;
   selectedDifficulty: DifficultyMode;
   onSelectDifficulty: (diff: DifficultyMode) => void;
+  selectedCategory: CategoryFilter;
+  onSelectCategory: (cat: CategoryFilter) => void;
   onCreateRoom: () => void;
   onJoinRoom: (code: string) => void;
   onStartMatch: () => void;
@@ -45,6 +47,8 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
   initialJoinCode,
   selectedDifficulty,
   onSelectDifficulty,
+  selectedCategory,
+  onSelectCategory,
   onCreateRoom,
   onJoinRoom,
   onStartMatch,
@@ -267,6 +271,31 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
                         <div className="text-[10px] font-mono-tabular opacity-80">
                           {meta.seconds}s
                         </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <div className="text-[11px] font-mono-tabular uppercase tracking-wider text-[#9CA8B8] mb-1.5">
+                  Topic Pack
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {CATEGORY_OPTIONS.map((opt) => {
+                    const active = selectedCategory === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => onSelectCategory(opt.id)}
+                        className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium transition cursor-pointer ${
+                          active
+                            ? 'bg-[#161D27] border-[#8B5CF6]/55 text-[#DDD6FE]'
+                            : 'broadcast-inset text-[#647285] hover:text-[#9CA8B8]'
+                        }`}
+                      >
+                        {opt.shortLabel}
                       </button>
                     );
                   })}

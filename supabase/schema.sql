@@ -1,5 +1,6 @@
--- SIXER v2: Live Community Answer Rarity Schema & RPC
--- Run this script once in your Supabase SQL Editor (Dashboard -> SQL Editor -> New query).
+-- SIXER v3: Community Answer Rarity + Daily Leaderboard Schema & RPCs
+-- Run this script in your Supabase SQL Editor (Dashboard -> SQL Editor -> New query).
+-- Safe to re-run against an existing v2 deployment (uses IF NOT EXISTS / CREATE OR REPLACE).
 
 create table if not exists public.answer_picks (
   question_id text not null,
@@ -61,3 +62,163 @@ $$;
 
 revoke all on function public.record_answer_pick(text, text) from public;
 grant execute on function public.record_answer_pick(text, text) to anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Daily Over Global Leaderboard & Percentile Rank
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.daily_scores (
+  date_key text not null,
+  device_id text not null,
+  display_name text not null,
+  total_runs integer not null check (total_runs >= 0 and total_runs <= 36),
+  sixes_count integer not null check (sixes_count >= 0 and sixes_count <= 6),
+  created_at timestamptz not null default now(),
+  primary key (date_key, device_id)
+);
+
+create index if not exists idx_daily_scores_board
+  on public.daily_scores (date_key, total_runs desc, sixes_count desc, created_at asc);
+
+alter table public.daily_scores enable row level security;
+
+drop policy if exists "Allow public read of daily scores" on public.daily_scores;
+create policy "Allow public read of daily scores"
+  on public.daily_scores
+  for select
+  to anon, authenticated
+  using (true);
+
+create or replace function public.get_daily_leaderboard(
+  p_date_key text,
+  p_device_id text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_total_players bigint;
+  v_user_runs integer;
+  v_user_sixes integer;
+  v_beat_count bigint;
+  v_rank bigint;
+  v_percentile numeric;
+  v_board jsonb;
+begin
+  if p_date_key is null or p_date_key !~ '^\d{4}-\d{2}-\d{2}$' then
+    return jsonb_build_object(
+      'total_players', 0,
+      'rank', null,
+      'percentile', null,
+      'leaderboard', '[]'::jsonb
+    );
+  end if;
+
+  select count(*)
+  into v_total_players
+  from public.daily_scores
+  where date_key = p_date_key;
+
+  if p_device_id is not null and length(trim(p_device_id)) > 0 then
+    select ds.total_runs, ds.sixes_count
+    into v_user_runs, v_user_sixes
+    from public.daily_scores ds
+    where ds.date_key = p_date_key and ds.device_id = trim(p_device_id);
+  end if;
+
+  if v_user_runs is not null and v_total_players > 0 then
+    select count(*)
+    into v_beat_count
+    from public.daily_scores ds
+    where ds.date_key = p_date_key
+      and (
+        ds.total_runs < v_user_runs
+        or (ds.total_runs = v_user_runs and ds.sixes_count < v_user_sixes)
+      );
+
+    select 1 + count(*)
+    into v_rank
+    from public.daily_scores ds
+    where ds.date_key = p_date_key
+      and (
+        ds.total_runs > v_user_runs
+        or (ds.total_runs = v_user_runs and ds.sixes_count > v_user_sixes)
+      );
+
+    v_percentile := case
+      when v_total_players <= 1 then 100.0
+      else round((v_beat_count::numeric * 100.0) / greatest(v_total_players - 1, 1)::numeric, 1)
+    end;
+  end if;
+
+  select coalesce(
+    jsonb_agg(
+      jsonb_build_object(
+        'device_id', t.device_id,
+        'display_name', t.display_name,
+        'total_runs', t.total_runs,
+        'sixes_count', t.sixes_count
+      )
+      order by t.total_runs desc, t.sixes_count desc, t.created_at asc
+    ),
+    '[]'::jsonb
+  )
+  into v_board
+  from (
+    select ds.device_id, ds.display_name, ds.total_runs, ds.sixes_count, ds.created_at
+    from public.daily_scores ds
+    where ds.date_key = p_date_key
+    order by ds.total_runs desc, ds.sixes_count desc, ds.created_at asc
+    limit 10
+  ) t;
+
+  return jsonb_build_object(
+    'total_players', coalesce(v_total_players, 0),
+    'rank', v_rank,
+    'percentile', v_percentile,
+    'leaderboard', coalesce(v_board, '[]'::jsonb)
+  );
+end;
+$$;
+
+create or replace function public.record_daily_score(
+  p_date_key text,
+  p_device_id text,
+  p_display_name text,
+  p_total_runs integer,
+  p_sixes_count integer
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_clean_name text;
+  v_runs integer;
+  v_sixes integer;
+begin
+  if p_date_key is null or p_date_key !~ '^\d{4}-\d{2}-\d{2}$'
+     or p_device_id is null or length(trim(p_device_id)) < 4 then
+    return public.get_daily_leaderboard(p_date_key, null);
+  end if;
+
+  v_clean_name := coalesce(nullif(left(trim(p_display_name), 18), ''), 'Batter');
+  v_runs := greatest(0, least(36, coalesce(p_total_runs, 0)));
+  v_sixes := greatest(0, least(6, coalesce(p_sixes_count, 0)));
+
+  insert into public.daily_scores (date_key, device_id, display_name, total_runs, sixes_count)
+  values (p_date_key, trim(p_device_id), v_clean_name, v_runs, v_sixes)
+  on conflict (date_key, device_id) do nothing;
+
+  return public.get_daily_leaderboard(p_date_key, trim(p_device_id));
+end;
+$$;
+
+revoke all on function public.get_daily_leaderboard(text, text) from public;
+grant execute on function public.get_daily_leaderboard(text, text) to anon, authenticated;
+
+revoke all on function public.record_daily_score(text, text, text, integer, integer) from public;
+grant execute on function public.record_daily_score(text, text, text, integer, integer) to anon, authenticated;

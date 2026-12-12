@@ -21,6 +21,9 @@ class GameEngine {
   void startDailyOver(int year, int month, int day);
   bool restoreDailyOver(int year, int month, int day, const std::string& savedResultsJson);
   void startEndlessNets(uint32_t randomSeed, const std::string& difficulty);
+  void startEndlessNetsFiltered(uint32_t randomSeed,
+                                const std::string& difficulty,
+                                const std::string& categoryFilter);
 
   SubmissionResult submitAnswer(const std::string& rawInput);
   SubmissionResult recordTimeout();
@@ -28,6 +31,7 @@ class GameEngine {
   bool nextBall();
 
   GameStateSnapshot getGameState() const;
+  std::vector<std::string> getCuratedDailyDates() const;
   std::vector<MissedSixer> getMissedSixers(int ballIndex) const;
   std::string getDrsHint(int ballIndex) const;
   std::string getShareText() const;
@@ -60,6 +64,7 @@ class GameEngine {
       const std::string& normalized,
       const std::string& stripped,
       const std::unordered_set<std::string>* allowedIds) const;
+  std::vector<AmbiguousCandidate> buildAmbiguousCandidates(const std::string& surname) const;
   SubmissionResult finalizeWicket(const std::string& reason, const std::string& headline);
   int maxAllowedEditDistance(std::size_t len) const;
   double maxNormalizedFuzzyScore() const;
@@ -75,11 +80,12 @@ class GameEngine {
 
   std::unordered_map<std::string, std::vector<std::string>> exactMap_;
   std::unordered_map<std::string, std::string> uniqueSurnameMap_;
-  std::unordered_set<std::string> ambiguousSurnames_;
+  std::unordered_map<std::string, std::vector<std::string>> ambiguousSurnameMap_;
   BKTree bkTree_;
 
   GameMode mode_ = GameMode::DailyOver;
   std::string difficulty_ = "medium";
+  std::string categoryFilter_ = "all";
   int timeLimitSeconds_ = 25;
   uint32_t seed_ = 0;
   std::string dateKey_;

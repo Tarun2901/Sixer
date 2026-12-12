@@ -140,17 +140,29 @@ inline std::vector<std::string> selectDiverseOverIds(
 inline std::vector<std::string> selectEndlessOverIds(
     const std::vector<CricketQuestion>& allQuestions,
     uint64_t seed,
-    const std::string& difficulty) {
+    const std::string& difficulty,
+    const std::string& categoryFilter = "all") {
+  const std::string activeCat =
+      (categoryFilter.empty() || categoryFilter == "all" || categoryFilter == "All")
+          ? "all"
+          : categoryFilter;
+
   std::vector<const CricketQuestion*> primaryPool;
-  std::vector<const CricketQuestion*> mediumFallback;
+  std::vector<const CricketQuestion*> categoryMediumFallback;
+  std::vector<const CricketQuestion*> categoryOtherFallback;
   std::vector<const CricketQuestion*> allPool;
 
   for (const auto& q : allQuestions) {
     allPool.push_back(&q);
+    if (activeCat != "all" && q.category != activeCat) {
+      continue;
+    }
     if (difficulty == "medium" || q.difficulty == difficulty) {
       primaryPool.push_back(&q);
     } else if (q.difficulty == "medium") {
-      mediumFallback.push_back(&q);
+      categoryMediumFallback.push_back(&q);
+    } else {
+      categoryOtherFallback.push_back(&q);
     }
   }
 
@@ -160,8 +172,11 @@ inline std::vector<std::string> selectEndlessOverIds(
   std::unordered_set<std::string> usedIds;
 
   appendDiverseQuestions(primaryPool, selected, usedCategories, usedIds, rng);
-  if (selected.size() < 6 && !mediumFallback.empty()) {
-    appendDiverseQuestions(mediumFallback, selected, usedCategories, usedIds, rng);
+  if (selected.size() < 6 && !categoryMediumFallback.empty()) {
+    appendDiverseQuestions(categoryMediumFallback, selected, usedCategories, usedIds, rng);
+  }
+  if (selected.size() < 6 && !categoryOtherFallback.empty()) {
+    appendDiverseQuestions(categoryOtherFallback, selected, usedCategories, usedIds, rng);
   }
   if (selected.size() < 6) {
     appendDiverseQuestions(allPool, selected, usedCategories, usedIds, rng);

@@ -18,6 +18,11 @@ export interface WasmBallResult {
   reason: string;
 }
 
+export interface WasmAmbiguousCandidate {
+  entityId: string;
+  canonicalName: string;
+}
+
 export interface WasmSubmissionResult {
   status: string;
   runs: number;
@@ -29,6 +34,7 @@ export interface WasmSubmissionResult {
   fact: string;
   animationType: string;
   message: string;
+  candidates: WasmVector<WasmAmbiguousCandidate> | WasmAmbiguousCandidate[];
 }
 
 export interface WasmMissedSixer {
@@ -40,6 +46,7 @@ export interface WasmMissedSixer {
 export interface WasmGameStateSnapshot {
   mode: string;
   difficulty: string;
+  categoryFilter: string;
   timeLimitSeconds: number;
   seed: number;
   dateKey: string;
@@ -62,11 +69,13 @@ export interface WasmGameEngine {
   startDailyOver(year: number, month: number, day: number): void;
   restoreDailyOver(year: number, month: number, day: number, savedResultsJson: string): boolean;
   startEndlessNets(randomSeed: number, difficulty: string): void;
+  startEndlessNetsFiltered(randomSeed: number, difficulty: string, categoryFilter: string): void;
   submitAnswer(rawInput: string): WasmSubmissionResult;
   recordTimeout(): WasmSubmissionResult;
   recordSkip(): WasmSubmissionResult;
   nextBall(): boolean;
   getGameState(): WasmGameStateSnapshot;
+  getCuratedDailyDates(): WasmVector<string>;
   getMissedSixers(ballIndex: number): WasmVector<WasmMissedSixer>;
   getDrsHint(ballIndex: number): string;
   getShareText(): string;

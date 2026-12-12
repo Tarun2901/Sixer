@@ -1,6 +1,13 @@
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
-import type { DifficultyMode, MultiplayerPlayer, RarityStats } from '../types';
-import { normalizeRoomCode } from './shareLinks';
+import type {
+  CategoryFilter,
+  DailyLeaderboardData,
+  DailyLeaderboardRow,
+  DifficultyMode,
+  MultiplayerPlayer,
+  RarityStats,
+} from '../types';
+import { normalizeCategoryFilter, normalizeRoomCode } from './shareLinks';
 
 const RAW_SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL ?? '').trim();
 const SUPABASE_URL = RAW_SUPABASE_URL.replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, '');
@@ -75,6 +82,86 @@ export async function recordAnswerPick(
   }
 }
 
+function normalizeLeaderboardPayload(data: unknown): DailyLeaderboardData | null {
+  if (!data || typeof data !== 'object') return null;
+  const rec = data as Record<string, unknown>;
+  const totalPlayers = Number(rec.total_players);
+  if (!Number.isFinite(totalPlayers) || totalPlayers < 0) return null;
+
+  const rawRank = rec.rank === null || rec.rank === undefined ? null : Number(rec.rank);
+  const rawPct = rec.percentile === null || rec.percentile === undefined ? null : Number(rec.percentile);
+  const rawList = Array.isArray(rec.leaderboard) ? rec.leaderboard : [];
+
+  const leaderboard: DailyLeaderboardRow[] = [];
+  for (const item of rawList) {
+    if (!item || typeof item !== 'object') continue;
+    const row = item as Record<string, unknown>;
+    const runs = Number(row.total_runs);
+    const sixes = Number(row.sixes_count);
+    if (!Number.isFinite(runs)) continue;
+    leaderboard.push({
+      deviceId: typeof row.device_id === 'string' ? row.device_id : '',
+      displayName: typeof row.display_name === 'string' && row.display_name.trim() ? row.display_name : 'Batter',
+      totalRuns: Math.max(0, Math.min(36, Math.round(runs))),
+      sixesCount: Number.isFinite(sixes) ? Math.max(0, Math.min(6, Math.round(sixes))) : 0,
+    });
+  }
+
+  return {
+    totalPlayers: Math.max(0, Math.round(totalPlayers)),
+    rank: rawRank !== null && Number.isFinite(rawRank) ? Math.max(1, Math.round(rawRank)) : null,
+    percentile:
+      rawPct !== null && Number.isFinite(rawPct)
+        ? Math.max(0, Math.min(100, Number(rawPct.toFixed(1))))
+        : null,
+    leaderboard,
+  };
+}
+
+export async function recordDailyScore(options: {
+  dateKey: string;
+  deviceId: string;
+  displayName: string;
+  totalRuns: number;
+  sixesCount: number;
+}): Promise<DailyLeaderboardData | null> {
+  const client = getSupabaseClient();
+  if (!client || !options.dateKey || !options.deviceId) return null;
+
+  try {
+    const { data, error } = await client.rpc('record_daily_score', {
+      p_date_key: options.dateKey,
+      p_device_id: options.deviceId,
+      p_display_name: options.displayName.trim() || 'Batter',
+      p_total_runs: Math.max(0, Math.min(36, Math.round(options.totalRuns))),
+      p_sixes_count: Math.max(0, Math.min(6, Math.round(options.sixesCount))),
+    });
+    if (error) return null;
+    return normalizeLeaderboardPayload(data);
+  } catch {
+    return null;
+  }
+}
+
+export async function getDailyLeaderboard(
+  dateKey: string,
+  deviceId?: string
+): Promise<DailyLeaderboardData | null> {
+  const client = getSupabaseClient();
+  if (!client || !dateKey) return null;
+
+  try {
+    const { data, error } = await client.rpc('get_daily_leaderboard', {
+      p_date_key: dateKey,
+      p_device_id: deviceId ?? null,
+    });
+    if (error) return null;
+    return normalizeLeaderboardPayload(data);
+  } catch {
+    return null;
+  }
+}
+
 export function generateRoomCode(): string {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let code = '';
@@ -88,6 +175,7 @@ export interface RoomStartMatchPayload {
   type: 'START_MATCH';
   seed: number;
   difficulty: DifficultyMode;
+  category?: CategoryFilter;
 }
 
 export interface RoomBallResultPayload {
@@ -97,6 +185,8 @@ export interface RoomBallResultPayload {
   ballIndex: number;
   runs: number;
   tierLabel: string;
+  canonicalName?: string;
+  reason?: string;
 }
 
 interface PresenceMeta {
@@ -108,8 +198,14 @@ interface PresenceMeta {
 
 export interface RoomController {
   roomCode: string;
-  sendStartMatch: (seed: number, difficulty: DifficultyMode) => Promise<void>;
-  sendBallResult: (ballIndex: number, runs: number, tierLabel: string) => Promise<void>;
+  sendStartMatch: (seed: number, difficulty: DifficultyMode, category?: CategoryFilter) => Promise<void>;
+  sendBallResult: (
+    ballIndex: number,
+    runs: number,
+    tierLabel: string,
+    canonicalName?: string,
+    reason?: string
+  ) => Promise<void>;
   leave: () => Promise<void>;
 }
 
@@ -174,12 +270,14 @@ export function connectMultiplayerRoom(options: {
         msg.difficulty === 'easy' || msg.difficulty === 'hard' || msg.difficulty === 'medium'
           ? msg.difficulty
           : 'medium';
+      const category = normalizeCategoryFilter(msg.category);
       knownScores.clear();
       syncPresencePlayers();
       options.onStartMatch({
         type: 'START_MATCH',
         seed: msg.seed >>> 0,
         difficulty,
+        category,
       });
     })
     .on('broadcast', { event: 'BALL_RESULT' }, ({ payload }) => {
@@ -199,6 +297,8 @@ export function connectMultiplayerRoom(options: {
         ballIndex: msg.ballIndex,
         runs: msg.runs,
         tierLabel: typeof msg.tierLabel === 'string' ? msg.tierLabel : '',
+        canonicalName: typeof msg.canonicalName === 'string' ? msg.canonicalName : undefined,
+        reason: typeof msg.reason === 'string' ? msg.reason : undefined,
       });
       filtered.sort((a, b) => a.ballIndex - b.ballIndex);
       knownScores.set(msg.playerId, filtered);
@@ -209,6 +309,8 @@ export function connectMultiplayerRoom(options: {
         ballIndex: msg.ballIndex,
         runs: msg.runs,
         tierLabel: typeof msg.tierLabel === 'string' ? msg.tierLabel : '',
+        canonicalName: typeof msg.canonicalName === 'string' ? msg.canonicalName : undefined,
+        reason: typeof msg.reason === 'string' ? msg.reason : undefined,
       });
       syncPresencePlayers();
     });
@@ -233,11 +335,16 @@ export function connectMultiplayerRoom(options: {
 
   return {
     roomCode: code,
-    sendStartMatch: async (seed: number, difficulty: DifficultyMode) => {
+    sendStartMatch: async (
+      seed: number,
+      difficulty: DifficultyMode,
+      category: CategoryFilter = 'all'
+    ) => {
       const payload: RoomStartMatchPayload = {
         type: 'START_MATCH',
         seed: seed >>> 0,
         difficulty,
+        category,
       };
       knownScores.clear();
       syncPresencePlayers();
@@ -248,10 +355,16 @@ export function connectMultiplayerRoom(options: {
       });
       options.onStartMatch(payload);
     },
-    sendBallResult: async (ballIndex: number, runs: number, tierLabel: string) => {
+    sendBallResult: async (
+      ballIndex: number,
+      runs: number,
+      tierLabel: string,
+      canonicalName?: string,
+      reason?: string
+    ) => {
       const existing = knownScores.get(options.playerId) ?? [];
       const filtered = existing.filter((b) => b.ballIndex !== ballIndex);
-      filtered.push({ ballIndex, runs, tierLabel });
+      filtered.push({ ballIndex, runs, tierLabel, canonicalName, reason });
       filtered.sort((a, b) => a.ballIndex - b.ballIndex);
       knownScores.set(options.playerId, filtered);
 
@@ -262,6 +375,8 @@ export function connectMultiplayerRoom(options: {
         ballIndex,
         runs,
         tierLabel,
+        canonicalName,
+        reason,
       };
       options.onBallResult(payload);
       syncPresencePlayers();

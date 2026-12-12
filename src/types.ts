@@ -12,6 +12,27 @@ export type GameMode = 'DAILY_OVER' | 'ENDLESS_NETS';
 
 export type DifficultyMode = 'easy' | 'medium' | 'hard';
 
+export type CategoryFilter =
+  | 'all'
+  | 'Players'
+  | 'Records & Tournaments'
+  | 'Grounds'
+  | 'Teams'
+  | 'Coaches';
+
+export const CATEGORY_OPTIONS: Array<{
+  id: CategoryFilter;
+  label: string;
+  shortLabel: string;
+}> = [
+  { id: 'all', label: 'All Categories', shortLabel: 'All' },
+  { id: 'Players', label: 'Players', shortLabel: 'Players' },
+  { id: 'Records & Tournaments', label: 'Records & ICC', shortLabel: 'Records' },
+  { id: 'Grounds', label: 'Grounds', shortLabel: 'Grounds' },
+  { id: 'Teams', label: 'Teams', shortLabel: 'Teams' },
+  { id: 'Coaches', label: 'Coaches', shortLabel: 'Coaches' },
+];
+
 export const DIFFICULTY_META: Record<
   DifficultyMode,
   { label: string; seconds: number; description: string }
@@ -41,6 +62,11 @@ export type SubmitStatus =
   | 'NOT_FOUND'
   | 'EMPTY';
 
+export interface AmbiguousCandidate {
+  entityId: string;
+  canonicalName: string;
+}
+
 export interface BallResult {
   ballIndex: number;
   questionId: string;
@@ -66,6 +92,7 @@ export interface SubmissionResult {
   fact: string;
   animationType: StadiumSequenceKind;
   message: string;
+  candidates: AmbiguousCandidate[];
 }
 
 export interface MissedSixer {
@@ -77,6 +104,7 @@ export interface MissedSixer {
 export interface GameStateSnapshot {
   mode: GameMode;
   difficulty: DifficultyMode;
+  categoryFilter: CategoryFilter;
   timeLimitSeconds: number;
   seed: number;
   dateKey: string;
@@ -110,6 +138,7 @@ export interface PlayerStats {
 export interface ChallengePayload {
   seed: number;
   diff: DifficultyMode;
+  cat?: CategoryFilter;
   rivalScore: number;
   rivalBalls: number[];
 }
@@ -118,6 +147,8 @@ export interface MultiplayerBallScore {
   ballIndex: number;
   runs: number;
   tierLabel: string;
+  canonicalName?: string;
+  reason?: string;
 }
 
 export interface MultiplayerPlayer {
@@ -131,6 +162,52 @@ export interface MultiplayerPlayer {
 export interface RarityStats {
   percentage: number;
   totalPicks: number;
+}
+
+export interface DailyLeaderboardRow {
+  deviceId: string;
+  displayName: string;
+  totalRuns: number;
+  sixesCount: number;
+}
+
+export interface DailyLeaderboardData {
+  totalPlayers: number;
+  rank: number | null;
+  percentile: number | null;
+  leaderboard: DailyLeaderboardRow[];
+}
+
+export interface DailyArchiveEntry {
+  overNumber: number;
+  dateKey: string;
+  isCurated: boolean;
+  status: 'completed' | 'in_progress' | 'unplayed';
+  totalRuns: number;
+  ballsPlayed: number;
+}
+
+export interface SixRunVaultEntry {
+  key: string;
+  entityId: string;
+  canonicalName: string;
+  questionId: string;
+  prompt: string;
+  fact: string;
+  unlockedAt: string;
+}
+
+export interface MatchHistoryEntry {
+  id: string;
+  playedAt: string;
+  mode: GameMode;
+  label: string;
+  totalRuns: number;
+  sixesCount: number;
+  balls: number[];
+  difficulty: DifficultyMode;
+  categoryFilter: CategoryFilter;
+  dateKey?: string;
 }
 
 export type StadiumSequenceKind = 'idle' | '0' | '1' | '2' | '3' | '4' | '6';

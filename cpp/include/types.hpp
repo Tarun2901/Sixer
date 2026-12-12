@@ -57,6 +57,11 @@ struct BallResult {
   std::string reason;
 };
 
+struct AmbiguousCandidate {
+  std::string entityId;
+  std::string canonicalName;
+};
+
 struct SubmissionResult {
   std::string status;
   int runs = 0;
@@ -68,6 +73,7 @@ struct SubmissionResult {
   std::string fact;
   std::string animationType;
   std::string message;
+  std::vector<AmbiguousCandidate> candidates;
 };
 
 struct MissedSixer {
@@ -84,6 +90,7 @@ struct RankInfo {
 struct GameStateSnapshot {
   std::string mode;
   std::string difficulty = "medium";
+  std::string categoryFilter = "all";
   int timeLimitSeconds = 25;
   uint32_t seed = 0;
   std::string dateKey;

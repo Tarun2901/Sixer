@@ -41,6 +41,10 @@ EMSCRIPTEN_BINDINGS(sixer_engine) {
       .field("autoCorrectedFrom", &sixer::BallResult::autoCorrectedFrom)
       .field("reason", &sixer::BallResult::reason);
 
+  value_object<sixer::AmbiguousCandidate>("AmbiguousCandidate")
+      .field("entityId", &sixer::AmbiguousCandidate::entityId)
+      .field("canonicalName", &sixer::AmbiguousCandidate::canonicalName);
+
   value_object<sixer::SubmissionResult>("SubmissionResult")
       .field("status", &sixer::SubmissionResult::status)
       .field("runs", &sixer::SubmissionResult::runs)
@@ -51,7 +55,8 @@ EMSCRIPTEN_BINDINGS(sixer_engine) {
       .field("wasAutoCorrected", &sixer::SubmissionResult::wasAutoCorrected)
       .field("fact", &sixer::SubmissionResult::fact)
       .field("animationType", &sixer::SubmissionResult::animationType)
-      .field("message", &sixer::SubmissionResult::message);
+      .field("message", &sixer::SubmissionResult::message)
+      .field("candidates", &sixer::SubmissionResult::candidates);
 
   value_object<sixer::MissedSixer>("MissedSixer")
       .field("entityId", &sixer::MissedSixer::entityId)
@@ -61,6 +66,7 @@ EMSCRIPTEN_BINDINGS(sixer_engine) {
   value_object<sixer::GameStateSnapshot>("GameStateSnapshot")
       .field("mode", &sixer::GameStateSnapshot::mode)
       .field("difficulty", &sixer::GameStateSnapshot::difficulty)
+      .field("categoryFilter", &sixer::GameStateSnapshot::categoryFilter)
       .field("timeLimitSeconds", &sixer::GameStateSnapshot::timeLimitSeconds)
       .field("seed", &sixer::GameStateSnapshot::seed)
       .field("dateKey", &sixer::GameStateSnapshot::dateKey)
@@ -78,6 +84,7 @@ EMSCRIPTEN_BINDINGS(sixer_engine) {
       .field("shareText", &sixer::GameStateSnapshot::shareText);
 
   register_vector<std::string>("StringList");
+  register_vector<sixer::AmbiguousCandidate>("AmbiguousCandidateList");
   register_vector<sixer::BallResult>("BallResultList");
   register_vector<sixer::MissedSixer>("MissedSixerList");
 
@@ -87,11 +94,13 @@ EMSCRIPTEN_BINDINGS(sixer_engine) {
       .function("startDailyOver", &sixer::GameEngine::startDailyOver)
       .function("restoreDailyOver", &sixer::GameEngine::restoreDailyOver)
       .function("startEndlessNets", &sixer::GameEngine::startEndlessNets)
+      .function("startEndlessNetsFiltered", &sixer::GameEngine::startEndlessNetsFiltered)
       .function("submitAnswer", &sixer::GameEngine::submitAnswer)
       .function("recordTimeout", &sixer::GameEngine::recordTimeout)
       .function("recordSkip", &sixer::GameEngine::recordSkip)
       .function("nextBall", &sixer::GameEngine::nextBall)
       .function("getGameState", &sixer::GameEngine::getGameState)
+      .function("getCuratedDailyDates", &sixer::GameEngine::getCuratedDailyDates)
       .function("getMissedSixers", &sixer::GameEngine::getMissedSixers)
       .function("getDrsHint", &sixer::GameEngine::getDrsHint)
       .function("getShareText", &sixer::GameEngine::getShareText)

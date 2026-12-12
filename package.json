@@ -10,9 +10,11 @@
     "test:cpp": "node scripts/run-test-cpp.mjs",
     "build:wasm": "node scripts/run-build-wasm.mjs",
     "build": "npm run validate:data && tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@vitejs/plugin-react": "^6.0.1",
     "typescript": "~7.0.2",
     "vite": "^8.4.0"

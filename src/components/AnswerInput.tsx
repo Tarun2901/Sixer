@@ -1,29 +1,40 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   CornerDownLeft,
   Eye,
   Flag,
   Lightbulb,
+  Lock,
   ShieldCheck,
   Timer,
 } from 'lucide-react';
+import type { AmbiguousCandidate, BallRuns } from '../types';
+
+export interface UsedEntityChip {
+  entityId: string;
+  canonicalName: string;
+  runs: BallRuns;
+}
 
 interface AnswerInputProps {
   value: string;
   onChange: (val: string) => void;
   onSubmit: () => void;
+  onPickAmbiguousCandidate: (canonicalName: string) => void;
   onLeaveBall: () => void;
   disabled: boolean;
   shouldAutofocus: boolean;
   drsAvailable: boolean;
   activeHint: string | null;
+  usedEntities: UsedEntityChip[];
   onUseDrsHint: () => void;
   onUseDrsFreeHit: () => void;
   feedback: {
     text: string;
     tone: 'error' | 'hint';
     shakeKey: number;
+    candidates?: AmbiguousCandidate[];
   } | null;
 }
 
@@ -31,17 +42,21 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
   value,
   onChange,
   onSubmit,
+  onPickAmbiguousCandidate,
   onLeaveBall,
   disabled,
   shouldAutofocus,
   drsAvailable,
   activeHint,
+  usedEntities,
   onUseDrsHint,
   onUseDrsFreeHit,
   feedback,
 }) => {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [drsOpen, setDrsOpen] = useState(false);
+
+  const usedIdSet = useMemo(() => new Set(usedEntities.map((u) => u.entityId)), [usedEntities]);
 
   useEffect(() => {
     if (shouldAutofocus && !disabled && window.matchMedia('(min-width: 640px)').matches) {
@@ -67,6 +82,25 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
 
   return (
     <div className="w-full max-w-3xl mx-auto px-3 sm:px-6 pb-3 sm:pb-4 shrink-0 z-20">
+      {/* Used-in-over chips so players don't accidentally repeat a burned pick */}
+      {usedEntities.length > 0 && !disabled && (
+        <div className="mb-1.5 flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <span className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#647285] shrink-0">
+            Used:
+          </span>
+          {usedEntities.map((item) => (
+            <span
+              key={item.entityId}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] bg-[#10151C]/90 border border-white/8 text-[#9CA8B8] shrink-0"
+              title={`${item.canonicalName} already played this over (+${item.runs})`}
+            >
+              <Lock className="w-2.5 h-2.5 text-[#647285]" />
+              <span className="line-through decoration-[#647285]/70">{item.canonicalName}</span>
+            </span>
+          ))}
+        </div>
+      )}
+
       {/* DRS tactical choice drawer + Third Umpire Hint banner */}
       {(drsOpen || activeHint) && !disabled && (
         <div className="mb-2 flex flex-wrap items-center justify-center gap-2">
@@ -105,6 +139,31 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
               </button>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Quick-pick surname disambiguation buttons when AMBIGUOUS */}
+      {!disabled && feedback?.candidates && feedback.candidates.length > 0 && (
+        <div className="mb-2 flex flex-wrap items-center justify-center gap-1.5">
+          <span className="text-[11px] font-mono-tabular text-[#9CA8B8] mr-1">Pick full name:</span>
+          {feedback.candidates.map((cand) => {
+            const alreadyUsed = usedIdSet.has(cand.entityId);
+            return (
+              <button
+                key={cand.entityId}
+                type="button"
+                disabled={alreadyUsed}
+                onClick={() => onPickAmbiguousCandidate(cand.canonicalName)}
+                className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition ${
+                  alreadyUsed
+                    ? 'broadcast-inset text-[#647285] line-through cursor-not-allowed opacity-60'
+                    : 'bg-[#161D27] hover:bg-[#22C55E] text-[#F3F1EC] hover:text-[#090C10] border-white/15 cursor-pointer active:scale-[0.985]'
+                }`}
+              >
+                {cand.canonicalName}
+              </button>
+            );
+          })}
         </div>
       )}
 
@@ -179,9 +238,8 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
           <button
             type="button"
             onClick={onLeaveBall}
-            className="min-h-[40px] inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-medium text-[#9CA8B8] hover:text-[#FDA4AF] hover:bg-[#E11D48]/12 transition shrink-0 cursor-pointer"
-            aria-label="Leave delivery for 0 runs"
-            title="Leave delivery for 0 runs (Clean Bowled)"
+            title="Leave delivery (scores 0 runs)"
+            className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-[#9CA8B8] hover:text-[#F3F1EC] hover:bg-[#161D27] border border-transparent hover:border-white/10 transition cursor-pointer shrink-0"
           >
             <Flag className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Leave</span>
@@ -191,7 +249,7 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
         <button
           type="submit"
           disabled={disabled || !value.trim()}
-          className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 sm:px-5 py-2 rounded-xl font-display font-bold uppercase tracking-wider text-sm bg-[#22C55E] hover:bg-[#16A34A] text-[#090C10] disabled:opacity-40 disabled:cursor-not-allowed transition shrink-0 cursor-pointer active:scale-[0.985]"
+          className="min-h-[40px] inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 rounded-xl font-display font-bold uppercase tracking-wider text-sm bg-[#22C55E] hover:bg-[#16A34A] text-[#090C10] disabled:bg-[#161D27] disabled:text-[#647285] disabled:cursor-not-allowed transition cursor-pointer shrink-0 active:scale-[0.985]"
         >
           <span>Play Shot</span>
           <CornerDownLeft className="w-3.5 h-3.5" />

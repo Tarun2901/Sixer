@@ -3,6 +3,7 @@ import {
   BarChart3,
   Calendar,
   HelpCircle,
+  History,
   Infinity as InfinityIcon,
   Play,
   Plus,
@@ -14,7 +15,9 @@ import {
 import { normalizeRoomCode } from '../engine/shareLinks';
 import { StadiumCanvas } from './StadiumCanvas';
 import {
+  CATEGORY_OPTIONS,
   DIFFICULTY_META,
+  type CategoryFilter,
   type DifficultyMode,
   type PlayerStats,
 } from '../types';
@@ -26,14 +29,18 @@ interface HomeScreenProps {
   dailyCompleted: boolean;
   dailyScore: number;
   dailyBallsPlayed: number;
+  archiveCompletedCount: number;
   stats: PlayerStats;
   selectedDifficulty: DifficultyMode;
   onSelectDifficulty: (diff: DifficultyMode) => void;
+  selectedCategory: CategoryFilter;
+  onSelectCategory: (cat: CategoryFilter) => void;
   activeRoomCode: string | null;
   supabaseConfigured: boolean;
   muted: boolean;
   onToggleMute: () => void;
   onOpenCareerStats: () => void;
+  onOpenArchive: () => void;
   onOpenHelp: () => void;
   onPlayDaily: () => void;
   onPlayEndless: () => void;
@@ -79,14 +86,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   dailyCompleted,
   dailyScore,
   dailyBallsPlayed,
+  archiveCompletedCount,
   stats,
   selectedDifficulty,
   onSelectDifficulty,
+  selectedCategory,
+  onSelectCategory,
   activeRoomCode,
   supabaseConfigured,
   muted,
   onToggleMute,
   onOpenCareerStats,
+  onOpenArchive,
   onOpenHelp,
   onPlayDaily,
   onPlayEndless,
@@ -250,23 +261,40 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </p>
               </div>
 
-              <button
-                type="button"
-                disabled={!ready}
-                onClick={onPlayDaily}
-                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl font-display text-base font-bold uppercase tracking-wider bg-[#22C55E] hover:bg-[#16A34A] text-[#090C10] disabled:opacity-45 transition cursor-pointer active:scale-[0.985]"
-              >
-                <Play className="w-4 h-4 fill-current" />
-                <span>
-                  {!ready
-                    ? 'Preparing Pitch...'
-                    : dailyCompleted
-                      ? "View Today's Scorecard"
-                      : dailyBallsPlayed > 0
-                        ? 'Resume Daily Over'
-                        : 'Play Daily Over'}
-                </span>
-              </button>
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  disabled={!ready}
+                  onClick={onPlayDaily}
+                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl font-display text-base font-bold uppercase tracking-wider bg-[#22C55E] hover:bg-[#16A34A] text-[#090C10] disabled:opacity-45 transition cursor-pointer active:scale-[0.985]"
+                >
+                  <Play className="w-4 h-4 fill-current" />
+                  <span>
+                    {!ready
+                      ? 'Preparing Pitch...'
+                      : dailyCompleted
+                        ? "View Today's Scorecard"
+                        : dailyBallsPlayed > 0
+                          ? 'Resume Daily Over'
+                          : 'Play Daily Over'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={!ready}
+                  onClick={onOpenArchive}
+                  className="w-full min-h-[38px] inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-medium bg-[#161D27] hover:bg-[#1D2633] border border-white/10 text-[#9CA8B8] hover:text-[#F3F1EC] disabled:opacity-45 transition cursor-pointer"
+                >
+                  <History className="w-3.5 h-3.5 text-[#22C55E]" />
+                  <span>Past Daily Archive</span>
+                  {archiveCompletedCount > 0 && (
+                    <span className="font-mono-tabular text-[10px] text-[#4ADE80]">
+                      ({archiveCompletedCount} done)
+                    </span>
+                  )}
+                </button>
+              </div>
             </div>
           </div>
 
@@ -317,6 +345,30 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                         <div className="text-[10px] font-mono-tabular opacity-80">
                           {meta.seconds}s
                         </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div
+                  className="flex flex-wrap gap-1"
+                  role="group"
+                  aria-label="Choose category pack"
+                >
+                  {CATEGORY_OPTIONS.map((opt) => {
+                    const active = selectedCategory === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => onSelectCategory(opt.id)}
+                        className={`px-2 py-1 rounded-lg border text-[11px] font-medium transition cursor-pointer ${
+                          active
+                            ? 'bg-[#161D27] border-[#22C55E]/45 text-[#4ADE80]'
+                            : 'broadcast-inset text-[#647285] hover:text-[#9CA8B8]'
+                        }`}
+                      >
+                        {opt.shortLabel}
                       </button>
                     );
                   })}

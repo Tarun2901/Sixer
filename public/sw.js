@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sixer-v2-static-v4';
+const CACHE_NAME = 'sixer-v3-static-v1';
 
 const PRECACHE_ASSETS = [
   './',
@@ -36,6 +36,23 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+function networkFirstWithCache(request, fetchInit, fallbackRequest) {
+  return fetch(request, fetchInit)
+    .then((response) => {
+      if (response && response.ok) {
+        const copy = response.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+      }
+      return response;
+    })
+    .catch(() =>
+      caches.match(request).then((cached) => {
+        if (cached) return cached;
+        return fallbackRequest ? caches.match(fallbackRequest) : Response.error();
+      })
+    );
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
@@ -45,24 +62,19 @@ self.addEventListener('fetch', (event) => {
 
   // Network-first for page navigations so new deployments apply immediately when online
   if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response && response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(() => caches.match(request).then((cached) => cached || caches.match('./index.html')))
-    );
+    event.respondWith(networkFirstWithCache(request, undefined, './index.html'));
     return;
   }
 
-  // Cache-first for static build chunks, icons, encrypted data (.dat), and WebAssembly binaries (.wasm)
+  // Network-first for unhashed mutable data payloads (.dat and manifest) so updated datasets load fresh
+  if (url.pathname.endsWith('.dat') || url.pathname.endsWith('/manifest.json')) {
+    event.respondWith(networkFirstWithCache(request, { cache: 'no-cache' }));
+    return;
+  }
+
+  // Cache-first for content-hashed static build chunks, icons, and WebAssembly binaries
   const isCacheableStatic =
     url.pathname.endsWith('.wasm') ||
-    url.pathname.endsWith('.dat') ||
     url.pathname.endsWith('.js') ||
     url.pathname.endsWith('.css') ||
     url.pathname.endsWith('.svg') ||

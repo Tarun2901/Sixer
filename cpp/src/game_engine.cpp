@@ -231,7 +231,7 @@ std::string GameEngine::extractSurname(const CricketEntity& entity) const {
 void GameEngine::rebuildIndexes() {
   exactMap_.clear();
   uniqueSurnameMap_.clear();
-  ambiguousSurnames_.clear();
+  ambiguousSurnameMap_.clear();
   bkTree_.clear();
 
   std::unordered_map<std::string, std::unordered_set<std::string>> surnameCounts;
@@ -273,7 +273,12 @@ void GameEngine::rebuildIndexes() {
     if (ids.size() == 1) {
       uniqueSurnameMap_[surname] = *ids.begin();
     } else {
-      ambiguousSurnames_.insert(surname);
+      std::vector<std::string> sortedIds(ids.begin(), ids.end());
+      std::sort(sortedIds.begin(), sortedIds.end(), [&](const std::string& a, const std::string& b) {
+        return entities_[entityIndexById_.at(a)].canonicalName <
+               entities_[entityIndexById_.at(b)].canonicalName;
+      });
+      ambiguousSurnameMap_[surname] = std::move(sortedIds);
     }
   }
 
@@ -310,6 +315,7 @@ void GameEngine::rebuildIndexes() {
 void GameEngine::startDailyOver(int year, int month, int day) {
   mode_ = GameMode::DailyOver;
   difficulty_ = "medium";
+  categoryFilter_ = "all";
   timeLimitSeconds_ = 25;
   dateKey_ = formatDateKey(year, month, day);
   overNumber_ = computeDailyOverNumber(year, month, day);
@@ -383,14 +389,34 @@ bool GameEngine::restoreDailyOver(int year, int month, int day, const std::strin
 }
 
 void GameEngine::startEndlessNets(uint32_t randomSeed, const std::string& difficulty) {
+  startEndlessNetsFiltered(randomSeed, difficulty, "all");
+}
+
+void GameEngine::startEndlessNetsFiltered(uint32_t randomSeed,
+                                          const std::string& difficulty,
+                                          const std::string& categoryFilter) {
   mode_ = GameMode::EndlessNets;
   difficulty_ = normalizeDifficulty(difficulty);
+
+  std::string normalizedCat = "all";
+  if (!categoryFilter.empty() && categoryFilter != "all" && categoryFilter != "All") {
+    for (const auto& q : questions_) {
+      if (q.category == categoryFilter) {
+        normalizedCat = categoryFilter;
+        break;
+      }
+    }
+  }
+  categoryFilter_ = normalizedCat;
   timeLimitSeconds_ = timeLimitForDifficulty(difficulty_);
   seed_ = randomSeed;
+  const std::string salt =
+      categoryFilter_ == "all"
+          ? ("SIXER_ENDLESS_" + difficulty_)
+          : ("SIXER_ENDLESS_" + difficulty_ + "_" + categoryFilter_);
   const uint64_t seed =
-      (static_cast<uint64_t>(randomSeed) << 32) ^
-      static_cast<uint64_t>(fnv1aHash("SIXER_ENDLESS_" + difficulty_));
-  activeQuestionIds_ = selectEndlessOverIds(questions_, seed, difficulty_);
+      (static_cast<uint64_t>(randomSeed) << 32) ^ static_cast<uint64_t>(fnv1aHash(salt));
+  activeQuestionIds_ = selectEndlessOverIds(questions_, seed, difficulty_, categoryFilter_);
   results_.clear();
   usedEntityIds_.clear();
   awaitingNextBall_ = false;
@@ -457,12 +483,27 @@ bool GameEngine::findSurnameMatch(
     return false;
   }
 
-  if (ambiguousSurnames_.find(normalized) != ambiguousSurnames_.end()) {
+  if (ambiguousSurnameMap_.find(normalized) != ambiguousSurnameMap_.end()) {
     outAmbiguous = true;
     return false;
   }
 
   return false;
+}
+
+std::vector<AmbiguousCandidate> GameEngine::buildAmbiguousCandidates(
+    const std::string& surname) const {
+  std::vector<AmbiguousCandidate> out;
+  const auto it = ambiguousSurnameMap_.find(surname);
+  if (it == ambiguousSurnameMap_.end()) return out;
+
+  for (const auto& id : it->second) {
+    const auto eIt = entityIndexById_.find(id);
+    if (eIt == entityIndexById_.end()) continue;
+    out.push_back(AmbiguousCandidate{id, entities_[eIt->second].canonicalName});
+    if (out.size() >= 6) break;
+  }
+  return out;
 }
 
 const CricketEntity* GameEngine::findFuzzyMatch(
@@ -625,7 +666,8 @@ SubmissionResult GameEngine::submitAnswer(const std::string& rawInput) {
   if (surnameAmbiguous) {
     res.status = "AMBIGUOUS";
     res.animationType = "idle";
-    res.message = "Multiple players share \"" + trimmed + "\". Please enter their full name!";
+    res.candidates = buildAmbiguousCandidates(normalized);
+    res.message = "Multiple players share \"" + trimmed + "\". Pick or enter full name!";
     return res;
   }
 
@@ -659,7 +701,8 @@ SubmissionResult GameEngine::submitAnswer(const std::string& rawInput) {
   if (surnameAmbiguous) {
     res.status = "AMBIGUOUS";
     res.animationType = "idle";
-    res.message = "Multiple players share \"" + trimmed + "\". Please enter their full name!";
+    res.candidates = buildAmbiguousCandidates(normalized);
+    res.message = "Multiple players share \"" + trimmed + "\". Pick or enter full name!";
     return res;
   }
 
@@ -729,6 +772,7 @@ GameStateSnapshot GameEngine::getGameState() const {
   GameStateSnapshot snap;
   snap.mode = mode_ == GameMode::DailyOver ? "DAILY_OVER" : "ENDLESS_NETS";
   snap.difficulty = difficulty_;
+  snap.categoryFilter = categoryFilter_;
   snap.timeLimitSeconds = timeLimitSeconds_;
   snap.seed = seed_;
   snap.dateKey = dateKey_;
@@ -765,6 +809,16 @@ GameStateSnapshot GameEngine::getGameState() const {
   snap.rankSubtitle = rank.subtitle;
   snap.shareText = getShareText();
   return snap;
+}
+
+std::vector<std::string> GameEngine::getCuratedDailyDates() const {
+  std::vector<std::string> dates;
+  dates.reserve(dailyOvers_.size());
+  for (const auto& [dateKey, _] : dailyOvers_) {
+    dates.push_back(dateKey);
+  }
+  std::sort(dates.begin(), dates.end());
+  return dates;
 }
 
 std::vector<MissedSixer> GameEngine::getMissedSixers(int ballIndex) const {
@@ -833,8 +887,11 @@ std::string GameEngine::getShareText() const {
   if (mode_ == GameMode::DailyOver) {
     oss << "\xF0\x9F\x8F\x8F SIXER: Daily Over #" << overNumber_ << "\n";
   } else {
-    oss << "\xF0\x9F\x8F\x8F SIXER: Endless Nets (" << displayDifficultyLabel(difficulty_)
-        << ")\n";
+    oss << "\xF0\x9F\x8F\x8F SIXER: Endless Nets (" << displayDifficultyLabel(difficulty_);
+    if (categoryFilter_ != "all") {
+      oss << " \xE2\x80\xA2 " << categoryFilter_;
+    }
+    oss << ")\n";
   }
   oss << "Score: " << total << " / 36 (" << rank.title << ")\n";
   for (std::size_t i = 0; i < results_.size(); ++i) {

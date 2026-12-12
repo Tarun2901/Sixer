@@ -5,17 +5,24 @@ import {
   ChevronDown,
   ChevronUp,
   Flame,
+  Globe,
+  History,
   Home,
+  ImageDown,
   Infinity as InfinityIcon,
+  RotateCcw,
   Share2,
   Swords,
   Trophy,
+  Users,
 } from 'lucide-react';
+import { downloadScorecardPng } from '../engine/scorecardImage';
 import { buildChallengeUrl } from '../engine/shareLinks';
 import { ModalShell } from './ui/ModalShell';
 import {
   DIFFICULTY_META,
   type ChallengePayload,
+  type DailyLeaderboardData,
   type GameStateSnapshot,
   type MissedSixer,
   type MultiplayerPlayer,
@@ -25,11 +32,19 @@ import {
 interface ScorecardModalProps {
   gameState: GameStateSnapshot;
   stats: PlayerStats;
+  isArchiveDaily: boolean;
+  dailyLeaderboard: DailyLeaderboardData | null;
+  leaderboardLoading: boolean;
   activeChallenge: ChallengePayload | null;
+  activeRoomCode: string | null;
+  isRoomHost: boolean;
   roomPlayers: MultiplayerPlayer[];
   currentPlayerId: string;
   getMissedSixers: (ballIndex: number) => MissedSixer[];
   onPlayEndless: () => void;
+  onOpenArchive: () => void;
+  onHostRematch: () => void;
+  onOpenMultiplayer: () => void;
   onGoHome: () => void;
   onClose: () => void;
 }
@@ -46,19 +61,40 @@ const RANK_BADGE_STYLES: Record<string, string> = {
 export const ScorecardModal: React.FC<ScorecardModalProps> = ({
   gameState,
   stats,
+  isArchiveDaily,
+  dailyLeaderboard,
+  leaderboardLoading,
   activeChallenge,
+  activeRoomCode,
+  isRoomHost,
   roomPlayers,
   currentPlayerId,
   getMissedSixers,
   onPlayEndless,
+  onOpenArchive,
+  onHostRematch,
+  onOpenMultiplayer,
   onGoHome,
   onClose,
 }) => {
   const [expandedBall, setExpandedBall] = useState<number | null>(0);
   const [copied, setCopied] = useState(false);
   const [copiedChallenge, setCopiedChallenge] = useState(false);
+  const [savedPng, setSavedPng] = useState(false);
+  const [savingPng, setSavingPng] = useState(false);
 
-  const { mode, difficulty, seed, overNumber, results, totalRuns, rankTitle, rankSubtitle, shareText } = gameState;
+  const {
+    mode,
+    difficulty,
+    categoryFilter,
+    seed,
+    overNumber,
+    results,
+    totalRuns,
+    rankTitle,
+    rankSubtitle,
+    shareText,
+  } = gameState;
   const sixesCount = results.filter((r) => r.runs === 6).length;
   const strikeRate = results.length > 0 ? ((totalRuns / results.length) * 100).toFixed(1) : '0.0';
   const badgeStyle = RANK_BADGE_STYLES[rankTitle] ?? RANK_BADGE_STYLES.Nightwatchman;
@@ -100,6 +136,16 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
     return results.map((_, idx) => getMissedSixers(idx));
   }, [results, getMissedSixers]);
 
+  const percentileSummary = useMemo(() => {
+    if (!dailyLeaderboard || dailyLeaderboard.totalPlayers <= 0 || dailyLeaderboard.percentile === null) {
+      return null;
+    }
+    if (dailyLeaderboard.totalPlayers === 1) {
+      return `Ranked #1 of 1 batter today`;
+    }
+    return `Better than ${dailyLeaderboard.percentile}% of today's ${dailyLeaderboard.totalPlayers} batters (Rank #${dailyLeaderboard.rank ?? 1})`;
+  }, [dailyLeaderboard]);
+
   const copyText = async (text: string, setFlag: React.Dispatch<React.SetStateAction<boolean>>) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -123,46 +169,88 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
     const challengeUrl = buildChallengeUrl({
       seed,
       diff: difficulty,
+      cat: categoryFilter,
       rivalScore: totalRuns,
       rivalBalls: results.map((r) => r.runs),
     });
     copyText(challengeUrl, setCopiedChallenge);
   };
 
+  const handleDownloadPng = async () => {
+    if (savingPng) return;
+    setSavingPng(true);
+    try {
+      const ok = await downloadScorecardPng(gameState, stats, {
+        isArchiveDaily,
+        percentileText: percentileSummary,
+      });
+      if (ok) {
+        setSavedPng(true);
+        window.setTimeout(() => setSavedPng(false), 2600);
+      }
+    } finally {
+      setSavingPng(false);
+    }
+  };
+
+  const eyebrowLabel =
+    mode === 'DAILY_OVER'
+      ? isArchiveDaily
+        ? `Daily Over #${overNumber} (Archive • Practice) • Innings Summary`
+        : `Daily Over #${overNumber} • Innings Summary`
+      : `Endless Nets (${DIFFICULTY_META[difficulty].label}${
+          categoryFilter !== 'all' ? ` • ${categoryFilter}` : ''
+        }) • Innings Summary`;
+
   return (
     <ModalShell
       maxWidthClass="max-w-2xl"
-      eyebrow={`${
-        mode === 'DAILY_OVER'
-          ? `Daily Over #${overNumber}`
-          : `Endless Nets (${DIFFICULTY_META[difficulty].label})`
-      } • Innings Summary`}
+      eyebrow={eyebrowLabel}
       title={`${totalRuns} / 36`}
       subtitle={rankSubtitle}
       headerExtra={
-        <div className="mt-2">
+        <div className="mt-2 flex flex-wrap items-center gap-2">
           <span
             className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-semibold border ${badgeStyle}`}
           >
             <Award className="w-3.5 h-3.5" />
             {rankTitle}
           </span>
+          {isArchiveDaily && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-mono-tabular bg-[#22C55E]/10 border border-[#22C55E]/35 text-[#86EFAC]">
+              Practice Mode • Streak Safe
+            </span>
+          )}
         </div>
       }
       closeLabel="Close scorecard"
       onClose={onClose}
       footer={
-        <div className="grid grid-cols-2 sm:flex sm:items-center sm:justify-between gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center sm:justify-between gap-2">
           <button
             type="button"
             onClick={handleShare}
             className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-display font-bold uppercase tracking-wider text-xs sm:text-[13px] bg-[#8B5CF6] hover:bg-[#7C3AED] text-white transition cursor-pointer active:scale-[0.985] whitespace-nowrap"
           >
             {copied ? <Check className="w-4 h-4 shrink-0" /> : <Share2 className="w-4 h-4 shrink-0" />}
-            <span>{copied ? 'Copied!' : 'Share Result'}</span>
+            <span>{copied ? 'Copied!' : 'Share Text'}</span>
           </button>
 
-          {mode === 'ENDLESS_NETS' && (
+          <button
+            type="button"
+            onClick={handleDownloadPng}
+            disabled={savingPng}
+            className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-display font-bold uppercase tracking-wider text-xs sm:text-[13px] bg-[#161D27] hover:bg-[#1D2633] text-[#F3F1EC] border border-white/15 transition cursor-pointer active:scale-[0.985] whitespace-nowrap disabled:opacity-50"
+          >
+            {savedPng ? (
+              <Check className="w-4 h-4 text-[#22C55E] shrink-0" />
+            ) : (
+              <ImageDown className="w-4 h-4 text-[#9CA8B8] shrink-0" />
+            )}
+            <span>{savedPng ? 'Saved PNG!' : 'Save PNG'}</span>
+          </button>
+
+          {mode === 'ENDLESS_NETS' && !activeRoomCode && (
             <button
               type="button"
               onClick={handleChallengeFriend}
@@ -173,21 +261,52 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={onPlayEndless}
-            className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-display font-bold uppercase tracking-wider text-xs sm:text-[13px] bg-[#22C55E] hover:bg-[#16A34A] text-[#090C10] transition cursor-pointer active:scale-[0.985] whitespace-nowrap"
-          >
-            <InfinityIcon className="w-4 h-4 shrink-0" />
-            <span>{mode === 'DAILY_OVER' ? 'Play Endless Nets' : 'New Endless Over'}</span>
-          </button>
+          {mode === 'DAILY_OVER' && (
+            <button
+              type="button"
+              onClick={onOpenArchive}
+              className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-display font-semibold uppercase tracking-wider text-xs sm:text-[13px] bg-[#161D27] text-[#F3F1EC] border border-white/12 hover:bg-[#1D2633] transition cursor-pointer whitespace-nowrap"
+            >
+              <History className="w-4 h-4 text-[#22C55E] shrink-0" />
+              <span>Archive</span>
+            </button>
+          )}
+
+          {activeRoomCode ? (
+            isRoomHost ? (
+              <button
+                type="button"
+                onClick={onHostRematch}
+                className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl font-display font-bold uppercase tracking-wider text-xs sm:text-[13px] bg-[#22C55E] hover:bg-[#16A34A] text-[#090C10] transition cursor-pointer active:scale-[0.985] whitespace-nowrap"
+              >
+                <RotateCcw className="w-4 h-4 shrink-0" />
+                <span>Play Rematch</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenMultiplayer}
+                className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl font-display font-bold uppercase tracking-wider text-xs sm:text-[13px] bg-[#22C55E] hover:bg-[#16A34A] text-[#090C10] transition cursor-pointer active:scale-[0.985] whitespace-nowrap"
+              >
+                <Users className="w-4 h-4 shrink-0" />
+                <span>Room {activeRoomCode}</span>
+              </button>
+            )
+          ) : (
+            <button
+              type="button"
+              onClick={onPlayEndless}
+              className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-display font-bold uppercase tracking-wider text-xs sm:text-[13px] bg-[#22C55E] hover:bg-[#16A34A] text-[#090C10] transition cursor-pointer active:scale-[0.985] whitespace-nowrap"
+            >
+              <InfinityIcon className="w-4 h-4 shrink-0" />
+              <span>{mode === 'DAILY_OVER' ? 'Play Endless Nets' : 'New Endless Over'}</span>
+            </button>
+          )}
 
           <button
             type="button"
             onClick={onGoHome}
-            className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-display font-semibold uppercase tracking-wider text-xs sm:text-[13px] bg-[#161D27] text-[#F3F1EC] border border-white/12 hover:bg-[#1D2633] transition cursor-pointer whitespace-nowrap ${
-              mode !== 'ENDLESS_NETS' ? 'col-span-2 sm:col-span-1' : ''
-            }`}
+            className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-display font-semibold uppercase tracking-wider text-xs sm:text-[13px] bg-[#161D27] text-[#F3F1EC] border border-white/12 hover:bg-[#1D2633] transition cursor-pointer whitespace-nowrap"
           >
             <Home className="w-4 h-4 shrink-0" />
             <span>Pavilion</span>
@@ -222,6 +341,55 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Today's Global Percentile & Daily Top 10 */}
+        {mode === 'DAILY_OVER' && !isArchiveDaily && (leaderboardLoading || dailyLeaderboard) && (
+          <div className="rounded-xl broadcast-inset border border-[#22C55E]/30 p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-display font-bold uppercase tracking-wider text-[#86EFAC]">
+                <Globe className="w-4 h-4 text-[#22C55E]" />
+                <span>Today&apos;s Global Daily Standings</span>
+              </div>
+              {leaderboardLoading ? (
+                <span className="text-[11px] font-mono-tabular text-[#9CA8B8]">Syncing...</span>
+              ) : percentileSummary ? (
+                <span className="text-[11px] font-mono-tabular font-semibold text-[#4ADE80]">
+                  {percentileSummary}
+                </span>
+              ) : null}
+            </div>
+
+            {dailyLeaderboard && dailyLeaderboard.leaderboard.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {dailyLeaderboard.leaderboard.map((row, idx) => {
+                  const isYou = row.deviceId === stats.deviceId;
+                  return (
+                    <div
+                      key={`${row.deviceId}-${idx}`}
+                      className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg border text-[11px] ${
+                        isYou
+                          ? 'bg-[#22C55E]/12 border-[#22C55E]/45 text-[#F3F1EC]'
+                          : 'bg-[#090C10]/55 border-white/8 text-[#9CA8B8]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-mono-tabular font-bold text-[#F59E0B]">
+                          #{idx + 1}
+                        </span>
+                        <span className="truncate font-medium">
+                          {row.displayName} {isYou ? '(You)' : ''}
+                        </span>
+                      </div>
+                      <span className="font-mono-tabular font-bold text-[#F3F1EC] shrink-0">
+                        {row.totalRuns}/36
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
 
         {activeChallenge && challengeVerdict && (
           <div className={`rounded-xl border p-4 ${challengeVerdict.style}`}>
@@ -258,9 +426,16 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
 
         {sortedPodium.length > 0 && (
           <div className="rounded-xl broadcast-inset border border-[#8B5CF6]/35 p-4">
-            <div className="flex items-center gap-2 text-xs font-display font-bold uppercase tracking-wider text-[#DDD6FE] mb-2.5">
-              <Trophy className="w-4 h-4 text-[#F59E0B]" />
-              <span>Multiplayer Podium</span>
+            <div className="flex items-center justify-between gap-2 mb-2.5">
+              <div className="flex items-center gap-2 text-xs font-display font-bold uppercase tracking-wider text-[#DDD6FE]">
+                <Trophy className="w-4 h-4 text-[#F59E0B]" />
+                <span>Multiplayer Podium</span>
+              </div>
+              {!isRoomHost && (
+                <span className="text-[11px] font-mono-tabular text-[#9CA8B8]">
+                  Host can start a rematch anytime
+                </span>
+              )}
             </div>
             <div className="space-y-1.5">
               {sortedPodium.map((player, rankIdx) => {
@@ -296,12 +471,19 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
 
         <div className="text-[11px] font-mono-tabular uppercase tracking-wider text-[#647285]">
           Tap any ball to inspect 6-run (&ldquo;Out of the Park&rdquo;) answers
+          {sortedPodium.length > 0 ? ' & squad picks' : ''}
         </div>
 
         <div className="space-y-2">
           {results.map((r, idx) => {
             const isExpanded = expandedBall === idx;
             const gems = sixRunGemsByBall[idx] ?? [];
+            const squadPicks = sortedPodium
+              .map((player) => {
+                const ball = player.balls.find((b) => b.ballIndex === idx);
+                return ball ? { player, ball } : null;
+              })
+              .filter((x): x is { player: MultiplayerPlayer; ball: MultiplayerPlayer['balls'][number] } => Boolean(x));
 
             return (
               <div
@@ -347,7 +529,33 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
                 </button>
 
                 {isExpanded && (
-                  <div className="px-4 pb-3.5 pt-2 border-t border-white/[0.06] bg-[#090C10]/60 space-y-2">
+                  <div className="px-4 pb-3.5 pt-2 border-t border-white/[0.06] bg-[#090C10]/60 space-y-2.5">
+                    {squadPicks.length > 0 && (
+                      <div className="space-y-1.5">
+                        <div className="flex items-center gap-1.5 text-[11px] font-mono-tabular font-semibold uppercase tracking-wider text-[#9CA8B8]">
+                          <Users className="w-3.5 h-3.5 text-[#A78BFA]" />
+                          <span>Squad Picks</span>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {squadPicks.map(({ player, ball }) => (
+                            <span
+                              key={player.playerId}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#161D27] border border-white/10 text-[11px] text-[#F3F1EC]"
+                            >
+                              <span className="text-[#9CA8B8]">{player.displayName}:</span>
+                              <span className="font-semibold">
+                                {ball.canonicalName ||
+                                  (ball.reason === 'timeout' ? 'Timed out' : 'Left')}
+                              </span>
+                              <span className="font-mono-tabular text-[#4ADE80]">
+                                ({ball.runs === 0 ? 'W' : `+${ball.runs}`})
+                              </span>
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
                     <div className="flex items-center gap-1.5 text-[11px] font-mono-tabular font-semibold uppercase tracking-wider text-[#C4B5FD]">
                       <Trophy className="w-3.5 h-3.5" />
                       <span>Sample 6-Run Answers (Out of the Park)</span>
