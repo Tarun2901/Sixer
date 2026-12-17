@@ -40,7 +40,7 @@ const TIERS = [
   {
     runs: 'W',
     label: 'Clean Bowled',
-    desc: '0 runs on shot-clock timeout or left delivery',
+    desc: '0 runs on Leave Ball (Wicket), shot-clock timeout, or abandoned delivery',
     style: 'bg-[#E11D48]/15 border-[#E11D48]/55 text-[#FDA4AF]',
   },
 ];
@@ -102,20 +102,36 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ onClose }) => {
             automatically resolve. Invalid guesses keep the ball alive while time remains.
           </div>
           <div>
-            <strong className="text-[#DDD6FE]">1 DRS Review per Over:</strong> Spend your tactical
-            review on a <strong className="text-[#F3F1EC]">Third Umpire Hint</strong> (era/country
-            clue for a 4 or 6) or a <strong className="text-[#FCD34D]">Free Hit (+10s)</strong>{' '}
-            clock boost. Using DRS caps that ball&apos;s maximum reward at{' '}
-            <strong className="text-[#F3F1EC]">4 runs</strong> (you confirm the cost before
-            committing).
+            <strong className="text-[#DDD6FE]">1 DRS Review per Over:</strong> Spend your single
+            tactical review on either a <strong className="text-[#F3F1EC]">Third Umpire Hint</strong>{' '}
+            (era/country clue) or a <strong className="text-[#FCD34D]">Free Hit (+10s)</strong>{' '}
+            clock boost. Either DRS option carries the same cost: that ball is capped at{' '}
+            <strong className="text-[#F3F1EC]">4 runs</strong> (confirmed before committing).
           </div>
           <div>
-            <strong className="text-[#F3F1EC]">Scorebook &amp; Clock Rules:</strong> Closed records
-            include every verified member through Dec 2026, while broad historical packs feature
-            curated notable sets — if a valid answer isn&apos;t listed yet, use the in-app{' '}
-            <strong className="text-[#F3F1EC]">Report</strong> link. Controls lock once an over starts,
-            the shot clock runs during live deliveries (including tab switches), and Daily Over resets
-            at midnight local time.
+            <strong className="text-[#F3F1EC]">Leave Ball &amp; Report:</strong> Clicking{' '}
+            <strong className="text-[#F3F1EC]">Leave</strong> scores{' '}
+            <strong className="text-[#FDA4AF]">0 runs (Wicket / Clean Bowled &bull; W)</strong>.
+            Closed records include every verified member through Dec 2026, while broad historical
+            packs feature curated notable sets &mdash; if a valid answer isn&apos;t listed yet, use{' '}
+            <strong className="text-[#F3F1EC]">Think this counts? Report</strong>.
+          </div>
+          <div>
+            <strong className="text-[#F3F1EC]">Clock &amp; Pause Policy:</strong> Controls lock once
+            an over starts. The ball timer pauses during the{' '}
+            <strong className="text-[#F3F1EC]">READY</strong> intro, when an open dialog uses up to{' '}
+            <strong className="text-[#F3F1EC]">8s</strong> total pause budget per ball (then
+            resumes with a live <strong className="text-[#FCD34D]">Pause Cap</strong> notice), and
+            pauses <strong className="text-[#F3F1EC]">+2.5s</strong> when reporting a missing answer;
+            the clock keeps running on tab switches.
+          </div>
+          <div>
+            <strong className="text-[#F3F1EC]">Daily Reset, Streak &amp; Party Rooms:</strong>{' '}
+            Daily Over resets at <strong className="text-[#F3F1EC]">midnight local time</strong>{' '}
+            (streaks require consecutive local calendar days). Archive and Abandoned overs are marked
+            Practice/Abandoned and excluded from Career averages. Party Rooms support{' '}
+            <strong className="text-[#F3F1EC]">2&ndash;6 players</strong> over shared prompts and
+            deterministic Rematch Seeds.
           </div>
         </div>
       </div>

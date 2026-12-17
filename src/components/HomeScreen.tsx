@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   BarChart3,
   Calendar,
+  Hash,
   HelpCircle,
   History,
   Infinity as InfinityIcon,
@@ -47,6 +48,14 @@ interface HomeScreenProps {
   onCreateRoom: () => void;
   onJoinRoomFromHome: (code: string) => void;
   onOpenMultiplayerModal: () => void;
+  savedEndlessSummary?: {
+    ballsPlayed: number;
+    totalRuns: number;
+    difficulty: DifficultyMode;
+    categoryFilter: CategoryFilter;
+  } | null;
+  onResumeEndless?: () => void;
+  onEnterSeed?: (seed: number, difficulty: DifficultyMode, category: CategoryFilter) => void;
 }
 
 export const CricketBallMark: React.FC<{ className?: string }> = ({ className = 'w-8 h-8' }) => (
@@ -104,13 +113,37 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onCreateRoom,
   onJoinRoomFromHome,
   onOpenMultiplayerModal,
+  savedEndlessSummary = null,
+  onResumeEndless,
+  onEnterSeed,
 }) => {
   const [joinCode, setJoinCode] = useState('');
+  const [joinError, setJoinError] = useState<string | null>(null);
+  const [seedOpen, setSeedOpen] = useState(false);
+  const [seedInput, setSeedInput] = useState('');
+  const [seedError, setSeedError] = useState<string | null>(null);
   const cleanJoinCode = normalizeRoomCode(joinCode);
   const battingAverage =
     stats.totalOversPlayed > 0
       ? (stats.totalRuns / stats.totalOversPlayed).toFixed(1)
       : '0.0';
+
+  const handleSeedSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onEnterSeed) return;
+    const cleaned = seedInput.trim().replace(/^#/, '');
+    if (!/^\d+$/.test(cleaned)) {
+      setSeedError('Enter a numeric Seed # (0 – 4294967295).');
+      return;
+    }
+    const parsed = Number(cleaned);
+    if (!Number.isSafeInteger(parsed) || parsed < 0 || parsed > 0xffffffff) {
+      setSeedError('Seed must be between 0 and 4294967295.');
+      return;
+    }
+    setSeedError(null);
+    onEnterSeed(parsed >>> 0, selectedDifficulty, selectedCategory);
+  };
 
   return (
     <div className="min-h-dvh stadium-backdrop text-[#F3F1EC] flex flex-col justify-between relative overflow-x-hidden">
@@ -152,7 +185,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <button
               type="button"
               onClick={onOpenCareerStats}
-              className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#161D27] hover:bg-[#1D2633] border border-white/10 text-xs font-medium text-[#F3F1EC] transition cursor-pointer active:scale-[0.985]"
+              className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#161D27] hover:bg-[#1D2633] border border-white/10 text-xs font-medium text-[#F3F1EC] transition cursor-pointer active:scale-[0.985]"
               aria-label="Career Stats"
             >
               <BarChart3 className="w-4 h-4 text-[#9CA8B8]" />
@@ -165,11 +198,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <button
               type="button"
               onClick={onToggleMute}
-              className="min-w-[40px] min-h-[40px] p-2 rounded-xl bg-[#161D27] hover:bg-[#1D2633] border border-white/10 text-[#9CA8B8] hover:text-[#F3F1EC] flex items-center justify-center transition cursor-pointer active:scale-[0.985]"
+              className="min-w-[44px] min-h-[44px] p-2 rounded-xl bg-[#161D27] hover:bg-[#1D2633] border border-white/10 text-[#9CA8B8] hover:text-[#F3F1EC] flex items-center justify-center transition cursor-pointer active:scale-[0.985]"
               aria-label={muted ? 'Unmute stadium audio' : 'Mute stadium audio'}
             >
               {muted ? (
-                <VolumeX className="w-4 h-4 text-[#647285]" />
+                <VolumeX className="w-4 h-4 text-[#8292A6]" />
               ) : (
                 <Volume2 className="w-4 h-4 text-[#22C55E]" />
               )}
@@ -178,7 +211,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <button
               type="button"
               onClick={onOpenHelp}
-              className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#161D27] hover:bg-[#1D2633] border border-white/10 text-xs font-medium text-[#F3F1EC] transition cursor-pointer active:scale-[0.985]"
+              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#161D27] hover:bg-[#1D2633] border border-white/10 text-xs font-medium text-[#F3F1EC] transition cursor-pointer active:scale-[0.985]"
               aria-label="How to play SIXER"
             >
               <HelpCircle className="w-4 h-4 text-[#9CA8B8]" />
@@ -245,7 +278,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     <Calendar className="w-3.5 h-3.5" />
                     01 / Daily #{dailyOverNumber}
                   </span>
-                  <span className="text-[#647285]">{dailyDateKey || 'Today'}</span>
+                  <span className="text-[#8292A6]">{dailyDateKey || 'Today'}</span>
                 </div>
 
                 <h3 className="font-display text-2xl font-bold tracking-wide text-[#F3F1EC] leading-none">
@@ -256,7 +289,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   {dailyCompleted
                     ? `Completed today's curated 6-ball over with ${dailyScore} / 36 runs.`
                     : dailyBallsPlayed > 0
-                      ? `Resume your in-progress Daily Over (${dailyBallsPlayed}/6 balls bowled, ${dailyScore} runs).`
+                      ? `Resume your in-progress Daily Over (${dailyBallsPlayed}/6 balls bowled, ${dailyScore} ${dailyScore === 1 ? 'run' : 'runs'}).`
                       : "Today's curated 6-ball cricket over (25s clock). Build and defend your daily streak."}
                 </p>
               </div>
@@ -284,7 +317,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   type="button"
                   disabled={!ready}
                   onClick={onOpenArchive}
-                  className="w-full min-h-[38px] inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-medium bg-[#161D27] hover:bg-[#1D2633] border border-white/10 text-[#9CA8B8] hover:text-[#F3F1EC] disabled:opacity-45 transition cursor-pointer"
+                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-medium bg-[#161D27] hover:bg-[#1D2633] border border-white/10 text-[#9CA8B8] hover:text-[#F3F1EC] disabled:opacity-45 transition cursor-pointer"
                 >
                   <History className="w-3.5 h-3.5 text-[#22C55E]" />
                   <span>Past Daily Archive</span>
@@ -338,7 +371,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                         className={`py-1.5 px-2 rounded-lg border text-center transition cursor-pointer ${
                           active
                             ? 'bg-[#161D27] border-white/20 text-[#F3F1EC]'
-                            : 'bg-transparent border-transparent text-[#647285] hover:text-[#9CA8B8]'
+                            : 'bg-transparent border-transparent text-[#8292A6] hover:text-[#9CA8B8]'
                         }`}
                       >
                         <div className="text-[11px] font-semibold leading-tight">{meta.label}</div>
@@ -365,7 +398,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                         className={`px-2 py-1 rounded-lg border text-[11px] font-medium transition cursor-pointer ${
                           active
                             ? 'bg-[#161D27] border-[#22C55E]/45 text-[#4ADE80]'
-                            : 'broadcast-inset text-[#647285] hover:text-[#9CA8B8]'
+                            : 'broadcast-inset text-[#8292A6] hover:text-[#9CA8B8]'
                         }`}
                       >
                         {opt.shortLabel}
@@ -375,15 +408,77 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </div>
               </div>
 
-              <button
-                type="button"
-                disabled={!ready}
-                onClick={onPlayEndless}
-                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl font-display text-base font-bold uppercase tracking-wider bg-[#F3F1EC] hover:bg-white text-[#090C10] disabled:opacity-45 transition cursor-pointer active:scale-[0.985]"
-              >
-                <InfinityIcon className="w-4 h-4" />
-                <span>{ready ? 'Enter the Nets' : 'Preparing Pitch...'}</span>
-              </button>
+              <div className="space-y-2">
+                {savedEndlessSummary && onResumeEndless && (
+                  <button
+                    type="button"
+                    disabled={!ready}
+                    onClick={onResumeEndless}
+                    className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl font-display text-base font-bold uppercase tracking-wider bg-[#22C55E] hover:bg-[#16A34A] text-[#090C10] disabled:opacity-45 transition cursor-pointer active:scale-[0.985]"
+                  >
+                    <Play className="w-4 h-4 fill-current" />
+                    <span>Resume Endless Over ({savedEndlessSummary.ballsPlayed}/6)</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  disabled={!ready}
+                  onClick={onPlayEndless}
+                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl font-display text-base font-bold uppercase tracking-wider bg-[#F3F1EC] hover:bg-white text-[#090C10] disabled:opacity-45 transition cursor-pointer active:scale-[0.985]"
+                >
+                  <InfinityIcon className="w-4 h-4" />
+                  <span>{ready ? 'Enter the Nets' : 'Preparing Pitch...'}</span>
+                </button>
+
+                {onEnterSeed && (
+                  <div className="pt-0.5">
+                    <button
+                      type="button"
+                      disabled={!ready}
+                      onClick={() => {
+                        setSeedOpen((prev) => !prev);
+                        setSeedError(null);
+                      }}
+                      className="w-full min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-[#161D27] hover:bg-[#1D2633] border border-white/10 text-[#9CA8B8] hover:text-[#F3F1EC] disabled:opacity-45 transition cursor-pointer"
+                    >
+                      <Hash className="w-3.5 h-3.5 text-[#4ADE80]" />
+                      <span>{seedOpen ? 'Hide Seed Input' : 'Have a Seed?'}</span>
+                    </button>
+
+                    {seedOpen && (
+                      <form onSubmit={handleSeedSubmit} className="mt-2 space-y-1.5">
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            value={seedInput}
+                            onChange={(e) => {
+                              setSeedInput(e.target.value);
+                              if (seedError) setSeedError(null);
+                            }}
+                            placeholder="Seed # (e.g. 123456)"
+                            aria-label="Endless Seed number"
+                            className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl broadcast-inset font-mono-tabular text-xs text-[#F3F1EC] placeholder:text-[#8292A6] focus:outline-none focus:border-white/30"
+                          />
+                          <button
+                            type="submit"
+                            disabled={!ready}
+                            className="min-h-[44px] inline-flex items-center justify-center px-3.5 py-2 rounded-xl text-xs font-display font-bold uppercase tracking-wider bg-[#22C55E] hover:bg-[#16A34A] text-[#090C10] disabled:opacity-45 transition cursor-pointer shrink-0"
+                          >
+                            Play Seed
+                          </button>
+                        </div>
+                        {seedError && (
+                          <p className="text-[11px] text-[#FDA4AF] font-medium" role="alert">
+                            {seedError}
+                          </p>
+                        )}
+                      </form>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
@@ -441,30 +536,41 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     onSubmit={(e) => {
                       e.preventDefault();
                       if (cleanJoinCode.length === 4) {
+                        setJoinError(null);
                         onJoinRoomFromHome(cleanJoinCode);
                       } else {
-                        onOpenMultiplayerModal();
+                        setJoinError('Enter a 4-character room code.');
                       }
                     }}
-                    className="flex items-center gap-2"
+                    className="space-y-1.5"
                   >
-                    <input
-                      type="text"
-                      maxLength={4}
-                      value={joinCode}
-                      onChange={(e) => setJoinCode(normalizeRoomCode(e.target.value))}
-                      placeholder="ROOM CODE"
-                      aria-label="Join room code"
-                      className="flex-1 min-w-0 min-h-[40px] px-3 py-2 rounded-xl broadcast-inset font-mono-tabular uppercase tracking-widest text-xs text-center text-[#F3F1EC] placeholder:text-[#647285] focus:outline-none focus:border-white/30"
-                    />
-                    <button
-                      type="submit"
-                      disabled={!ready}
-                      className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-display font-bold uppercase tracking-wider bg-[#161D27] hover:bg-[#1D2633] border border-white/12 text-[#F3F1EC] transition cursor-pointer shrink-0 disabled:opacity-45 active:scale-[0.985]"
-                    >
-                      <Radio className="w-3.5 h-3.5 text-[#A78BFA]" />
-                      <span>Join</span>
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        maxLength={4}
+                        value={joinCode}
+                        onChange={(e) => {
+                          setJoinCode(normalizeRoomCode(e.target.value));
+                          if (joinError) setJoinError(null);
+                        }}
+                        placeholder="ROOM CODE"
+                        aria-label="Join room code"
+                        className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl broadcast-inset font-mono-tabular uppercase tracking-widest text-xs text-center text-[#F3F1EC] placeholder:text-[#8292A6] focus:outline-none focus:border-white/30"
+                      />
+                      <button
+                        type="submit"
+                        disabled={!ready}
+                        className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-display font-bold uppercase tracking-wider bg-[#161D27] hover:bg-[#1D2633] border border-white/12 text-[#F3F1EC] transition cursor-pointer shrink-0 disabled:opacity-45 active:scale-[0.985]"
+                      >
+                        <Radio className="w-3.5 h-3.5 text-[#A78BFA]" />
+                        <span>Join</span>
+                      </button>
+                    </div>
+                    {joinError && (
+                      <p className="text-[11px] text-[#FDA4AF] font-medium" role="alert">
+                        {joinError}
+                      </p>
+                    )}
                   </form>
                 </div>
               )}
@@ -473,8 +579,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </section>
       </main>
 
-      <footer className="w-full max-w-6xl mx-auto px-4 pb-4 text-center text-[11px] font-mono-tabular text-[#647285]">
-        Instant offline scorebook &bull; No sign-up required
+      <footer className="w-full max-w-6xl mx-auto px-4 pb-4 text-center text-[11px] font-mono-tabular text-[#8292A6]">
+        Client-side Wasm scorebook &bull; Daily Archive &amp; Live Party Rooms
       </footer>
     </div>
   );

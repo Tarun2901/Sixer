@@ -88,12 +88,16 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
     }
   };
 
+  const focusInputDeferred = () => {
+    window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 20);
+  };
+
   return (
     <div className="w-full max-w-3xl mx-auto px-3 sm:px-6 pb-3 sm:pb-4 shrink-0 z-20">
       {/* Used-in-over chips so players don't accidentally repeat a burned pick */}
       {usedEntities.length > 0 && !disabled && (
         <div className="mb-1.5 flex items-center gap-1.5 overflow-x-auto pb-0.5">
-          <span className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#647285] shrink-0">
+          <span className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#8292A6] shrink-0">
             Used:
           </span>
           {usedEntities.map((item) => (
@@ -102,8 +106,8 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
               className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] bg-[#10151C]/90 border border-white/8 text-[#9CA8B8] shrink-0"
               title={`${item.canonicalName} already played this over (+${item.runs})`}
             >
-              <Lock className="w-2.5 h-2.5 text-[#647285]" />
-              <span className="line-through decoration-[#647285]/70">{item.canonicalName}</span>
+              <Lock className="w-2.5 h-2.5 text-[#8292A6]" />
+              <span className="line-through decoration-[#8292A6]/70">{item.canonicalName}</span>
             </span>
           ))}
         </div>
@@ -143,15 +147,19 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
                       } else {
                         onUseDrsFreeHit();
                       }
+                      focusInputDeferred();
                     }}
-                    className="min-h-[34px] inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold bg-[#22C55E] hover:bg-[#16A34A] text-[#090C10] transition cursor-pointer"
+                    className="min-h-[44px] inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#22C55E] hover:bg-[#16A34A] text-[#090C10] transition cursor-pointer"
                   >
                     Confirm DRS
                   </button>
                   <button
                     type="button"
-                    onClick={() => setPendingDrsChoice(null)}
-                    className="min-h-[34px] inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium bg-[#161D27] border border-white/10 text-[#9CA8B8] hover:text-[#F3F1EC] transition cursor-pointer"
+                    onClick={() => {
+                      setPendingDrsChoice(null);
+                      focusInputDeferred();
+                    }}
+                    className="min-h-[44px] inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-medium bg-[#161D27] border border-white/10 text-[#9CA8B8] hover:text-[#F3F1EC] transition cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -161,7 +169,7 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
                   <button
                     type="button"
                     onClick={() => setPendingDrsChoice('hint')}
-                    className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#8B5CF6]/20 border border-[#8B5CF6]/50 text-[#DDD6FE] hover:bg-[#8B5CF6]/30 transition cursor-pointer"
+                    className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#8B5CF6]/20 border border-[#8B5CF6]/50 text-[#DDD6FE] hover:bg-[#8B5CF6]/30 transition cursor-pointer"
                   >
                     <Eye className="w-3.5 h-3.5" />
                     <span>Hint (Max 4 runs)</span>
@@ -169,7 +177,7 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
                   <button
                     type="button"
                     onClick={() => setPendingDrsChoice('free_hit')}
-                    className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#F59E0B]/15 border border-[#F59E0B]/45 text-[#FCD34D] hover:bg-[#F59E0B]/25 transition cursor-pointer"
+                    className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#F59E0B]/15 border border-[#F59E0B]/45 text-[#FCD34D] hover:bg-[#F59E0B]/25 transition cursor-pointer"
                   >
                     <Timer className="w-3.5 h-3.5" />
                     <span>Free Hit +10s (Max 4)</span>
@@ -195,7 +203,7 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
                 onClick={() => onPickAmbiguousCandidate(cand.canonicalName)}
                 className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition ${
                   alreadyUsed
-                    ? 'broadcast-inset text-[#647285] line-through cursor-not-allowed opacity-60'
+                    ? 'broadcast-inset text-[#8292A6] line-through cursor-not-allowed opacity-60'
                     : 'bg-[#161D27] hover:bg-[#22C55E] text-[#F3F1EC] hover:text-[#090C10] border-white/15 cursor-pointer active:scale-[0.985]'
                 }`}
               >
@@ -207,8 +215,11 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
       )}
 
       {/* Inline validation / hint + missing-answer report + DRS trigger */}
-      <div className="min-h-[32px] mb-1.5 flex items-center justify-between gap-2">
-        <div className="flex-1 flex flex-wrap items-center justify-start sm:justify-center gap-1.5 min-w-0">
+      <div className="min-h-[44px] mb-1.5 flex items-center justify-between gap-2">
+        <div
+          className="flex-1 flex flex-wrap items-center justify-start sm:justify-center gap-1.5 min-w-0"
+          aria-live="polite"
+        >
           {feedback && (
             <div
               key={feedback.shakeKey}
@@ -253,7 +264,7 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
               });
             }}
             disabled={!drsAvailable}
-            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-display tracking-wide uppercase font-bold border transition shrink-0 ${
+            className={`min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-display tracking-wide uppercase font-bold border transition shrink-0 ${
               drsAvailable
                 ? 'bg-[#161D27] border-[#8B5CF6]/55 text-[#DDD6FE] hover:border-[#8B5CF6] cursor-pointer'
                 : 'broadcast-inset text-[#8292A6] cursor-not-allowed'
@@ -296,8 +307,8 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
           <button
             type="button"
             onClick={onLeaveBall}
-            title="Leave delivery (scores 0 runs)"
-            className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-[#9CA8B8] hover:text-[#F3F1EC] hover:bg-[#161D27] border border-transparent hover:border-white/10 transition cursor-pointer shrink-0"
+            title="Leave delivery (Wicket • 0 runs)"
+            className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-[#9CA8B8] hover:text-[#F3F1EC] hover:bg-[#161D27] border border-transparent hover:border-white/10 transition cursor-pointer shrink-0"
           >
             <Flag className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Leave</span>
@@ -307,7 +318,7 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
         <button
           type="submit"
           disabled={disabled || !value.trim()}
-          className="min-h-[40px] inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 rounded-xl font-display font-bold uppercase tracking-wider text-sm bg-[#22C55E] hover:bg-[#16A34A] text-[#090C10] disabled:bg-[#161D27] disabled:text-[#647285] disabled:cursor-not-allowed transition cursor-pointer shrink-0 active:scale-[0.985]"
+          className="min-h-[44px] inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 rounded-xl font-display font-bold uppercase tracking-wider text-sm bg-[#22C55E] hover:bg-[#16A34A] text-[#090C10] disabled:bg-[#161D27] disabled:text-[#8292A6] disabled:cursor-not-allowed transition cursor-pointer shrink-0 active:scale-[0.985]"
         >
           <span>Play Shot</span>
           <CornerDownLeft className="w-3.5 h-3.5" />

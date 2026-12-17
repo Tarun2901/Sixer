@@ -72,7 +72,7 @@ export const PostBallReveal: React.FC<PostBallRevealProps> = ({
     >
       <div className="broadcast-surface rounded-2xl p-3.5 sm:p-5 border border-white/12 shadow-[0_-12px_40px_rgba(0,0,0,0.6)]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
-          <div className="space-y-2 flex-1 min-w-0">
+          <div className="space-y-2 flex-1 min-w-0" aria-live="polite">
             {result.autoCorrectedFrom && result.canonicalName && (
               <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-medium broadcast-inset text-[#9CA8B8]">
                 <Wand2 className="w-3 h-3 text-[#F59E0B]" />
@@ -103,7 +103,7 @@ export const PostBallReveal: React.FC<PostBallRevealProps> = ({
                     ? 'Time Expired: Clean Bowled!'
                     : result.reason === 'abandoned'
                       ? 'Innings Abandoned'
-                      : 'Left Alone: Clean Bowled!')}
+                      : 'Left Delivery (Clean Bowled • W)')}
               </h3>
 
               {result.usedDrs && (

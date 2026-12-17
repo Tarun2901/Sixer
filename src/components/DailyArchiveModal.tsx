@@ -38,10 +38,17 @@ export const DailyArchiveModal: React.FC<DailyArchiveModalProps> = ({
   );
 
   const filtered = useMemo(() => {
-    if (filter === 'unplayed') return entries.filter((e) => e.status !== 'completed');
+    if (filter === 'unplayed') {
+      return entries.filter((e) => e.status !== 'completed' && e.status !== 'abandoned');
+    }
     if (filter === 'completed') return entries.filter((e) => e.status === 'completed');
     return entries;
   }, [entries, filter]);
+
+  const unplayedCount = useMemo(
+    () => entries.filter((e) => e.status !== 'completed' && e.status !== 'abandoned').length,
+    [entries]
+  );
 
   const statusBadge = (entry: DailyArchiveEntry) => {
     if (entry.status === 'completed') {
@@ -49,6 +56,13 @@ export const DailyArchiveModal: React.FC<DailyArchiveModalProps> = ({
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-mono-tabular font-semibold bg-[#22C55E]/15 border border-[#22C55E]/40 text-[#86EFAC]">
           <CheckCircle2 className="w-3 h-3" />
           {entry.totalRuns}/36
+        </span>
+      );
+    }
+    if (entry.status === 'abandoned') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-mono-tabular font-semibold bg-[#F59E0B]/15 border border-[#F59E0B]/40 text-[#FCD34D]">
+          Abandoned
         </span>
       );
     }
@@ -83,7 +97,7 @@ export const DailyArchiveModal: React.FC<DailyArchiveModalProps> = ({
           <button
             type="button"
             onClick={onSelectTodayDaily}
-            className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl font-display font-bold uppercase tracking-wider text-sm bg-[#22C55E] hover:bg-[#16A34A] text-[#090C10] transition cursor-pointer active:scale-[0.985]"
+            className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl font-display font-bold uppercase tracking-wider text-sm bg-[#22C55E] hover:bg-[#16A34A] text-[#090C10] transition cursor-pointer active:scale-[0.985]"
           >
             <Calendar className="w-4 h-4" />
             <span>Today&apos;s Daily #{todayOverNumber}</span>
@@ -103,7 +117,7 @@ export const DailyArchiveModal: React.FC<DailyArchiveModalProps> = ({
               { id: 'all', label: `All (${entries.length})` },
               {
                 id: 'unplayed',
-                label: `Unplayed (${entries.filter((e) => e.status !== 'completed').length})`,
+                label: `Unplayed (${unplayedCount})`,
               },
               { id: 'completed', label: `Done (${completedCount})` },
             ] as Array<{ id: ArchiveFilter; label: string }>
@@ -145,7 +159,7 @@ export const DailyArchiveModal: React.FC<DailyArchiveModalProps> = ({
                       <span className="font-display font-bold text-base tracking-wide text-[#F3F1EC]">
                         Daily #{entry.overNumber}
                       </span>
-                      <span className="font-mono-tabular text-[11px] text-[#647285]">
+                      <span className="font-mono-tabular text-[11px] text-[#8292A6]">
                         {entry.dateKey}
                       </span>
                       {entry.isCurated && (
@@ -162,11 +176,11 @@ export const DailyArchiveModal: React.FC<DailyArchiveModalProps> = ({
                     <button
                       type="button"
                       onClick={() => onSelectArchiveDate(entry.dateKey)}
-                      className="min-h-[34px] inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-display font-bold uppercase tracking-wider bg-[#161D27] hover:bg-[#22C55E] text-[#F3F1EC] hover:text-[#090C10] border border-white/15 transition cursor-pointer"
+                      className="min-h-[40px] inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-display font-bold uppercase tracking-wider bg-[#161D27] hover:bg-[#22C55E] text-[#F3F1EC] hover:text-[#090C10] border border-white/15 transition cursor-pointer"
                     >
                       <Play className="w-3 h-3 fill-current" />
                       <span>
-                        {entry.status === 'completed'
+                        {entry.status === 'completed' || entry.status === 'abandoned'
                           ? 'Review'
                           : entry.status === 'in_progress'
                             ? 'Resume'

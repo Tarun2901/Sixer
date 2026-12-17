@@ -213,7 +213,8 @@ void testResolutionPipeline(const std::string& entitiesJson,
     auto wrong = ge.submitAnswer("Virat Kohli");
     assert(wrong.status == "WRONG_FOR_PROMPT");
     assert(wrong.canonicalName == "Virat Kohli");
-    assert(wrong.message == "Valid entity (Virat Kohli), but doesn't fit this prompt.");
+    assert(wrong.message ==
+           "Virat Kohli isn't in our list for this prompt — try another or report it!");
 
     auto murali = ge.submitAnswer("Muralidaran");
     assert(murali.status == "VALID");
@@ -336,6 +337,9 @@ void testStateMachineOverLifecycle(const std::string& entitiesJson,
     assert(res.runs == 0);
     assert(res.tierLabel == "Clean Bowled");
     assert(res.animationType == "0");
+    if (i % 2 == 1) {
+      assert(res.message == "Left Delivery (Wicket): Clean Bowled!");
+    }
     bool hasMore = engine.nextBall();
     assert(hasMore == (i < 5));
   }
@@ -634,6 +638,383 @@ void testDrsAbandonAndAuditedPools(const std::string& entitiesJson,
   std::cout << "[PASS] Audited pools, DRS max-4 cap & mid-over abandon settlement\n";
 }
 
+void testFuzzyGuardAndInitials(const std::string* entitiesJson,
+                               const std::string* questionsJson) {
+  // 1. Self-contained synthetic tests (always run, including CI without data-src/)
+  {
+    const nlohmann::json synEntities = nlohmann::json::array({
+        {{"id", "alyssa_healy"},
+         {"canonicalName", "Alyssa Healy"},
+         {"type", "player"},
+         {"aliases", {"Midge Healy"}}},
+        {{"id", "ian_healy"},
+         {"canonicalName", "Ian Healy"},
+         {"type", "player"},
+         {"aliases", {"IA Healy"}}},
+        {{"id", "sarah_taylor"},
+         {"canonicalName", "Sarah Taylor"},
+         {"type", "player"},
+         {"aliases", nlohmann::json::array()}},
+        {{"id", "stafanie_taylor"},
+         {"canonicalName", "Stafanie Taylor"},
+         {"type", "player"},
+         {"aliases", nlohmann::json::array()}},
+        {{"id", "zaheer_khan"},
+         {"canonicalName", "Zaheer Khan"},
+         {"type", "player"},
+         {"aliases", {"Zak"}}},
+        {{"id", "zahir_khan"},
+         {"canonicalName", "Zahir Khan"},
+         {"type", "player"},
+         {"aliases", nlohmann::json::array()}},
+        {{"id", "don_bradman"},
+         {"canonicalName", "Sir Don Bradman"},
+         {"type", "player"},
+         {"aliases", {"Bradman", "Don Bradman"}}},
+        {{"id", "ab_de_villiers"},
+         {"canonicalName", "AB de Villiers"},
+         {"type", "player"},
+         {"aliases", {"de Villiers", "A.B. de Villiers"}}},
+        {{"id", "muttiah_muralitharan"},
+         {"canonicalName", "Muttiah Muralitharan"},
+         {"type", "player"},
+         {"aliases", {"Muralitharan"}}},
+        {{"id", "rahul_dravid"},
+         {"canonicalName", "Rahul Dravid"},
+         {"type", "coach"},
+         {"aliases", {"The Wall"}}},
+        {{"id", "virat_kohli"},
+         {"canonicalName", "Virat Kohli"},
+         {"type", "player"},
+         {"aliases", {"Kohli"}}},
+        {{"id", "trent_bridge"},
+         {"canonicalName", "Trent Bridge"},
+         {"type", "ground"},
+         {"aliases", {"Nottingham"}}},
+        {{"id", "kochi_tuskers"},
+         {"canonicalName", "Kochi Tuskers Kerala"},
+         {"type", "team"},
+         {"aliases", {"Kochi Tuskers"}}},
+    });
+
+    auto makeSynQuestions = [&](const std::string& category, const nlohmann::json& answers) {
+      nlohmann::json arr = nlohmann::json::array();
+      for (int i = 0; i < 6; ++i) {
+        arr.push_back({
+            {"id", "q_syn_" + std::to_string(i)},
+            {"prompt", "Synthetic prompt"},
+            {"category", category},
+            {"difficulty", "easy"},
+            {"answers", answers},
+        });
+      }
+      return arr;
+    };
+
+    // (a) Initial+surname & exact-global precedence & Player+Coach shared CLASS_PERSON
+    {
+      const nlohmann::json personAnswers = {
+          {"alyssa_healy", {{"runs", 6}, {"fact", "Alyssa fact."}}},
+          {"ian_healy", {{"runs", 3}, {"fact", "Ian fact."}}},
+          {"sarah_taylor", {{"runs", 4}, {"fact", "Sarah fact."}}},
+          {"stafanie_taylor", {{"runs", 4}, {"fact", "Stafanie fact."}}},
+          {"zaheer_khan", {{"runs", 2}, {"fact", "Zaheer fact."}}},
+          {"don_bradman", {{"runs", 1}, {"fact", "Don fact."}}},
+          {"ab_de_villiers", {{"runs", 2}, {"fact", "ABD fact."}}},
+          {"muttiah_muralitharan", {{"runs", 1}, {"fact", "Murali fact."}}},
+          {"rahul_dravid", {{"runs", 3}, {"fact", "Dravid fact."}}},
+      };
+      GameEngine ge;
+      assert(ge.init(synEntities.dump(),
+                     makeSynQuestions("Players", personAnswers).dump(),
+                     "{}"));
+      ge.startEndlessNets(111u, "easy");
+
+      // Exact global match beats fuzzy match ("Zahir Khan" != "Zaheer Khan")
+      auto zahir = ge.submitAnswer("Zahir Khan");
+      assert(zahir.status == "WRONG_FOR_PROMPT");
+      assert(zahir.canonicalName == "Zahir Khan");
+      assert(zahir.message ==
+             "Zahir Khan isn't in our list for this prompt — try another or report it!");
+
+      // "Xyzq Wraman" returns NOT_FOUND rather than guessing Sir Don Bradman
+      assert(ge.submitAnswer("Xyzq Wraman").status == "NOT_FOUND");
+      assert(ge.submitAnswer("WV Raman").status == "NOT_FOUND");
+      assert(ge.submitAnswer("Geoff Lawson").status == "NOT_FOUND");
+      // Cross-class fuzzy blocked on Person prompt
+      assert(ge.submitAnswer("Trent Bridg").status == "NOT_FOUND");
+      assert(ge.submitAnswer("Kochie Tuskers").status == "NOT_FOUND");
+
+      // "Healy" stays AMBIGUOUS while "A. Healy" resolves cleanly to Alyssa Healy
+      auto healyAmbig = ge.submitAnswer("Healy");
+      assert(healyAmbig.status == "AMBIGUOUS");
+      assert(healyAmbig.candidates.size() == 2);
+
+      auto aHealy = ge.submitAnswer("A. Healy");
+      assert(aHealy.status == "VALID");
+      assert(aHealy.canonicalName == "Alyssa Healy");
+      assert(aHealy.wasAutoCorrected == false);
+
+      // "S. Taylor" narrows to the 2 S. Taylors as AMBIGUOUS
+      assert(ge.nextBall() == true);
+      auto sTaylor = ge.submitAnswer("S. Taylor");
+      assert(sTaylor.status == "AMBIGUOUS");
+      assert(sTaylor.candidates.size() == 2);
+
+      // "dveilier" -> AB de Villiers, "muralidaran" -> Muttiah Muralitharan
+      auto abd = ge.submitAnswer("dveilier");
+      assert(abd.status == "VALID");
+      assert(abd.canonicalName == "AB de Villiers");
+      assert(abd.wasAutoCorrected == true);
+
+      assert(ge.nextBall() == true);
+      auto murali = ge.submitAnswer("muralidaran");
+      assert(murali.status == "VALID");
+      assert(murali.canonicalName == "Muttiah Muralitharan");
+      assert(murali.wasAutoCorrected == true);
+
+      // Coach-typed entity ("Rahul Dravid") works on Player prompt (shared CLASS_PERSON)
+      assert(ge.nextBall() == true);
+      auto dravid = ge.submitAnswer("R. Dravid");
+      assert(dravid.status == "VALID");
+      assert(dravid.canonicalName == "Rahul Dravid");
+
+      // Leave wording check
+      assert(ge.nextBall() == true);
+      auto left = ge.recordSkip();
+      assert(left.status == "VALID");
+      assert(left.runs == 0);
+      assert(left.message == "Left Delivery (Wicket): Clean Bowled!");
+    }
+
+    // (b) "A. Healy" when ONLY Ian Healy ("IA Healy") is in pool must NOT fuzzy-hit Ian Healy
+    {
+      const nlohmann::json ianOnlyAnswers = {
+          {"ian_healy", {{"runs", 6}, {"fact", "Ian fact."}}},
+      };
+      GameEngine ge;
+      assert(ge.init(synEntities.dump(),
+                     makeSynQuestions("Players", ianOnlyAnswers).dump(),
+                     "{}"));
+      ge.startEndlessNets(222u, "easy");
+
+      auto aHealy = ge.submitAnswer("A. Healy");
+      assert(aHealy.status == "WRONG_FOR_PROMPT");
+      assert(aHealy.canonicalName == "Alyssa Healy");
+      assert(aHealy.message ==
+             "Alyssa Healy isn't in our list for this prompt — try another or report it!");
+
+      // DRS max-4 cap on a 6-run pick
+      ge.markDrsUsedOnCurrentBall();
+      auto ian = ge.submitAnswer("I. Healy");
+      assert(ian.status == "VALID");
+      assert(ian.canonicalName == "Ian Healy");
+      assert(ian.runs == 4);
+      assert(ian.tierLabel == "Vintage Cut");
+    }
+
+    // (c) Ground prompt blocks Person/Team fuzzy and surname matching, while keeping "Trent Bridg"
+    {
+      const nlohmann::json groundAnswers = {
+          {"trent_bridge", {{"runs", 6}, {"fact", "Trent Bridge fact."}}},
+      };
+      GameEngine ge;
+      assert(ge.init(synEntities.dump(),
+                     makeSynQuestions("Grounds", groundAnswers).dump(),
+                     "{}"));
+      ge.startEndlessNets(333u, "easy");
+
+      assert(ge.submitAnswer("Kholi").status == "NOT_FOUND");
+      assert(ge.submitAnswer("muralidaran").status == "NOT_FOUND");
+      assert(ge.submitAnswer("Healy").status == "NOT_FOUND");
+      assert(ge.submitAnswer("A. Healy").status == "NOT_FOUND");
+      assert(ge.submitAnswer("Kochie Tuskers").status == "NOT_FOUND");
+
+      // Exact global Person still reports WRONG_FOR_PROMPT cleanly
+      auto exactPerson = ge.submitAnswer("Virat Kohli");
+      assert(exactPerson.status == "WRONG_FOR_PROMPT");
+      assert(exactPerson.canonicalName == "Virat Kohli");
+
+      auto trent = ge.submitAnswer("Trent Bridg");
+      assert(trent.status == "VALID");
+      assert(trent.canonicalName == "Trent Bridge");
+      assert(trent.wasAutoCorrected == true);
+    }
+
+    // (d) Team prompt allows "Kochie Tuskers" -> "Kochi Tuskers Kerala", blocks Person fuzzy
+    {
+      const nlohmann::json teamAnswers = {
+          {"kochi_tuskers", {{"runs", 6}, {"fact", "KTK fact."}}},
+      };
+      GameEngine ge;
+      assert(ge.init(synEntities.dump(),
+                     makeSynQuestions("Teams", teamAnswers).dump(),
+                     "{}"));
+      ge.startEndlessNets(444u, "easy");
+
+      assert(ge.submitAnswer("muralidaran").status == "NOT_FOUND");
+      auto ktk = ge.submitAnswer("Kochie Tuskers");
+      assert(ktk.status == "VALID");
+      assert(ktk.canonicalName == "Kochi Tuskers Kerala");
+      assert(ktk.wasAutoCorrected == true);
+    }
+  }
+
+  // 2. Full data-src assertions when local data-src/ is available
+  if (entitiesJson && questionsJson) {
+    auto allQuestions = nlohmann::json::parse(*questionsJson);
+    auto pickQuestion = [&](const std::string& id) {
+      for (const auto& q : allQuestions) {
+        if (q.at("id") == id) return q;
+      }
+      assert(false && "Requested question missing");
+      return nlohmann::json{};
+    };
+    auto makePool = [&](const std::string& qId, const std::string& difficulty) {
+      nlohmann::json arr = nlohmann::json::array();
+      auto base = pickQuestion(qId);
+      for (int i = 0; i < 6; ++i) {
+        auto copy = base;
+        copy["id"] = qId + "_" + std::to_string(i);
+        arr.push_back(std::move(copy));
+      }
+      GameEngine ge;
+      assert(ge.init(*entitiesJson, arr.dump(), "{}"));
+      ge.startEndlessNets(12345u, difficulty);
+      return ge;
+    };
+
+    // Real data: "A. Healy" -> Alyssa Healy, "Healy" -> AMBIGUOUS, "dveilier" -> AB de Villiers
+    {
+      auto ge = makePool("q_wk_captains", "easy");
+      auto ambig = ge.submitAnswer("Healy");
+      assert(ambig.status == "AMBIGUOUS");
+      assert(ambig.candidates.size() == 2);
+
+      auto aHealy = ge.submitAnswer("A. Healy");
+      assert(aHealy.status == "VALID");
+      assert(aHealy.canonicalName == "Alyssa Healy");
+
+      assert(ge.nextBall() == true);
+      auto abd = ge.submitAnswer("dveilier");
+      assert(abd.status == "VALID");
+      assert(abd.canonicalName == "AB de Villiers");
+    }
+
+    // Real data: Ian Healy valid, Alyssa Healy NOT valid -> "A. Healy" must NOT hit Ian Healy
+    {
+      auto ge = makePool("q_test_wk_150_plus", "easy");
+      auto aHealy = ge.submitAnswer("A. Healy");
+      assert(aHealy.status == "WRONG_FOR_PROMPT");
+      assert(aHealy.canonicalName == "Alyssa Healy");
+
+      auto iHealy = ge.submitAnswer("I. Healy");
+      assert(iHealy.status == "VALID");
+      assert(iHealy.canonicalName == "Ian Healy");
+    }
+
+    // Real data: Exact global "Zahir Khan" beats fuzzy "Zaheer Khan"
+    {
+      auto ge = makePool("q_wc_30_wickets", "easy");
+      auto zahir = ge.submitAnswer("Zahir Khan");
+      assert(zahir.status == "WRONG_FOR_PROMPT");
+      assert(zahir.canonicalName == "Zahir Khan");
+    }
+
+    // Real data: Exact known non-members resolve to themselves (never false fuzzy matches),
+    // unknown spellings stay NOT_FOUND, and D. Bradman works
+    {
+      auto ge = makePool("q_test_300", "easy");
+      assert(ge.submitAnswer("Xyzq Wraman").status == "NOT_FOUND");
+      auto raman = ge.submitAnswer("WV Raman");
+      assert(raman.status == "WRONG_FOR_PROMPT");
+      assert(raman.canonicalName == "WV Raman");
+      auto lawson = ge.submitAnswer("Geoff Lawson");
+      assert(lawson.status == "WRONG_FOR_PROMPT");
+      assert(lawson.canonicalName == "Geoff Lawson");
+      auto robin = ge.submitAnswer("Robin Singh");
+      assert(robin.status == "WRONG_FOR_PROMPT");
+      assert(robin.canonicalName == "Robin Singh");
+
+      auto bradman = ge.submitAnswer("D. Bradman");
+      assert(bradman.status == "VALID");
+      assert(bradman.canonicalName == "Sir Don Bradman");
+    }
+
+    // Real data: Coach entity Rahul Dravid accepted on Players prompt & Ground blocks Person fuzzy
+    {
+      auto gePlayers = makePool("q_test_10k", "easy");
+      auto dravid = gePlayers.submitAnswer("R. Dravid");
+      assert(dravid.status == "VALID");
+      assert(dravid.canonicalName == "Rahul Dravid");
+
+      auto geGround = makePool("q_ashes_venues", "easy");
+      assert(geGround.submitAnswer("Kholi").status == "NOT_FOUND");
+      assert(geGround.submitAnswer("Sharma").status == "NOT_FOUND");
+      auto cazalys = geGround.submitAnswer("Cazaly's Stadium");
+      assert(cazalys.status == "WRONG_FOR_PROMPT");
+      assert(cazalys.canonicalName == "Cazaly's Stadium");
+      auto robinOnGround = geGround.submitAnswer("Robin Singh");
+      assert(robinOnGround.status == "WRONG_FOR_PROMPT");
+      assert(robinOnGround.canonicalName == "Robin Singh");
+      auto trent = geGround.submitAnswer("Trent Bridg");
+      assert(trent.status == "VALID");
+      assert(trent.canonicalName == "Trent Bridge");
+    }
+
+    // Real data: Muralitharan, Kochi Tuskers, and DRS max-4 cap on a 6-run pick
+    {
+      auto geMurali = makePool("q_500_test_wickets", "easy");
+      auto murali = geMurali.submitAnswer("muralidaran");
+      assert(murali.status == "VALID");
+      assert(murali.canonicalName == "Muttiah Muralitharan");
+
+      assert(geMurali.nextBall() == true);
+      geMurali.markDrsUsedOnCurrentBall();
+      auto walsh = geMurali.submitAnswer("Courtney Walsh");
+      assert(walsh.status == "VALID");
+      assert(walsh.runs == 4);
+      assert(walsh.tierLabel == "Vintage Cut");
+
+      auto geTeam = makePool("q_ipl_franchises", "easy");
+      auto ktk = geTeam.submitAnswer("Kochie Tuskers");
+      assert(ktk.status == "VALID");
+      assert(ktk.canonicalName == "Kochi Tuskers Kerala");
+    }
+
+    // Real data (gitignored): load every v1/v2 P0-1 & P0-2 regression pair from data-src/regression_pairs.json
+    if (std::filesystem::exists("data-src/regression_pairs.json")) {
+      const auto regDoc = nlohmann::json::parse(readFile("data-src/regression_pairs.json"));
+      std::size_t acceptChecks = 0;
+      for (const auto& entry : regDoc.at("accept_cases")) {
+        const std::string qid = entry.at("questionId").get<std::string>();
+        for (const auto& ans : entry.at("answers")) {
+          auto ge = makePool(qid, "easy");
+          auto res = ge.submitAnswer(ans.get<std::string>());
+          assert(res.status == "VALID");
+          ++acceptChecks;
+        }
+      }
+      assert(acceptChecks >= 40);
+
+      for (const auto& entry : regDoc.at("non_member_exact_cases")) {
+        const std::string qid = entry.at("questionId").get<std::string>();
+        const std::string input = entry.at("input").get<std::string>();
+        const std::string expectedStatus = entry.at("expectedStatus").get<std::string>();
+        const std::string expectedCanonical = entry.at("expectedCanonical").get<std::string>();
+        auto ge = makePool(qid, "easy");
+        auto res = ge.submitAnswer(input);
+        assert(res.status == expectedStatus);
+        if (!expectedCanonical.empty()) {
+          assert(res.canonicalName == expectedCanonical);
+        }
+      }
+    }
+  }
+
+  std::cout << "[PASS] Fuzzy guards, initial+surname, global exact precedence & class isolation\n";
+}
+
 void testCryptoAndEncryptedInit(const std::string* entitiesJson,
                                 const std::string* questionsJson,
                                 const std::string* dailyOversJson) {
@@ -729,12 +1110,14 @@ int main() {
     testStateMachineOverLifecycle(entitiesJson, questionsJson, dailyOversJson);
     testDifficultyModesAndSeedDeterminism(entitiesJson, questionsJson, dailyOversJson);
     testDrsAbandonAndAuditedPools(entitiesJson, questionsJson, dailyOversJson);
+    testFuzzyGuardAndInitials(&entitiesJson, &questionsJson);
     testCryptoAndEncryptedInit(&entitiesJson, &questionsJson, &dailyOversJson);
   } else {
     // CI fallback when local data-src/ is intentionally gitignored
     assert(std::filesystem::exists("data-src.example/entities.json"));
     assert(std::filesystem::exists("data-src.example/questions.json"));
     assert(std::filesystem::exists("data-src.example/daily_overs.json"));
+    testFuzzyGuardAndInitials(nullptr, nullptr);
     testCryptoAndEncryptedInit(nullptr, nullptr, nullptr);
   }
 

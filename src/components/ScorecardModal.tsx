@@ -22,13 +22,19 @@ import { buildChallengeUrl } from '../engine/shareLinks';
 import { ModalShell } from './ui/ModalShell';
 import {
   DIFFICULTY_META,
+  type CategoryFilter,
   type ChallengePayload,
   type DailyLeaderboardData,
+  type DifficultyMode,
   type GameStateSnapshot,
   type MissedSixer,
   type MultiplayerPlayer,
   type PlayerStats,
 } from '../types';
+
+function sanitizeDisplayNameLocal(name: string): string {
+  return name.replace(/[<>]/g, '');
+}
 
 interface ScorecardModalProps {
   gameState: GameStateSnapshot;
@@ -48,6 +54,7 @@ interface ScorecardModalProps {
   onOpenMultiplayer: () => void;
   onGoHome: () => void;
   onClose: () => void;
+  onReplaySeed?: (seed: number, diff: DifficultyMode, cat: CategoryFilter) => void;
 }
 
 const RANK_BADGE_STYLES: Record<string, string> = {
@@ -77,8 +84,10 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
   onOpenMultiplayer,
   onGoHome,
   onClose,
+  onReplaySeed,
 }) => {
-  const [expandedBall, setExpandedBall] = useState<number | null>(0);
+  const [expandedBall, setExpandedBall] = useState<number | null>(null);
+  const [showSharePreview, setShowSharePreview] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copiedChallenge, setCopiedChallenge] = useState(false);
   const [savedPng, setSavedPng] = useState(false);
@@ -164,16 +173,21 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
     }
   };
 
-  const handleShare = () => copyText(shareText, setCopied);
-
-  const handleChallengeFriend = () => {
-    const challengeUrl = buildChallengeUrl({
+  const challengeUrl = useMemo(() => {
+    if (mode !== 'ENDLESS_NETS') return null;
+    return buildChallengeUrl({
       seed,
       diff: difficulty,
       cat: categoryFilter,
       rivalScore: totalRuns,
       rivalBalls: results.map((r) => r.runs),
     });
+  }, [mode, seed, difficulty, categoryFilter, totalRuns, results]);
+
+  const handleShare = () => copyText(shareText, setCopied);
+
+  const handleChallengeFriend = () => {
+    if (!challengeUrl) return;
     copyText(challengeUrl, setCopiedChallenge);
   };
 
@@ -222,6 +236,11 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
               Practice Mode • Streak Safe
             </span>
           )}
+          {(mode === 'ENDLESS_NETS' || Boolean(activeRoomCode)) && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-mono-tabular bg-[#161D27] border border-white/12 text-[#9CA8B8]">
+              Seed #{seed}
+            </span>
+          )}
         </div>
       }
       closeLabel="Close scorecard"
@@ -231,7 +250,7 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
           <button
             type="button"
             onClick={handleShare}
-            className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-display font-bold uppercase tracking-wider text-xs sm:text-[13px] bg-[#8B5CF6] hover:bg-[#7C3AED] text-white transition cursor-pointer active:scale-[0.985] whitespace-nowrap"
+            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-display font-bold uppercase tracking-wider text-xs sm:text-[13px] bg-[#8B5CF6] hover:bg-[#7C3AED] text-white transition cursor-pointer active:scale-[0.985] whitespace-nowrap"
           >
             {copied ? <Check className="w-4 h-4 shrink-0" /> : <Share2 className="w-4 h-4 shrink-0" />}
             <span>{copied ? 'Copied!' : 'Share Text'}</span>
@@ -241,7 +260,7 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
             type="button"
             onClick={handleDownloadPng}
             disabled={savingPng}
-            className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-display font-bold uppercase tracking-wider text-xs sm:text-[13px] bg-[#161D27] hover:bg-[#1D2633] text-[#F3F1EC] border border-white/15 transition cursor-pointer active:scale-[0.985] whitespace-nowrap disabled:opacity-50"
+            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-display font-bold uppercase tracking-wider text-xs sm:text-[13px] bg-[#161D27] hover:bg-[#1D2633] text-[#F3F1EC] border border-white/15 transition cursor-pointer active:scale-[0.985] whitespace-nowrap disabled:opacity-50"
           >
             {savedPng ? (
               <Check className="w-4 h-4 text-[#22C55E] shrink-0" />
@@ -255,10 +274,22 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
             <button
               type="button"
               onClick={handleChallengeFriend}
-              className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-display font-bold uppercase tracking-wider text-xs sm:text-[13px] bg-[#F59E0B]/15 text-[#FCD34D] border border-[#F59E0B]/45 hover:bg-[#F59E0B]/25 transition cursor-pointer active:scale-[0.985] whitespace-nowrap"
+              className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-display font-bold uppercase tracking-wider text-xs sm:text-[13px] bg-[#F59E0B]/15 text-[#FCD34D] border border-[#F59E0B]/45 hover:bg-[#F59E0B]/25 transition cursor-pointer active:scale-[0.985] whitespace-nowrap"
             >
               {copiedChallenge ? <Check className="w-4 h-4 shrink-0" /> : <Swords className="w-4 h-4 shrink-0" />}
               <span>{copiedChallenge ? 'Copied Link!' : '1v1 Challenge'}</span>
+            </button>
+          )}
+
+          {mode === 'ENDLESS_NETS' && !activeRoomCode && onReplaySeed && (
+            <button
+              type="button"
+              onClick={() => onReplaySeed(seed, difficulty, categoryFilter)}
+              title={`Replay identical prompts (Seed #${seed})`}
+              className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-display font-bold uppercase tracking-wider text-xs sm:text-[13px] bg-[#161D27] hover:bg-[#1D2633] text-[#F3F1EC] border border-white/15 transition cursor-pointer active:scale-[0.985] whitespace-nowrap"
+            >
+              <RotateCcw className="w-4 h-4 text-[#4ADE80] shrink-0" />
+              <span>Replay Seed</span>
             </button>
           )}
 
@@ -266,7 +297,7 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
             <button
               type="button"
               onClick={onOpenArchive}
-              className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-display font-semibold uppercase tracking-wider text-xs sm:text-[13px] bg-[#161D27] text-[#F3F1EC] border border-white/12 hover:bg-[#1D2633] transition cursor-pointer whitespace-nowrap"
+              className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-display font-semibold uppercase tracking-wider text-xs sm:text-[13px] bg-[#161D27] text-[#F3F1EC] border border-white/12 hover:bg-[#1D2633] transition cursor-pointer whitespace-nowrap"
             >
               <History className="w-4 h-4 text-[#22C55E] shrink-0" />
               <span>Archive</span>
@@ -278,16 +309,17 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
               <button
                 type="button"
                 onClick={onHostRematch}
-                className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl font-display font-bold uppercase tracking-wider text-xs sm:text-[13px] bg-[#22C55E] hover:bg-[#16A34A] text-[#090C10] transition cursor-pointer active:scale-[0.985] whitespace-nowrap"
+                title={`Rematch Same Prompts (Seed #${seed})`}
+                className="col-span-2 sm:col-span-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl font-display font-bold uppercase tracking-wider text-xs sm:text-[13px] bg-[#22C55E] hover:bg-[#16A34A] text-[#090C10] transition cursor-pointer active:scale-[0.985]"
               >
                 <RotateCcw className="w-4 h-4 shrink-0" />
-                <span>Play Rematch</span>
+                <span>Rematch Same Prompts (Seed #{seed})</span>
               </button>
             ) : (
               <button
                 type="button"
                 onClick={onOpenMultiplayer}
-                className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl font-display font-bold uppercase tracking-wider text-xs sm:text-[13px] bg-[#22C55E] hover:bg-[#16A34A] text-[#090C10] transition cursor-pointer active:scale-[0.985] whitespace-nowrap"
+                className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl font-display font-bold uppercase tracking-wider text-xs sm:text-[13px] bg-[#22C55E] hover:bg-[#16A34A] text-[#090C10] transition cursor-pointer active:scale-[0.985] whitespace-nowrap"
               >
                 <Users className="w-4 h-4 shrink-0" />
                 <span>Room {activeRoomCode}</span>
@@ -297,7 +329,7 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
             <button
               type="button"
               onClick={onPlayEndless}
-              className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-display font-bold uppercase tracking-wider text-xs sm:text-[13px] bg-[#22C55E] hover:bg-[#16A34A] text-[#090C10] transition cursor-pointer active:scale-[0.985] whitespace-nowrap"
+              className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-display font-bold uppercase tracking-wider text-xs sm:text-[13px] bg-[#22C55E] hover:bg-[#16A34A] text-[#090C10] transition cursor-pointer active:scale-[0.985] whitespace-nowrap"
             >
               <InfinityIcon className="w-4 h-4 shrink-0" />
               <span>{mode === 'DAILY_OVER' ? 'Play Endless Nets' : 'New Endless Over'}</span>
@@ -307,7 +339,7 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
           <button
             type="button"
             onClick={onGoHome}
-            className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-display font-semibold uppercase tracking-wider text-xs sm:text-[13px] bg-[#161D27] text-[#F3F1EC] border border-white/12 hover:bg-[#1D2633] transition cursor-pointer whitespace-nowrap"
+            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-display font-semibold uppercase tracking-wider text-xs sm:text-[13px] bg-[#161D27] text-[#F3F1EC] border border-white/12 hover:bg-[#1D2633] transition cursor-pointer whitespace-nowrap"
           >
             <Home className="w-4 h-4 shrink-0" />
             <span>Pavilion</span>
@@ -319,13 +351,13 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
         {/* Innings Telemetry Row */}
         <div className="grid grid-cols-3 gap-2.5">
           <div className="rounded-xl broadcast-inset px-3 py-2 text-center">
-            <div className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#647285]">
+            <div className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#8292A6]">
               Strike Rate
             </div>
             <div className="font-mono-tabular text-base font-bold text-[#F3F1EC]">{strikeRate}</div>
           </div>
           <div className="rounded-xl broadcast-inset px-3 py-2 text-center">
-            <div className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#647285]">
+            <div className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#8292A6]">
               Sixes Hit
             </div>
             <div className="font-mono-tabular text-base font-bold text-[#DDD6FE]">
@@ -333,7 +365,7 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
             </div>
           </div>
           <div className="rounded-xl broadcast-inset px-3 py-2 text-center">
-            <div className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#647285] flex items-center justify-center gap-1">
+            <div className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#8292A6] flex items-center justify-center gap-1">
               <Flame className="w-3 h-3 text-[#F59E0B]" />
               Daily Streak
             </div>
@@ -341,6 +373,49 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
               {stats.currentDailyStreak}
             </div>
           </div>
+        </div>
+
+        {/* Collapsible Spoiler-Free Share Preview */}
+        <div className="rounded-xl broadcast-inset border border-white/10 overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setShowSharePreview((prev) => !prev)}
+            aria-expanded={showSharePreview}
+            className="w-full min-h-[44px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-medium text-[#F3F1EC] hover:bg-[#161D27]/60 transition cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Share2 className="w-3.5 h-3.5 text-[#A78BFA]" />
+              <span>Preview Share Text</span>
+            </span>
+            {showSharePreview ? (
+              <ChevronUp className="w-4 h-4 text-[#8292A6]" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-[#8292A6]" />
+            )}
+          </button>
+
+          {showSharePreview && (
+            <div className="px-3.5 pb-3.5 pt-2 border-t border-white/[0.06] space-y-2.5">
+              <pre className="text-[11px] font-mono-tabular text-[#F3F1EC] whitespace-pre-wrap break-words rounded-lg bg-[#090C10] border border-white/10 p-3">
+                {shareText}
+              </pre>
+              {challengeUrl && (
+                <div className="space-y-1">
+                  <div className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#FCD34D]">
+                    1v1 Challenge Link (Seed #{seed})
+                  </div>
+                  <input
+                    type="text"
+                    readOnly
+                    value={challengeUrl}
+                    onFocus={(e) => e.currentTarget.select()}
+                    aria-label="1v1 Challenge URL"
+                    className="w-full px-3 py-1.5 rounded-lg bg-[#090C10] border border-white/10 font-mono-tabular text-[11px] text-[#9CA8B8] focus:outline-none focus:border-[#F59E0B]/60"
+                  />
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Today's Global Percentile & Daily Top 10 */}
@@ -378,7 +453,7 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
                           #{idx + 1}
                         </span>
                         <span className="truncate font-medium">
-                          {row.displayName} {isYou ? '(You)' : ''}
+                          {sanitizeDisplayNameLocal(row.displayName)} {isYou ? '(You)' : ''}
                         </span>
                       </div>
                       <span className="font-mono-tabular font-bold text-[#F3F1EC] shrink-0">
@@ -415,7 +490,7 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
                     key={idx}
                     className="rounded-lg bg-[#090C10]/60 border border-white/10 py-1.5 px-1 text-[11px] font-mono-tabular"
                   >
-                    <div className="text-[9px] text-[#647285]">B{idx + 1}</div>
+                    <div className="text-[9px] text-[#8292A6]">B{idx + 1}</div>
                     <div className="text-[#F3F1EC] font-bold">{yours === 0 ? 'W' : yours}</div>
                     <div className="text-[10px] text-[#9CA8B8]">vs {rival === 0 ? 'W' : rival}</div>
                   </div>
@@ -456,12 +531,12 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
                         #{rankIdx + 1}
                       </span>
                       <span className="font-semibold">
-                        {player.displayName} {isSelf ? '(You)' : ''}
+                        {sanitizeDisplayNameLocal(player.displayName)} {isSelf ? '(You)' : ''}
                       </span>
                     </div>
                     <div className="font-mono-tabular">
                       <strong className="text-[#F3F1EC]">{pScore}</strong> / 36{' '}
-                      <span className="text-[10px] text-[#647285]">({player.balls.length}/6)</span>
+                      <span className="text-[10px] text-[#8292A6]">({player.balls.length}/6)</span>
                     </div>
                   </div>
                 );
@@ -470,7 +545,7 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
           </div>
         )}
 
-        <div className="text-[11px] font-mono-tabular uppercase tracking-wider text-[#647285]">
+        <div className="text-[11px] font-mono-tabular uppercase tracking-wider text-[#8292A6]">
           Tap any ball to inspect 6-run (&ldquo;Out of the Park&rdquo;) answers
           {sortedPodium.length > 0 ? ' & squad picks' : ''}
         </div>
@@ -512,7 +587,13 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
                     </span>
 
                     <div className="min-w-0">
-                      <div className="text-xs text-[#9CA8B8] truncate">{r.prompt}</div>
+                      <div
+                        className={`text-xs text-[#9CA8B8] leading-snug ${
+                          isExpanded ? '' : 'line-clamp-2'
+                        }`}
+                      >
+                        {r.prompt}
+                      </div>
                       <div className="text-sm font-semibold text-[#F3F1EC] flex flex-wrap items-center gap-1.5">
                         <span className="truncate">
                           {r.canonicalName ||
@@ -534,9 +615,9 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
                   </div>
 
                   {isExpanded ? (
-                    <ChevronUp className="w-4 h-4 text-[#647285] shrink-0" />
+                    <ChevronUp className="w-4 h-4 text-[#8292A6] shrink-0" />
                   ) : (
-                    <ChevronDown className="w-4 h-4 text-[#647285] shrink-0" />
+                    <ChevronDown className="w-4 h-4 text-[#8292A6] shrink-0" />
                   )}
                 </button>
 
@@ -554,7 +635,9 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
                               key={player.playerId}
                               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#161D27] border border-white/10 text-[11px] text-[#F3F1EC]"
                             >
-                              <span className="text-[#9CA8B8]">{player.displayName}:</span>
+                              <span className="text-[#9CA8B8]">
+                                {sanitizeDisplayNameLocal(player.displayName)}:
+                              </span>
                               <span className="font-semibold">
                                 {ball.canonicalName ||
                                   (ball.reason === 'timeout' ? 'Timed out' : 'Left')}

@@ -1,6 +1,7 @@
 #include "game_engine.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <sstream>
 
@@ -14,6 +15,24 @@ namespace sixer {
 namespace {
 
 using json = nlohmann::json;
+
+char canonicalInitial(const CricketEntity& entity) {
+  std::string norm = normalizeInput(entity.canonicalName);
+  if (norm.rfind("sir ", 0) == 0 && norm.size() > 4) {
+    norm = norm.substr(4);
+  }
+  return norm.empty() ? '\0' : norm[0];
+}
+
+std::vector<std::string> splitSpaceTokens(const std::string& s) {
+  std::vector<std::string> tokens;
+  std::istringstream iss(s);
+  std::string tok;
+  while (iss >> tok) {
+    tokens.push_back(std::move(tok));
+  }
+  return tokens;
+}
 
 EntityType parseEntityType(const std::string& raw) {
   if (raw == "player") return EntityType::Player;
@@ -439,18 +458,51 @@ int GameEngine::maxAllowedEditDistance(std::size_t len) const {
 }
 
 double GameEngine::maxNormalizedFuzzyScore() const {
-  if (difficulty_ == "easy") return 0.44;
+  if (difficulty_ == "easy") return 0.34;
   if (difficulty_ == "hard") return 0.25;
   return 0.28;
 }
 
 double GameEngine::minFuzzyLengthRatio() const {
-  return difficulty_ == "easy" ? 0.58 : 0.65;
+  return difficulty_ == "easy" ? 0.66 : 0.65;
+}
+
+uint8_t GameEngine::entityClassBit(EntityType type) {
+  switch (type) {
+    case EntityType::Player:
+    case EntityType::Coach:
+      return CLASS_PERSON;
+    case EntityType::Ground:
+      return CLASS_GROUND;
+    case EntityType::Team:
+      return CLASS_TEAM;
+    case EntityType::Other:
+    default:
+      return CLASS_OTHER;
+  }
+}
+
+uint8_t GameEngine::questionClassMask(const CricketQuestion& question) const {
+  uint8_t mask = 0;
+  for (const auto& [entityId, _] : question.answers) {
+    const auto eIt = entityIndexById_.find(entityId);
+    if (eIt != entityIndexById_.end()) {
+      mask |= entityClassBit(entities_[eIt->second].type);
+    }
+  }
+  return mask == 0 ? CLASS_ALL : mask;
+}
+
+bool GameEngine::entityMatchesClassMask(const std::string& entityId, uint8_t classMask) const {
+  const auto eIt = entityIndexById_.find(entityId);
+  if (eIt == entityIndexById_.end()) return false;
+  return (entityClassBit(entities_[eIt->second].type) & classMask) != 0;
 }
 
 const CricketEntity* GameEngine::findExactMatch(
     const std::vector<std::string>& forms,
-    const std::unordered_set<std::string>* allowedIds) const {
+    const std::unordered_set<std::string>* allowedIds,
+    uint8_t preferredClassMask) const {
   for (const auto& form : forms) {
     const auto it = exactMap_.find(form);
     if (it == exactMap_.end() || it->second.empty()) continue;
@@ -463,6 +515,13 @@ const CricketEntity* GameEngine::findExactMatch(
         }
       }
     } else {
+      for (const auto& id : it->second) {
+        const auto eIt = entityIndexById_.find(id);
+        if (eIt != entityIndexById_.end() &&
+            (entityClassBit(entities_[eIt->second].type) & preferredClassMask) != 0) {
+          return &entities_[eIt->second];
+        }
+      }
       const auto eIt = entityIndexById_.find(it->second.front());
       if (eIt != entityIndexById_.end()) return &entities_[eIt->second];
     }
@@ -470,16 +529,72 @@ const CricketEntity* GameEngine::findExactMatch(
   return nullptr;
 }
 
+bool GameEngine::findInitialSurnameMatch(
+    const std::string& normalized,
+    const std::unordered_set<std::string>* allowedIds,
+    uint8_t classMask,
+    std::string& outEntityId,
+    std::vector<AmbiguousCandidate>& outCandidates) const {
+  outEntityId.clear();
+  outCandidates.clear();
+
+  if (normalized.size() < 3) return false;
+  if (!std::isalpha(static_cast<unsigned char>(normalized[0])) || normalized[1] != ' ') {
+    return false;
+  }
+
+  const char initial = normalized[0];
+  const std::string surname = normalized.substr(2);
+  if (surname.empty() || surname.find(' ') != std::string::npos) return false;
+
+  std::vector<std::string> matchedIds;
+  auto considerId = [&](const std::string& id) {
+    if (allowedIds && allowedIds->find(id) == allowedIds->end()) return;
+    const auto eIt = entityIndexById_.find(id);
+    if (eIt == entityIndexById_.end()) return;
+    const auto& entity = entities_[eIt->second];
+    if ((entityClassBit(entity.type) & classMask) == 0) return;
+    if (canonicalInitial(entity) == initial) {
+      matchedIds.push_back(id);
+    }
+  };
+
+  if (const auto uIt = uniqueSurnameMap_.find(surname); uIt != uniqueSurnameMap_.end()) {
+    considerId(uIt->second);
+  }
+  if (const auto aIt = ambiguousSurnameMap_.find(surname); aIt != ambiguousSurnameMap_.end()) {
+    for (const auto& id : aIt->second) {
+      considerId(id);
+    }
+  }
+
+  if (matchedIds.empty()) return false;
+  if (matchedIds.size() == 1) {
+    outEntityId = matchedIds.front();
+    return true;
+  }
+
+  for (const auto& id : matchedIds) {
+    const auto eIt = entityIndexById_.find(id);
+    if (eIt == entityIndexById_.end()) continue;
+    outCandidates.push_back(AmbiguousCandidate{id, entities_[eIt->second].canonicalName});
+    if (outCandidates.size() >= 12) break;
+  }
+  return false;
+}
+
 bool GameEngine::findSurnameMatch(
     const std::string& normalized,
     const std::unordered_set<std::string>* allowedIds,
+    uint8_t classMask,
     std::string& outEntityId,
     bool& outAmbiguous) const {
+  outEntityId.clear();
   outAmbiguous = false;
   if (normalized.find(' ') != std::string::npos) return false;
 
-  const auto uIt = uniqueSurnameMap_.find(normalized);
-  if (uIt != uniqueSurnameMap_.end()) {
+  if (const auto uIt = uniqueSurnameMap_.find(normalized); uIt != uniqueSurnameMap_.end()) {
+    if (!entityMatchesClassMask(uIt->second, classMask)) return false;
     if (!allowedIds || allowedIds->find(uIt->second) != allowedIds->end()) {
       outEntityId = uIt->second;
       return true;
@@ -487,7 +602,21 @@ bool GameEngine::findSurnameMatch(
     return false;
   }
 
-  if (ambiguousSurnameMap_.find(normalized) != ambiguousSurnameMap_.end()) {
+  if (const auto aIt = ambiguousSurnameMap_.find(normalized); aIt != ambiguousSurnameMap_.end()) {
+    std::vector<std::string> classMatchingIds;
+    for (const auto& id : aIt->second) {
+      if (entityMatchesClassMask(id, classMask)) {
+        classMatchingIds.push_back(id);
+      }
+    }
+    if (classMatchingIds.empty()) return false;
+    if (classMatchingIds.size() == 1) {
+      if (!allowedIds || allowedIds->find(classMatchingIds.front()) != allowedIds->end()) {
+        outEntityId = classMatchingIds.front();
+        return true;
+      }
+      return false;
+    }
     outAmbiguous = true;
     return false;
   }
@@ -496,7 +625,8 @@ bool GameEngine::findSurnameMatch(
 }
 
 std::vector<AmbiguousCandidate> GameEngine::buildAmbiguousCandidates(
-    const std::string& surname) const {
+    const std::string& surname,
+    uint8_t classMask) const {
   std::vector<AmbiguousCandidate> out;
   const auto it = ambiguousSurnameMap_.find(surname);
   if (it == ambiguousSurnameMap_.end()) return out;
@@ -504,7 +634,9 @@ std::vector<AmbiguousCandidate> GameEngine::buildAmbiguousCandidates(
   for (const auto& id : it->second) {
     const auto eIt = entityIndexById_.find(id);
     if (eIt == entityIndexById_.end()) continue;
-    out.push_back(AmbiguousCandidate{id, entities_[eIt->second].canonicalName});
+    const auto& entity = entities_[eIt->second];
+    if ((entityClassBit(entity.type) & classMask) == 0) continue;
+    out.push_back(AmbiguousCandidate{id, entity.canonicalName});
     if (out.size() >= 12) break;
   }
   return out;
@@ -513,16 +645,38 @@ std::vector<AmbiguousCandidate> GameEngine::buildAmbiguousCandidates(
 const CricketEntity* GameEngine::findFuzzyMatch(
     const std::string& normalized,
     const std::string& stripped,
-    const std::unordered_set<std::string>* allowedIds) const {
+    const std::unordered_set<std::string>* allowedIds,
+    uint8_t classMask,
+    bool strictGlobal) const {
   std::vector<std::string> queries = {normalized};
   if (stripped != normalized) queries.push_back(stripped);
+
+  const double maxNormScore = strictGlobal ? 0.22 : maxNormalizedFuzzyScore();
+  const double minLenRatio = strictGlobal ? 0.78 : minFuzzyLengthRatio();
 
   for (const auto& q : queries) {
     if (q.size() < 4) continue;
     const std::string qCompact = compactSpaces(q);
 
-    const int maxByInput = maxAllowedEditDistance(q.size());
+    int maxByInput = maxAllowedEditDistance(q.size());
+    if (strictGlobal) {
+      maxByInput = std::min(maxByInput, 2);
+    }
     if (maxByInput <= 0) continue;
+
+    const std::vector<std::string> qTokens = splitSpaceTokens(q);
+    const bool isSingleInitialQuery =
+        qTokens.size() >= 2 && qTokens[0].size() == 1 &&
+        std::isalpha(static_cast<unsigned char>(qTokens[0][0]));
+    const char queryInitial = isSingleInitialQuery ? qTokens[0][0] : '\0';
+
+    bool allTokensGe2 = qTokens.size() >= 2;
+    bool anyTokenGe3 = false;
+    for (const auto& tok : qTokens) {
+      if (tok.size() < 2) allTokensGe2 = false;
+      if (tok.size() >= 3) anyTokenGe3 = true;
+    }
+    const bool isMultiTokenGuard = allTokensGe2 && anyTokenGe3;
 
     // Query BK-Tree on both spaced & compact query forms
     std::vector<BKMatch> candidates = bkTree_.search(q, maxByInput);
@@ -534,13 +688,19 @@ const CricketEntity* GameEngine::findFuzzyMatch(
     const std::string* bestEntityId = nullptr;
     int bestDistance = 999;
     double bestScore = 999.0;
-    const double maxNormScore = maxNormalizedFuzzyScore();
-    const double minLenRatio = minFuzzyLengthRatio();
 
     for (const auto& match : candidates) {
-      const std::size_t compTermLen = compactSpaces(match.term).size();
+      if (isSingleInitialQuery && (match.term.empty() || match.term[0] != queryInitial)) {
+        continue;
+      }
+
+      const std::string termCompact = compactSpaces(match.term);
+      const std::size_t compTermLen = termCompact.size();
       const std::size_t refLen = std::max(qCompact.size(), compTermLen);
-      const int maxAllowed = std::min(maxByInput, maxAllowedEditDistance(refLen));
+      int maxAllowed = std::min(maxByInput, maxAllowedEditDistance(refLen));
+      if (strictGlobal) {
+        maxAllowed = std::min(maxAllowed, 2);
+      }
       if (match.distance > maxAllowed) continue;
 
       const double normalizedScore =
@@ -552,8 +712,32 @@ const CricketEntity* GameEngine::findFuzzyMatch(
           static_cast<double>(std::max(qCompact.size(), compTermLen));
       if (lenRatio < minLenRatio) continue;
 
+      if (isMultiTokenGuard) {
+        const int spacedDist = damerauLevenshtein(q, match.term);
+        const std::size_t spacedRefLen = std::max(q.size(), match.term.size());
+        const double spacedRatio =
+            static_cast<double>(spacedDist) / static_cast<double>(std::max<std::size_t>(1, spacedRefLen));
+
+        const int compactDist = (qCompact == q && termCompact == match.term)
+                                    ? spacedDist
+                                    : damerauLevenshtein(qCompact, termCompact);
+        const double compactRatio =
+            static_cast<double>(compactDist) / static_cast<double>(std::max<std::size_t>(1, refLen));
+
+        if (spacedRatio > 0.25 || compactRatio > 0.25) continue;
+      }
+
       for (const auto& entityId : match.entityIds) {
         if (allowedIds && allowedIds->find(entityId) == allowedIds->end()) continue;
+        const auto eIt = entityIndexById_.find(entityId);
+        if (eIt == entityIndexById_.end()) continue;
+        const auto& entity = entities_[eIt->second];
+        if ((entityClassBit(entity.type) & classMask) == 0) continue;
+
+        if (isSingleInitialQuery && match.term.find(' ') == std::string::npos &&
+            match.term == extractSurname(entity) && canonicalInitial(entity) != queryInitial) {
+          continue;
+        }
 
         if (match.distance < bestDistance ||
             (match.distance == bestDistance && normalizedScore < bestScore)) {
@@ -665,68 +849,90 @@ SubmissionResult GameEngine::submitAnswer(const std::string& rawInput) {
     return ok;
   };
 
-  // Pass 1: Active question pool (Exact -> Surname -> Fuzzy BK-Tree)
+  const uint8_t classMask = questionClassMask(question);
+
+  auto makeWrongForPrompt = [&](const CricketEntity& entity, bool wasAutoCorrected) -> SubmissionResult {
+    SubmissionResult wrong;
+    wrong.status = "WRONG_FOR_PROMPT";
+    wrong.entityId = entity.id;
+    wrong.canonicalName = entity.canonicalName;
+    wrong.matchedInput = trimmed;
+    wrong.wasAutoCorrected = wasAutoCorrected;
+    wrong.animationType = "idle";
+    wrong.message =
+        entity.canonicalName + " isn't in our list for this prompt — try another or report it!";
+    return wrong;
+  };
+
+  auto makeAmbiguous = [&](std::vector<AmbiguousCandidate> candidates) -> SubmissionResult {
+    SubmissionResult ambig;
+    ambig.status = "AMBIGUOUS";
+    ambig.animationType = "idle";
+    ambig.candidates = std::move(candidates);
+    ambig.message = "Multiple players share \"" + trimmed + "\". Pick or enter full name!";
+    return ambig;
+  };
+
+  // Step 1: Active question pool exact match
   if (const CricketEntity* exactValid = findExactMatch(forms, &validPoolIds)) {
     return acceptValid(exactValid, false);
   }
 
+  // Step 2: Active question pool single-initial + surname (e.g. "A. Healy")
+  std::string initId;
+  std::vector<AmbiguousCandidate> initCandidates;
+  if (findInitialSurnameMatch(normalized, &validPoolIds, classMask, initId, initCandidates)) {
+    return acceptValid(&entities_[entityIndexById_.at(initId)], false);
+  }
+  if (initCandidates.size() > 1) {
+    return makeAmbiguous(std::move(initCandidates));
+  }
+
+  // Step 3: Active question pool surname match (scoped to classMask)
   std::string surnameId;
   bool surnameAmbiguous = false;
-  if (findSurnameMatch(normalized, &validPoolIds, surnameId, surnameAmbiguous)) {
+  if (findSurnameMatch(normalized, &validPoolIds, classMask, surnameId, surnameAmbiguous)) {
     return acceptValid(&entities_[entityIndexById_.at(surnameId)], false);
   }
   if (surnameAmbiguous) {
-    res.status = "AMBIGUOUS";
-    res.animationType = "idle";
-    res.candidates = buildAmbiguousCandidates(normalized);
-    res.message = "Multiple players share \"" + trimmed + "\". Pick or enter full name!";
-    return res;
+    return makeAmbiguous(buildAmbiguousCandidates(normalized, classMask));
   }
 
-  if (const CricketEntity* fuzzyValid = findFuzzyMatch(normalized, stripped, &validPoolIds)) {
+  // Step 4: Global exact match BEFORE any fuzzy guessing (prefer same entity class, fallback all classes)
+  if (const CricketEntity* exactGlobal = findExactMatch(forms, nullptr, classMask)) {
+    return makeWrongForPrompt(*exactGlobal, false);
+  }
+  if (classMask != CLASS_ALL) {
+    if (const CricketEntity* exactAnyClass = findExactMatch(forms, nullptr, CLASS_ALL)) {
+      return makeWrongForPrompt(*exactAnyClass, false);
+    }
+  }
+
+  // Step 5: Active question pool fuzzy match (classMask-scoped + initial/multi-token guards)
+  if (const CricketEntity* fuzzyValid =
+          findFuzzyMatch(normalized, stripped, &validPoolIds, classMask, false)) {
     return acceptValid(fuzzyValid, true);
   }
 
-  // Pass 2: Global entity dictionary fallback (Wrong for active prompt)
-  if (const CricketEntity* exactGlobal = findExactMatch(forms, nullptr)) {
-    res.status = "WRONG_FOR_PROMPT";
-    res.entityId = exactGlobal->id;
-    res.canonicalName = exactGlobal->canonicalName;
-    res.matchedInput = trimmed;
-    res.wasAutoCorrected = false;
-    res.animationType = "idle";
-    res.message = "Valid entity (" + exactGlobal->canonicalName + "), but doesn't fit this prompt.";
-    return res;
+  // Step 6: Global initial+surname & surname fallback (classMask-scoped)
+  if (findInitialSurnameMatch(normalized, nullptr, classMask, initId, initCandidates)) {
+    return makeWrongForPrompt(entities_[entityIndexById_.at(initId)], false);
+  }
+  if (initCandidates.size() > 1) {
+    return makeAmbiguous(std::move(initCandidates));
   }
 
-  if (findSurnameMatch(normalized, nullptr, surnameId, surnameAmbiguous)) {
-    const auto& globalEnt = entities_[entityIndexById_.at(surnameId)];
-    res.status = "WRONG_FOR_PROMPT";
-    res.entityId = globalEnt.id;
-    res.canonicalName = globalEnt.canonicalName;
-    res.matchedInput = trimmed;
-    res.wasAutoCorrected = false;
-    res.animationType = "idle";
-    res.message = "Valid entity (" + globalEnt.canonicalName + "), but doesn't fit this prompt.";
-    return res;
+  if (findSurnameMatch(normalized, nullptr, classMask, surnameId, surnameAmbiguous)) {
+    return makeWrongForPrompt(entities_[entityIndexById_.at(surnameId)], false);
   }
   if (surnameAmbiguous) {
-    res.status = "AMBIGUOUS";
-    res.animationType = "idle";
-    res.candidates = buildAmbiguousCandidates(normalized);
-    res.message = "Multiple players share \"" + trimmed + "\". Pick or enter full name!";
-    return res;
+    return makeAmbiguous(buildAmbiguousCandidates(normalized, classMask));
   }
 
-  if (const CricketEntity* fuzzyGlobal = findFuzzyMatch(normalized, stripped, nullptr)) {
-    res.status = "WRONG_FOR_PROMPT";
-    res.entityId = fuzzyGlobal->id;
-    res.canonicalName = fuzzyGlobal->canonicalName;
-    res.matchedInput = trimmed;
-    res.wasAutoCorrected = true;
-    res.animationType = "idle";
-    res.message = "Valid entity (" + fuzzyGlobal->canonicalName + "), but doesn't fit this prompt.";
-    return res;
+  // Step 7: Strict global fuzzy fallback (classMask-scoped)
+  if (const CricketEntity* fuzzyGlobal =
+          findFuzzyMatch(normalized, stripped, nullptr, classMask, true)) {
+    return makeWrongForPrompt(*fuzzyGlobal, true);
   }
 
   res.status = "NOT_FOUND";
@@ -773,7 +979,7 @@ SubmissionResult GameEngine::recordTimeout() {
 }
 
 SubmissionResult GameEngine::recordSkip() {
-  return finalizeWicket("skipped", "Left Alone: Clean Bowled!");
+  return finalizeWicket("skipped", "Left Delivery (Wicket): Clean Bowled!");
 }
 
 void GameEngine::markDrsUsedOnCurrentBall() {

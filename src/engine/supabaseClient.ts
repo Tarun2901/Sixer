@@ -158,6 +158,10 @@ export async function reportMissingAnswer(options: {
   return { recorded: true, syncedRemotely };
 }
 
+export function sanitizeDisplayName(raw: string): string {
+  return raw.replace(/[<>]/g, '').trim().slice(0, 18) || 'Batter';
+}
+
 function normalizeLeaderboardPayload(data: unknown): DailyLeaderboardData | null {
   if (!data || typeof data !== 'object') return null;
   const rec = data as Record<string, unknown>;
@@ -177,7 +181,8 @@ function normalizeLeaderboardPayload(data: unknown): DailyLeaderboardData | null
     if (!Number.isFinite(runs)) continue;
     leaderboard.push({
       deviceId: typeof row.device_id === 'string' ? row.device_id : '',
-      displayName: typeof row.display_name === 'string' && row.display_name.trim() ? row.display_name : 'Batter',
+      displayName:
+        typeof row.display_name === 'string' ? sanitizeDisplayName(row.display_name) : 'Batter',
       totalRuns: Math.max(0, Math.min(36, Math.round(runs))),
       sixesCount: Number.isFinite(sixes) ? Math.max(0, Math.min(6, Math.round(sixes))) : 0,
     });
@@ -208,7 +213,7 @@ export async function recordDailyScore(options: {
     const { data, error } = await client.rpc('record_daily_score', {
       p_date_key: options.dateKey,
       p_device_id: options.deviceId,
-      p_display_name: options.displayName.trim() || 'Batter',
+      p_display_name: sanitizeDisplayName(options.displayName),
       p_total_runs: Math.max(0, Math.min(36, Math.round(options.totalRuns))),
       p_sixes_count: Math.max(0, Math.min(6, Math.round(options.sixesCount))),
     });
@@ -305,6 +310,12 @@ export function connectMultiplayerRoom(options: {
   }
 
   const code = normalizeRoomCode(options.roomCode);
+  if (!code || code.length !== 4) {
+    options.onStatusChange('error', 'Enter a valid 4-character room code.');
+    return null;
+  }
+
+  const cleanDisplayName = sanitizeDisplayName(options.displayName);
   const channelName = `sixer:room:${code}`;
   options.onStatusChange('connecting');
 
@@ -317,7 +328,36 @@ export function connectMultiplayerRoom(options: {
     },
   });
 
+  let closed = false;
+  let subscribed = false;
+  let notifiedConnected = false;
+  let seenHost = options.isHost;
+  let matchStarted = false;
+  let connectTimeoutId: number | null = null;
+  let hostVerifyTimeoutId: number | null = null;
+
+  const cleanupTimers = () => {
+    if (connectTimeoutId !== null) {
+      window.clearTimeout(connectTimeoutId);
+      connectTimeoutId = null;
+    }
+    if (hostVerifyTimeoutId !== null) {
+      window.clearTimeout(hostVerifyTimeoutId);
+      hostVerifyTimeoutId = null;
+    }
+  };
+
+  const failAndClose = (message: string) => {
+    if (closed) return;
+    closed = true;
+    cleanupTimers();
+    options.onStatusChange('error', message);
+    void channel.unsubscribe().catch(() => {});
+    void client.removeChannel(channel).catch(() => {});
+  };
+
   const syncPresencePlayers = () => {
+    if (closed) return;
     const state = channel.presenceState<PresenceMeta>();
     const list: MultiplayerPlayer[] = [];
     for (const metas of Object.values(state)) {
@@ -325,14 +365,33 @@ export function connectMultiplayerRoom(options: {
       if (!latest) continue;
       list.push({
         playerId: latest.playerId,
-        displayName: latest.displayName,
+        displayName: sanitizeDisplayName(
+          typeof latest.displayName === 'string' ? latest.displayName : ''
+        ),
         isHost: Boolean(latest.isHost),
         joinedAt: latest.joinedAt,
         balls: knownScores.get(latest.playerId) ?? [],
       });
     }
     list.sort((a, b) => a.joinedAt.localeCompare(b.joinedAt));
+    const hasHostNow = list.some((p) => p.isHost);
     options.onPlayersChange(list.slice(0, 6));
+
+    if (!options.isHost) {
+      if (hasHostNow) {
+        seenHost = true;
+        if (hostVerifyTimeoutId !== null) {
+          window.clearTimeout(hostVerifyTimeoutId);
+          hostVerifyTimeoutId = null;
+        }
+        if (subscribed && !notifiedConnected) {
+          notifiedConnected = true;
+          options.onStatusChange('connected');
+        }
+      } else if (seenHost && !matchStarted) {
+        failAndClose('Host closed the room.');
+      }
+    }
   };
 
   channel
@@ -342,6 +401,11 @@ export function connectMultiplayerRoom(options: {
     .on('broadcast', { event: 'START_MATCH' }, ({ payload }) => {
       const msg = payload as Partial<RoomStartMatchPayload> | null;
       if (!msg || msg.type !== 'START_MATCH' || typeof msg.seed !== 'number') return;
+      matchStarted = true;
+      if (hostVerifyTimeoutId !== null) {
+        window.clearTimeout(hostVerifyTimeoutId);
+        hostVerifyTimeoutId = null;
+      }
       const difficulty: DifficultyMode =
         msg.difficulty === 'easy' || msg.difficulty === 'hard' || msg.difficulty === 'medium'
           ? msg.difficulty
@@ -381,7 +445,8 @@ export function connectMultiplayerRoom(options: {
       options.onBallResult({
         type: 'BALL_RESULT',
         playerId: msg.playerId,
-        displayName: typeof msg.displayName === 'string' ? msg.displayName : 'Player',
+        displayName:
+          typeof msg.displayName === 'string' ? sanitizeDisplayName(msg.displayName) : 'Player',
         ballIndex: msg.ballIndex,
         runs: msg.runs,
         tierLabel: typeof msg.tierLabel === 'string' ? msg.tierLabel : '',
@@ -391,21 +456,58 @@ export function connectMultiplayerRoom(options: {
       syncPresencePlayers();
     });
 
+  connectTimeoutId = window.setTimeout(() => {
+    connectTimeoutId = null;
+    if (!subscribed && !closed) {
+      failAndClose('Connection timed out — check your network and try again.');
+    }
+  }, 8000);
+
   channel.subscribe(async (status) => {
+    if (closed) return;
     if (status === 'SUBSCRIBED') {
+      if (connectTimeoutId !== null) {
+        window.clearTimeout(connectTimeoutId);
+        connectTimeoutId = null;
+      }
+      subscribed = true;
       try {
         await channel.track({
           playerId: options.playerId,
-          displayName: options.displayName,
+          displayName: cleanDisplayName,
           isHost: options.isHost,
           joinedAt: new Date().toISOString(),
         });
-        options.onStatusChange('connected');
+        if (closed) return;
+
+        if (options.isHost) {
+          notifiedConnected = true;
+          options.onStatusChange('connected');
+        } else {
+          syncPresencePlayers();
+          if (!seenHost && !closed && hostVerifyTimeoutId === null) {
+            hostVerifyTimeoutId = window.setTimeout(() => {
+              hostVerifyTimeoutId = null;
+              if (closed || seenHost) return;
+              const state = channel.presenceState<PresenceMeta>();
+              const hasHost = Object.values(state).some((metas) => Boolean(metas[0]?.isHost));
+              if (hasHost) {
+                seenHost = true;
+                if (!notifiedConnected) {
+                  notifiedConnected = true;
+                  options.onStatusChange('connected');
+                }
+                return;
+              }
+              failAndClose(`Room "${code}" not found or host is offline.`);
+            }, 2800);
+          }
+        }
       } catch {
-        options.onStatusChange('error', 'Unable to join room presence.');
+        failAndClose('Unable to join room presence.');
       }
     } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-      options.onStatusChange('error', 'Realtime connection interrupted.');
+      failAndClose('Realtime connection interrupted.');
     }
   });
 
@@ -416,6 +518,7 @@ export function connectMultiplayerRoom(options: {
       difficulty: DifficultyMode,
       category: CategoryFilter = 'all'
     ) => {
+      matchStarted = true;
       const payload: RoomStartMatchPayload = {
         type: 'START_MATCH',
         seed: seed >>> 0,
@@ -447,7 +550,7 @@ export function connectMultiplayerRoom(options: {
       const payload: RoomBallResultPayload = {
         type: 'BALL_RESULT',
         playerId: options.playerId,
-        displayName: options.displayName,
+        displayName: cleanDisplayName,
         ballIndex,
         runs,
         tierLabel,
@@ -463,6 +566,8 @@ export function connectMultiplayerRoom(options: {
       });
     },
     leave: async () => {
+      closed = true;
+      cleanupTimers();
       try {
         await channel.untrack();
         await client.removeChannel(channel);

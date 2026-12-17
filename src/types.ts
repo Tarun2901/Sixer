@@ -183,7 +183,7 @@ export interface DailyArchiveEntry {
   overNumber: number;
   dateKey: string;
   isCurated: boolean;
-  status: 'completed' | 'in_progress' | 'unplayed';
+  status: 'completed' | 'in_progress' | 'unplayed' | 'abandoned';
   totalRuns: number;
   ballsPlayed: number;
 }
@@ -196,6 +196,7 @@ export interface SixRunVaultEntry {
   prompt: string;
   fact: string;
   unlockedAt: string;
+  localDateKey?: string;
 }
 
 export interface MatchHistoryEntry {
@@ -209,6 +210,8 @@ export interface MatchHistoryEntry {
   difficulty: DifficultyMode;
   categoryFilter: CategoryFilter;
   dateKey?: string;
+  abandoned?: boolean;
+  localDateKey?: string;
 }
 
 export type StadiumSequenceKind = 'idle' | '0' | '1' | '2' | '3' | '4' | '6';

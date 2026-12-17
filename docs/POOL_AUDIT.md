@@ -1,16 +1,17 @@
 # SIXER Question Pool Audit Log
 
-Audit completed: 2026-12-17 | Scope: All 215 prompts across 862 canonical entities.
+Audit completed: 2026-12-17 | Scope: All 215 prompts across 907 canonical entities.
 
 > **Security note:** Per repository policy, individual accepted answers remain stored locally in gitignored `data-src/` and are shipped exclusively in ChaCha20-encrypted form inside `public/data/sixer.dat`. This audit log records only prompt scope, classification (`closed-complete` vs `open-curated`), pool size, and source verification decisions — never plaintext answers.
 
 ## Summary
 
 - **Total prompts audited:** 215
-- **`closed-complete` sets (45 prompts):** Pools verified complete through December 2026 against ICC tournament squads/records, ESPNcricinfo Statsguru lists, IPL records, and league rosters.
-- **`open-curated` sets (170 prompts):** Broad historical or franchise sets with hundreds of real-world members; prompts are explicitly worded (`Name a notable ...`) and paired with softened scorebook copy + the in-app **Report Missing Answer** flow.
+- **`closed-complete` sets (46 prompts):** Pools verified complete through December 2026 against ICC tournament squads/records, ESPNcricinfo Statsguru lists, IPL records, and league rosters.
+- **`open-curated` sets (169 prompts):** Broad historical or franchise sets with hundreds of real-world members; prompts are explicitly worded (`Name a notable ...`) and paired with softened scorebook copy + the in-app **Report Missing Answer** flow.
 - **Specific factual audit resolution (`q_aus_wc_winners`):** Expanded from 20 to 64 verified squad members covering Australia’s 1987, 1999, 2003, 2007, 2015, and 2023 Men’s ODI World Cup-winning squads (including all tournament-winning squad members flagged in the playtest audit across 1987 and 2003/2007). Fact-checked against official 1987 World Cup squad rosters that Wayne Phillips was *not* part of Australia’s 1987 World Cup squad (Greg Dyer served as wicketkeeper) and therefore remains excluded.
 - **Tier rebalancing (`q_ipl_franchises`):** Re-scored one commonly guessed defunct franchise ("meta pick") from 6 runs down to 3 runs so preset tiers match real rarity intuition.
+- **Pool expansion & closed-set completion (Dec 2026 audit pass):** Expanded canonical entity catalog to 907 verified entities with zero normalized alias collisions, upgraded `q_wc_30_wickets` to a complete `closed-complete` set (31 career 30+ Men's ODI World Cup wicket-takers), aligned `q_wpl_finalists_players` prompt wording to `open-curated`, and enriched 31 curated prompt pools across Players, Coaches, Grounds, Teams, and Records & Tournaments.
 
 ## Prompt-by-Prompt Audit Table
 
@@ -19,7 +20,7 @@ Audit completed: 2026-12-17 | Scope: All 215 prompts across 862 canonical entiti
 | `q_odi_200` | Records & Tournaments | easy | `closed-complete` | 13 | Name a player who has scored an ODI double century (200+ in an innings). | ICC / ESPNcricinfo / IPL official records (complete through Dec 2026) |
 | `q_india_test_venues` | Grounds | easy | `open-curated` | 23 | Name a notable Test cricket venue in India. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_ipl_franchises` | Teams | easy | `closed-complete` | 15 | Name a current or former IPL franchise. | ICC / ESPNcricinfo / IPL official records (complete through Dec 2026) |
-| `q_intl_coaches` | Coaches | hard | `open-curated` | 28 | Name a notable head coach who has coached a Full-Member international men's or women's team. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
+| `q_intl_coaches` | Coaches | hard | `open-curated` | 35 | Name a notable head coach who has coached a Full-Member international men's or women's team. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_500_test_wickets` | Players | easy | `closed-complete` | 9 | Name a bowler with 500 or more Test wickets. | ICC / ESPNcricinfo / IPL official records (complete through Dec 2026) |
 | `q_eng_wales_grounds` | Grounds | medium | `open-curated` | 16 | Name a notable cricket stadium in England or Wales. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_wc_captains` | Records & Tournaments | medium | `open-curated` | 30 | Name a notable captain who led their team to a Cricket World Cup title (Men's/Women's ODI or T20 WC). | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
@@ -28,7 +29,7 @@ Audit completed: 2026-12-17 | Scope: All 215 prompts across 862 canonical entiti
 | `q_left_arm_wrist_spin` | Players | hard | `open-curated` | 15 | Name a notable left-arm wrist spinner who has bowled in international cricket. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_wk_captains` | Players | hard | `open-curated` | 31 | Name a notable cricketer who has both kept wicket and captained in an international match. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_3_plus_ipl_teams` | Players | medium | `open-curated` | 29 | Name a notable cricketer who has played matches for 3 or more different IPL franchises. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
-| `q_aus_sa_wi_grounds` | Grounds | easy | `open-curated` | 24 | Name a notable international cricket stadium in Australia, South Africa, or the West Indies. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
+| `q_aus_sa_wi_grounds` | Grounds | easy | `open-curated` | 26 | Name a notable international cricket stadium in Australia, South Africa, or the West Indies. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_six_sixes` | Records & Tournaments | hard | `open-curated` | 14 | Name a notable batter who has hit 6 sixes in a single over in professional or international cricket. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_test_hat_trick` | Records & Tournaments | hard | `open-curated` | 31 | Name a notable bowler who has taken a hat-trick in Men's Test cricket. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_test_300` | Players | medium | `open-curated` | 28 | Name a notable batter who has scored a triple century (300+) in Men's Test cricket. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
@@ -38,20 +39,20 @@ Audit completed: 2026-12-17 | Scope: All 215 prompts across 862 canonical entiti
 | `q_nz_sl_pak_ban_grounds` | Grounds | hard | `open-curated` | 22 | Name a notable international cricket stadium in New Zealand, Sri Lanka, Pakistan, or Bangladesh. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_aus_wc_winners` | Records & Tournaments | medium | `closed-complete` | 64 | Name an Australian cricketer from a Men's ODI World Cup-winning squad (1987–2023). | ICC / ESPNcricinfo / IPL official records (complete through Dec 2026) |
 | `q_wc_player_of_tournament` | Records & Tournaments | hard | `open-curated` | 25 | Name a notable player who won Player of the Tournament in a Men's or Women's Cricket World Cup (ODI or T20 WC). | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
-| `q_100_tests` | Players | easy | `open-curated` | 35 | Name a notable cricketer who has played 100 or more Men's Test matches. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
+| `q_100_tests` | Players | easy | `open-curated` | 43 | Name a notable cricketer who has played 100 or more Men's Test matches. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_ipl_orange_cap` | Records & Tournaments | easy | `closed-complete` | 15 | Name a player who has won the IPL Orange Cap (most runs in a season). | ICC / ESPNcricinfo / IPL official records (complete through Dec 2026) |
 | `q_400_test_wickets` | Players | easy | `closed-complete` | 18 | Name a bowler with 400 or more wickets in Men's Test cricket. | ICC / ESPNcricinfo / IPL official records (complete through Dec 2026) |
-| `q_indian_test_captains` | Players | easy | `open-curated` | 18 | Name a notable cricketer who has captained India in Men's Test cricket. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
-| `q_aus_test_captains` | Players | easy | `open-curated` | 16 | Name a notable cricketer who has captained Australia in Men's Test cricket. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
+| `q_indian_test_captains` | Players | easy | `open-curated` | 38 | Name a notable cricketer who has captained India in Men's Test cricket. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
+| `q_aus_test_captains` | Players | easy | `open-curated` | 29 | Name a notable cricketer who has captained Australia in Men's Test cricket. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_eng_test_captains` | Players | easy | `open-curated` | 16 | Name a notable cricketer who has captained England in Men's Test cricket. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_ipl_captains` | Players | easy | `open-curated` | 17 | Name a notable cricketer who has captained an IPL franchise. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_5000_t20_runs` | Players | easy | `open-curated` | 17 | Name a notable batter with 5,000 or more career T20 runs (international and franchise combined). | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
-| `q_left_handed_openers` | Players | easy | `open-curated` | 17 | Name a notable left-handed batter who regularly opened the batting in international cricket. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
-| `q_fast_bowlers_90mph` | Players | easy | `open-curated` | 17 | Name a notable fast bowler noted for bowling 150 km/h (93+ mph) deliveries in international cricket. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
-| `q_csk_players` | Players | easy | `open-curated` | 17 | Name a notable cricketer who has played for Chennai Super Kings (CSK) in the IPL. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
+| `q_left_handed_openers` | Players | easy | `open-curated` | 18 | Name a notable left-handed batter who regularly opened the batting in international cricket. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
+| `q_fast_bowlers_90mph` | Players | easy | `open-curated` | 18 | Name a notable fast bowler noted for bowling 150 km/h (93+ mph) deliveries in international cricket. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
+| `q_csk_players` | Players | easy | `open-curated` | 27 | Name a notable cricketer who has played for Chennai Super Kings (CSK) in the IPL. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_mi_players` | Players | easy | `open-curated` | 17 | Name a notable cricketer who has played for Mumbai Indians (MI) in the IPL. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_rcb_players` | Players | easy | `open-curated` | 17 | Name a notable cricketer who has played for Royal Challengers Bengaluru/Bangalore (RCB) in the IPL. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
-| `q_kkr_players` | Players | easy | `open-curated` | 17 | Name a notable cricketer who has played for Kolkata Knight Riders (KKR) in the IPL. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
+| `q_kkr_players` | Players | easy | `open-curated` | 27 | Name a notable cricketer who has played for Kolkata Knight Riders (KKR) in the IPL. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_indian_wc_squad_2011` | Players | easy | `closed-complete` | 15 | Name a member of India's 2011 Men's ODI World Cup-winning squad. | ICC / ESPNcricinfo / IPL official records (complete through Dec 2026) |
 | `q_indian_t20wc_2007` | Players | easy | `closed-complete` | 15 | Name a member of India's 2007 ICC World Twenty20-winning squad. | ICC / ESPNcricinfo / IPL official records (complete through Dec 2026) |
 | `q_indian_t20wc_2024` | Players | easy | `closed-complete` | 15 | Name a member of India's 2024 ICC Men's T20 World Cup-winning squad. | ICC / ESPNcricinfo / IPL official records (complete through Dec 2026) |
@@ -81,11 +82,11 @@ Audit completed: 2026-12-17 | Scope: All 215 prompts across 862 canonical entiti
 | `q_rr_players` | Players | medium | `open-curated` | 16 | Name a notable cricketer who has played for Rajasthan Royals (RR) in the IPL. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_dc_players` | Players | medium | `open-curated` | 15 | Name a notable cricketer who has played for Delhi Capitals / Delhi Daredevils (DC) in the IPL. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_pbks_players` | Players | medium | `open-curated` | 15 | Name a notable cricketer who has played for Punjab Kings / Kings XI Punjab (PBKS) in the IPL. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
-| `q_left_arm_orthodox` | Players | medium | `open-curated` | 17 | Name a notable left-arm orthodox finger spinner who bowled in international cricket. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
+| `q_left_arm_orthodox` | Players | medium | `open-curated` | 18 | Name a notable left-arm orthodox finger spinner who bowled in international cricket. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_30_test_hundreds` | Players | medium | `open-curated` | 17 | Name a notable batter with 30 or more centuries in Men's Test cricket. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_20_odi_hundreds` | Players | medium | `open-curated` | 16 | Name a notable batter with 20 or more centuries in Men's ODI cricket. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_ashes_player_series` | Players | medium | `open-curated` | 15 | Name a notable cricketer who won Player of the Series (or Compton-Miller Medal) in a Men's Ashes series. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
-| `q_brothers_in_cricket` | Players | medium | `open-curated` | 17 | Name a notable cricketer who had a brother or sister who also played international cricket. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
+| `q_brothers_in_cricket` | Players | medium | `open-curated` | 19 | Name a notable cricketer who had a brother or sister who also played international cricket. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_t20i_centurions` | Players | medium | `open-curated` | 15 | Name a notable batter who has scored a century in a Men's or Women's T20I match. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_test_double_centurions` | Players | medium | `open-curated` | 17 | Name a notable batter who has scored two or more double centuries (200+) in Men's Test cricket. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_100_test_catches` | Players | hard | `open-curated` | 16 | Name a notable non-wicketkeeper fielder with 100 or more catches in Men's Test cricket. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
@@ -114,15 +115,15 @@ Audit completed: 2026-12-17 | Scope: All 215 prompts across 862 canonical entiti
 | `q_t20_wc_winning_nations` | Records & Tournaments | easy | `closed-complete` | 7 | Name a national team that has won a Men's or Women's ICC T20 World Cup. | ICC / ESPNcricinfo / IPL official records (complete through Dec 2026) |
 | `q_ipl_champions_teams` | Records & Tournaments | easy | `closed-complete` | 8 | Name a franchise that has won an IPL championship. | ICC / ESPNcricinfo / IPL official records (complete through Dec 2026) |
 | `q_champions_trophy_winners` | Records & Tournaments | easy | `closed-complete` | 7 | Name a country that has won the ICC Champions Trophy (including 1998 & 2000 KnockOut). | ICC / ESPNcricinfo / IPL official records (complete through Dec 2026) |
-| `q_175_plus_odi` | Records & Tournaments | easy | `open-curated` | 17 | Name a notable batter who has scored 175 or more runs in a single ODI innings (Men's or Women's). | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
+| `q_175_plus_odi` | Records & Tournaments | easy | `open-curated` | 39 | Name a notable batter who has scored 175 or more runs in a single ODI innings (Men's or Women's). | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_odi_wc_final_motm` | Records & Tournaments | easy | `open-curated` | 16 | Name a notable player who won Player of the Match in a Men's or Women's ODI World Cup final. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_t20_wc_final_motm` | Records & Tournaments | easy | `open-curated` | 13 | Name a notable player who won Player of the Match in a Men's or Women's T20 World Cup final. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_icc_cricketer_of_year` | Records & Tournaments | easy | `open-curated` | 17 | Name a notable player who won the ICC Men's or Women's Cricketer of the Year (Sir Garfield Sobers or Rachael Heyhoe Flint Trophy). | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
-| `q_115_plus_ipl` | Records & Tournaments | easy | `open-curated` | 17 | Name a notable batter who has scored 115 or more runs in a single IPL innings. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
+| `q_115_plus_ipl` | Records & Tournaments | easy | `open-curated` | 21 | Name a notable batter who has scored 115 or more runs in a single IPL innings. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_fastest_odi_hundreds` | Records & Tournaments | easy | `open-curated` | 12 | Name a notable batter who has scored an ODI century in 55 balls or fewer. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_ipl_finalists` | Records & Tournaments | easy | `closed-complete` | 11 | Name an IPL franchise that has reached at least one IPL Final. | ICC / ESPNcricinfo / IPL official records (complete through Dec 2026) |
 | `q_45_intl_centuries` | Records & Tournaments | easy | `open-curated` | 14 | Name a notable Men's cricketer with 45 or more combined international centuries (Tests + ODIs + T20Is). | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
-| `q_wc_30_wickets` | Records & Tournaments | easy | `open-curated` | 16 | Name a notable bowler with 30 or more career wickets in Men's ODI World Cups. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
+| `q_wc_30_wickets` | Records & Tournaments | easy | `closed-complete` | 31 | Name a bowler with 30 or more career wickets in Men's ODI World Cups. | ICC / ESPNcricinfo / IPL official records (complete through Dec 2026) |
 | `q_400_test_runs_series_600` | Records & Tournaments | medium | `open-curated` | 16 | Name a notable batter who scored 600 or more runs in a single Men's Test series. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_1000_test_runs_year` | Records & Tournaments | medium | `open-curated` | 13 | Name a notable batter who has scored 1,400 or more Men's Test runs in a single calendar year. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_1000_odi_runs_year` | Records & Tournaments | medium | `open-curated` | 13 | Name a notable batter who scored 1,300 or more Men's ODI runs in a single calendar year. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
@@ -152,7 +153,7 @@ Audit completed: 2026-12-17 | Scope: All 215 prompts across 862 canonical entiti
 | `q_wc_hat_tricks_all` | Records & Tournaments | hard | `open-curated` | 13 | Name a notable bowler who has taken a hat-trick in an ICC ODI World Cup or T20 World Cup match. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_ipl_final_losing_captains` | Records & Tournaments | hard | `closed-complete` | 14 | Name a cricketer who captained a franchise in a losing IPL Final. | ICC / ESPNcricinfo / IPL official records (complete through Dec 2026) |
 | `q_wc_5_wicket_hauls` | Records & Tournaments | hard | `open-curated` | 16 | Name a notable bowler who has taken a 5-wicket haul in a Men's or Women's ODI World Cup match. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
-| `q_180_test_wk_dismissals` | Records & Tournaments | hard | `open-curated` | 14 | Name a notable wicketkeeper with 180 or more career dismissals (catches + stumpings) in Men's Test cricket. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
+| `q_180_test_wk_dismissals` | Records & Tournaments | hard | `open-curated` | 16 | Name a notable wicketkeeper with 180 or more career dismissals (catches + stumpings) in Men's Test cricket. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_15_test_five_fors` | Records & Tournaments | hard | `open-curated` | 18 | Name a notable bowler with 15 or more five-wicket hauls in Men's Test cricket. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_4000_runs_200_wickets_intl` | Records & Tournaments | hard | `open-curated` | 16 | Name a notable cricketer with 4,000+ international runs AND 200+ international wickets (all formats combined). | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_ct_wtc_winning_captains` | Records & Tournaments | hard | `closed-complete` | 12 | Name a captain who led their team to win the ICC Champions Trophy (KnockOut) or World Test Championship. | ICC / ESPNcricinfo / IPL official records (complete through Dec 2026) |
@@ -162,16 +163,16 @@ Audit completed: 2026-12-17 | Scope: All 215 prompts across 862 canonical entiti
 | `q_lords_honours_board` | Records & Tournaments | hard | `open-curated` | 17 | Name a notable cricketer on the Lord's Test Honours Board (100+ runs or 5+ wickets in a Test innings at Lord's). | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_mcg_boxing_day_honours` | Records & Tournaments | hard | `open-curated` | 16 | Name a notable cricketer who scored a Test century or took a 5-wicket haul in a Boxing Day Test at the MCG. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_icc_hall_of_fame` | Records & Tournaments | hard | `open-curated` | 18 | Name a notable cricketer inducted into the ICC Cricket Hall of Fame. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
-| `q_wpl_finalists_players` | Records & Tournaments | hard | `open-curated` | 14 | Name a cricketer who played in a Women's Premier League (WPL) Final (2023 or 2024). | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
+| `q_wpl_finalists_players` | Records & Tournaments | hard | `open-curated` | 14 | Name a notable cricketer who played in a Women's Premier League (WPL) Final (2023 or 2024). | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_champions_trophy_centurions` | Records & Tournaments | hard | `open-curated` | 29 | Name a notable batter who has scored a century in the ICC Champions Trophy (including KnockOut editions). | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_ashes_centurions` | Records & Tournaments | hard | `open-curated` | 17 | Name a notable batter who has scored a century in a Men's Ashes Test match. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
-| `q_border_gavaskar_centurions` | Records & Tournaments | hard | `open-curated` | 18 | Name a notable batter who has scored a century in the Border-Gavaskar Trophy (India vs Australia Tests from 1996-97 onward). | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
-| `q_border_gavaskar_5_wicket_hauls` | Records & Tournaments | hard | `open-curated` | 18 | Name a notable bowler who took a 5-wicket haul in a Border-Gavaskar Trophy Test match (1996-97 onward). | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
-| `q_indian_odi_t20_grounds` | Grounds | easy | `open-curated` | 15 | Name a notable international cricket stadium located in India. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
-| `q_ipl_home_grounds` | Grounds | easy | `open-curated` | 15 | Name a notable stadium that has hosted IPL matches as a franchise home venue. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
+| `q_border_gavaskar_centurions` | Records & Tournaments | hard | `open-curated` | 28 | Name a notable batter who has scored a century in the Border-Gavaskar Trophy (India vs Australia Tests from 1996-97 onward). | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
+| `q_border_gavaskar_5_wicket_hauls` | Records & Tournaments | hard | `open-curated` | 21 | Name a notable bowler who took a 5-wicket haul in a Border-Gavaskar Trophy Test match (1996-97 onward). | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
+| `q_indian_odi_t20_grounds` | Grounds | easy | `open-curated` | 16 | Name a notable international cricket stadium located in India. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
+| `q_ipl_home_grounds` | Grounds | easy | `open-curated` | 21 | Name a notable stadium that has hosted IPL matches as a franchise home venue. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_wc_final_grounds_odi` | Grounds | easy | `open-curated` | 12 | Name a notable stadium that has hosted a Men's or Women's ODI Cricket World Cup Final. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_t20_wc_final_grounds` | Grounds | easy | `open-curated` | 10 | Name a notable stadium that has hosted a Men's or Women's ICC T20 World Cup Final. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
-| `q_aus_nz_grounds` | Grounds | easy | `open-curated` | 15 | Name a notable international cricket stadium located in Australia or New Zealand. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
+| `q_aus_nz_grounds` | Grounds | easy | `open-curated` | 18 | Name a notable international cricket stadium located in Australia or New Zealand. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_pak_uae_grounds` | Grounds | easy | `open-curated` | 10 | Name a notable international cricket stadium located in Pakistan or the United Arab Emirates. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_south_africa_grounds` | Grounds | easy | `open-curated` | 10 | Name a notable international cricket stadium located in South Africa. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_west_indies_grounds` | Grounds | easy | `open-curated` | 10 | Name a notable international cricket stadium located in the West Indies (Caribbean). | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
@@ -194,7 +195,7 @@ Audit completed: 2026-12-17 | Scope: All 215 prompts across 862 canonical entiti
 | `q_neutral_test_venues` | Grounds | hard | `open-curated` | 10 | Name a notable stadium that has hosted a Men's Test match between two visiting teams (neutral venue). | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_county_cricket_grounds` | Grounds | hard | `open-curated` | 15 | Name a notable English or Welsh first-class County Championship home cricket ground. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_capital_city_grounds` | Grounds | hard | `open-curated` | 16 | Name a notable international cricket stadium located in a national capital city. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
-| `q_odi_400_plus_grounds` | Grounds | hard | `open-curated` | 13 | Name a notable stadium where a team has scored 400 or more runs in a single Men's ODI innings. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
+| `q_odi_400_plus_grounds` | Grounds | hard | `open-curated` | 17 | Name a notable stadium where a team has scored 400 or more runs in a single Men's ODI innings. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_full_member_teams` | Teams | easy | `closed-complete` | 12 | Name an ICC Full Member national cricket team (Test-playing nation). | ICC / ESPNcricinfo / IPL official records (complete through Dec 2026) |
 | `q_bbl_teams` | Teams | easy | `closed-complete` | 8 | Name a franchise in Australia's Big Bash League (BBL). | ICC / ESPNcricinfo / IPL official records (complete through Dec 2026) |
 | `q_mens_t20_wc_2024_teams` | Teams | easy | `closed-complete` | 20 | Name a national team that competed in the 2024 ICC Men's T20 World Cup. | ICC / ESPNcricinfo / IPL official records (complete through Dec 2026) |
@@ -214,20 +215,20 @@ Audit completed: 2026-12-17 | Scope: All 215 prompts across 862 canonical entiti
 | `q_womens_t20_wc_2024_teams` | Teams | hard | `closed-complete` | 10 | Name a national team that competed in the 2024 Women's T20 World Cup in the UAE. | ICC / ESPNcricinfo / IPL official records (complete through Dec 2026) |
 | `q_bbl_champions` | Teams | hard | `closed-complete` | 7 | Name a Big Bash League (BBL) men's franchise that has won a BBL championship. | ICC / ESPNcricinfo / IPL official records (complete through Dec 2026) |
 | `q_psl_cpl_champions` | Teams | hard | `open-curated` | 12 | Name a notable franchise that has won a Pakistan Super League (PSL) or Caribbean Premier League (CPL) championship. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
-| `q_associate_teams_odi_wc` | Teams | hard | `open-curated` | 11 | Name a notable national team that played at least one Men's ODI World Cup while holding ICC Associate status. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
+| `q_associate_teams_odi_wc` | Teams | hard | `open-curated` | 13 | Name a notable national team that played at least one Men's ODI World Cup while holding ICC Associate status. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_non_test_2024_t20_wc` | Teams | hard | `closed-complete` | 9 | Name an ICC Associate national team that competed in the 2024 Men's T20 World Cup. | ICC / ESPNcricinfo / IPL official records (complete through Dec 2026) |
 | `q_associate_europe_americas` | Teams | hard | `open-curated` | 11 | Name a notable ICC Associate Member national team from Europe or the Americas. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
-| `q_india_men_coaches` | Coaches | easy | `open-curated` | 14 | Name a notable head coach (or cricket manager) who has led the India men's national cricket team. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
-| `q_ipl_head_coaches` | Coaches | easy | `open-curated` | 17 | Name a notable coach who has served as head coach of an IPL franchise. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
+| `q_india_men_coaches` | Coaches | easy | `open-curated` | 17 | Name a notable head coach (or cricket manager) who has led the India men's national cricket team. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
+| `q_ipl_head_coaches` | Coaches | easy | `open-curated` | 24 | Name a notable coach who has served as head coach of an IPL franchise. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_wc_winning_coaches` | Coaches | easy | `open-curated` | 19 | Name a notable head coach (or manager) of a Men's or Women's ODI World Cup or T20 World Cup-winning team. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
-| `q_aus_men_coaches` | Coaches | medium | `open-curated` | 7 | Name a notable head coach of the Australia men's national cricket team. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
+| `q_aus_men_coaches` | Coaches | medium | `open-curated` | 8 | Name a notable head coach of the Australia men's national cricket team. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_eng_men_coaches` | Coaches | medium | `open-curated` | 9 | Name a notable head coach (including interim) of the England men's national cricket team. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
-| `q_pak_men_coaches` | Coaches | medium | `open-curated` | 11 | Name a notable head coach of the Pakistan men's national cricket team. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
-| `q_womens_national_coaches` | Coaches | medium | `open-curated` | 10 | Name a notable coach who has served as head coach of a senior Women's national cricket team. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
+| `q_pak_men_coaches` | Coaches | medium | `open-curated` | 13 | Name a notable head coach of the Pakistan men's national cricket team. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
+| `q_womens_national_coaches` | Coaches | medium | `open-curated` | 12 | Name a notable coach who has served as head coach of a senior Women's national cricket team. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_sl_ban_wi_nz_coaches` | Coaches | hard | `open-curated` | 15 | Name a notable head coach of the Sri Lanka, Bangladesh, West Indies, or New Zealand men's national team. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_sa_zim_afg_coaches` | Coaches | hard | `open-curated` | 14 | Name a notable head coach of South Africa, Zimbabwe, Afghanistan, or Ireland men's national team. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_ipl_title_winning_coaches` | Coaches | hard | `closed-complete` | 11 | Name a head coach (or player-coach) who led an IPL franchise to win an IPL championship (2008–2026). | ICC / ESPNcricinfo / IPL official records (complete through Dec 2026) |
-| `q_multi_national_head_coaches` | Coaches | hard | `open-curated` | 14 | Name a notable coach who served as head coach of two or more different ICC Full-Member national teams. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
-| `q_captains_who_coached_ipl` | Coaches | hard | `open-curated` | 13 | Name a notable former international team captain who later served as head coach of an IPL franchise. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
+| `q_multi_national_head_coaches` | Coaches | hard | `open-curated` | 15 | Name a notable coach who served as head coach of two or more different ICC Full-Member national teams. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
+| `q_captains_who_coached_ipl` | Coaches | hard | `open-curated` | 14 | Name a notable former international team captain who later served as head coach of an IPL franchise. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
 | `q_wpl_bbl_psl_coaches` | Coaches | hard | `open-curated` | 16 | Name a notable head coach who has coached a WPL, BBL/WBBL, or PSL franchise. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
-| `q_coach_100_intl_matches` | Coaches | hard | `open-curated` | 18 | Name a notable international or IPL head coach who played 100 or more Men's Tests or 100+ Men's ODIs as a player. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |
+| `q_coach_100_intl_matches` | Coaches | hard | `open-curated` | 20 | Name a notable international or IPL head coach who played 100 or more Men's Tests or 100+ Men's ODIs as a player. | Curated scorebook (ESPNcricinfo / Wisden / ICC) |

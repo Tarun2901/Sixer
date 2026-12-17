@@ -12,6 +12,17 @@ interface CareerStatsModalProps {
 
 type CareerTab = 'overview' | 'vault' | 'history';
 
+function formatLocalDateKeySafe(isoOrDate?: string): string {
+  if (!isoOrDate) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(isoOrDate)) return isoOrDate;
+  const parsed = new Date(isoOrDate);
+  if (Number.isNaN(parsed.getTime())) return isoOrDate.slice(0, 10);
+  const year = parsed.getFullYear();
+  const month = String(parsed.getMonth() + 1).padStart(2, '0');
+  const day = String(parsed.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 export const CareerStatsModal: React.FC<CareerStatsModalProps> = ({
   stats,
   vaultEntries,
@@ -40,13 +51,13 @@ export const CareerStatsModal: React.FC<CareerStatsModalProps> = ({
       onClose={onClose}
       footer={
         <div className="flex items-center justify-between gap-3">
-          <span className="text-[11px] font-mono-tabular text-[#647285] truncate">
+          <span className="text-[11px] font-mono-tabular text-[#8292A6] truncate">
             ID: {stats.deviceId.slice(0, 8)}
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[40px] px-5 py-2 rounded-xl font-display font-bold uppercase tracking-wider text-sm bg-[#22C55E] hover:bg-[#16A34A] text-[#090C10] transition cursor-pointer active:scale-[0.985]"
+            className="min-h-[44px] px-5 py-2 rounded-xl font-display font-bold uppercase tracking-wider text-sm bg-[#22C55E] hover:bg-[#16A34A] text-[#090C10] transition cursor-pointer active:scale-[0.985]"
           >
             Back to Crease
           </button>
@@ -86,7 +97,7 @@ export const CareerStatsModal: React.FC<CareerStatsModalProps> = ({
           <div className="space-y-3.5">
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               <div className="rounded-xl broadcast-inset p-3.5 text-center">
-                <div className="flex items-center justify-center gap-1 text-[10px] font-mono-tabular uppercase tracking-wider text-[#647285] mb-1">
+                <div className="flex items-center justify-center gap-1 text-[10px] font-mono-tabular uppercase tracking-wider text-[#8292A6] mb-1">
                   <Target className="w-3 h-3 text-[#22C55E]" />
                   <span>Overs Played</span>
                 </div>
@@ -96,7 +107,7 @@ export const CareerStatsModal: React.FC<CareerStatsModalProps> = ({
               </div>
 
               <div className="rounded-xl broadcast-inset p-3.5 text-center">
-                <div className="flex items-center justify-center gap-1 text-[10px] font-mono-tabular uppercase tracking-wider text-[#647285] mb-1">
+                <div className="flex items-center justify-center gap-1 text-[10px] font-mono-tabular uppercase tracking-wider text-[#8292A6] mb-1">
                   <Award className="w-3 h-3 text-[#9CA8B8]" />
                   <span>Batting Avg</span>
                 </div>
@@ -106,7 +117,7 @@ export const CareerStatsModal: React.FC<CareerStatsModalProps> = ({
               </div>
 
               <div className="rounded-xl broadcast-inset p-3.5 text-center col-span-2 sm:col-span-1">
-                <div className="flex items-center justify-center gap-1 text-[10px] font-mono-tabular uppercase tracking-wider text-[#647285] mb-1">
+                <div className="flex items-center justify-center gap-1 text-[10px] font-mono-tabular uppercase tracking-wider text-[#8292A6] mb-1">
                   <Zap className="w-3 h-3 text-[#F59E0B]" />
                   <span>Career SR</span>
                 </div>
@@ -173,23 +184,26 @@ export const CareerStatsModal: React.FC<CareerStatsModalProps> = ({
                 mode to unlock deep cricket lore here.
               </div>
             ) : (
-              vaultEntries.map((item) => (
-                <div
-                  key={item.key}
-                  className="rounded-xl bg-[#8B5CF6]/10 border border-[#8B5CF6]/30 px-3.5 py-3 space-y-1"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-semibold text-[#DDD6FE]">
-                      {item.canonicalName}
-                    </span>
-                    <span className="text-[10px] font-mono-tabular text-[#9CA8B8]">
-                      {item.unlockedAt.slice(0, 10)}
-                    </span>
+              vaultEntries.map((item) => {
+                const itemDate = item.localDateKey ?? formatLocalDateKeySafe(item.unlockedAt);
+                return (
+                  <div
+                    key={item.key}
+                    className="rounded-xl bg-[#8B5CF6]/10 border border-[#8B5CF6]/30 px-3.5 py-3 space-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-semibold text-[#DDD6FE]">
+                        {item.canonicalName}
+                      </span>
+                      <span className="text-[10px] font-mono-tabular text-[#9CA8B8]">
+                        {itemDate}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-[#9CA8B8]">{item.prompt}</div>
+                    <div className="text-xs text-[#F3F1EC]/90 leading-snug">{item.fact}</div>
                   </div>
-                  <div className="text-[11px] text-[#9CA8B8]">{item.prompt}</div>
-                  <div className="text-xs text-[#F3F1EC]/90 leading-snug">{item.fact}</div>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         )}
@@ -201,44 +215,54 @@ export const CareerStatsModal: React.FC<CareerStatsModalProps> = ({
                 Complete your first 6-ball over to build your recent match scorebook.
               </div>
             ) : (
-              matchHistory.map((m) => (
-                <div
-                  key={m.id}
-                  className="rounded-xl broadcast-inset border border-white/10 px-3.5 py-2.5 flex items-center justify-between gap-3"
-                >
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold text-[#F3F1EC] truncate">{m.label}</div>
-                    <div className="flex items-center gap-1 mt-1">
-                      {m.balls.map((r, idx) => (
-                        <span
-                          key={idx}
-                          className={`w-5 h-5 rounded text-[10px] font-mono-tabular font-bold flex items-center justify-center border ${
-                            r === 6
-                              ? 'bg-[#8B5CF6]/20 border-[#8B5CF6]/55 text-[#DDD6FE]'
-                              : r === 4
-                                ? 'bg-[#F59E0B]/18 border-[#F59E0B]/55 text-[#FCD34D]'
-                                : r === 0
-                                  ? 'bg-[#E11D48]/15 border-[#E11D48]/50 text-[#FDA4AF]'
-                                  : 'bg-[#22C55E]/15 border-[#22C55E]/45 text-[#86EFAC]'
-                          }`}
-                        >
-                          {r === 0 ? 'W' : r}
-                        </span>
-                      ))}
+              matchHistory.map((m) => {
+                const matchDate = m.localDateKey ?? formatLocalDateKeySafe(m.playedAt);
+                const isAbandoned = Boolean(m.abandoned);
+                return (
+                  <div
+                    key={m.id}
+                    className="rounded-xl broadcast-inset border border-white/10 px-3.5 py-2.5 flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-[#F3F1EC] truncate">{m.label}</div>
+                      <div className="flex items-center gap-1 mt-1">
+                        {m.balls.map((r, idx) => (
+                          <span
+                            key={idx}
+                            className={`w-5 h-5 rounded text-[10px] font-mono-tabular font-bold flex items-center justify-center border ${
+                              r === 6
+                                ? 'bg-[#8B5CF6]/20 border-[#8B5CF6]/55 text-[#DDD6FE]'
+                                : r === 4
+                                  ? 'bg-[#F59E0B]/18 border-[#F59E0B]/55 text-[#FCD34D]'
+                                  : r === 0
+                                    ? 'bg-[#E11D48]/15 border-[#E11D48]/50 text-[#FDA4AF]'
+                                    : 'bg-[#22C55E]/15 border-[#22C55E]/45 text-[#86EFAC]'
+                            }`}
+                          >
+                            {r === 0 ? 'W' : r}
+                          </span>
+                        ))}
+                      </div>
                     </div>
-                  </div>
 
-                  <div className="text-right shrink-0">
-                    <div className="font-mono-tabular text-sm font-bold text-[#F3F1EC]">
-                      {m.totalRuns}
-                      <span className="text-xs font-normal text-[#647285]">/36</span>
-                    </div>
-                    <div className="text-[10px] font-mono-tabular text-[#647285]">
-                      {m.playedAt.slice(0, 10)}
+                    <div className="text-right shrink-0 space-y-0.5">
+                      {isAbandoned ? (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono-tabular font-semibold bg-[#F59E0B]/15 border border-[#F59E0B]/40 text-[#FCD34D]">
+                          Abandoned
+                        </span>
+                      ) : (
+                        <div className="font-mono-tabular text-sm font-bold text-[#F3F1EC]">
+                          {m.totalRuns}
+                          <span className="text-xs font-normal text-[#8292A6]">/36</span>
+                        </div>
+                      )}
+                      <div className="text-[10px] font-mono-tabular text-[#8292A6]">
+                        {matchDate}
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         )}

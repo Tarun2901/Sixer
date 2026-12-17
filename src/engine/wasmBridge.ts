@@ -35,6 +35,8 @@ const ACTIVE_DAILY_CLOCK_KEY = 'sixer_daily_active_clock_v1';
 const STATS_STORAGE_KEY = 'sixer_stats_v2';
 const VAULT_STORAGE_KEY = 'sixer_vault_v1';
 const HISTORY_STORAGE_KEY = 'sixer_history_v1';
+const USER_PREFS_KEY = 'sixer_prefs_v1';
+const ACTIVE_ENDLESS_KEY = 'sixer_active_endless_v1';
 const DEVICE_ID_KEY = 'sixer_device_id';
 const ROOM_SESSION_ID_KEY = 'sixer_room_session_id';
 
@@ -94,6 +96,22 @@ interface PersistedDailyOver {
   dateKey: string;
   results: BallResult[];
   completed: boolean;
+  abandoned?: boolean;
+}
+
+export interface UserPrefs {
+  difficulty: DifficultyMode;
+  category: CategoryFilter;
+}
+
+export interface PersistedEndlessOver {
+  seed: number;
+  difficulty: DifficultyMode;
+  categoryFilter: CategoryFilter;
+  results: BallResult[];
+  drsUsed: boolean;
+  deadlineMs: number;
+  ballIndex: number;
 }
 
 let sharedEnginePromise: Promise<WasmGameEngine> | null = null;
@@ -111,6 +129,129 @@ export function getLocalDateParts(now: Date = new Date()): LocalDateParts {
   const day = now.getDate();
   const dateKey = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   return { year, month, day, dateKey };
+}
+
+export function formatLocalDateKey(isoOrDate?: string | Date): string {
+  if (isoOrDate === undefined) {
+    return getLocalDateParts().dateKey;
+  }
+  if (isoOrDate instanceof Date) {
+    return Number.isNaN(isoOrDate.getTime())
+      ? getLocalDateParts().dateKey
+      : getLocalDateParts(isoOrDate).dateKey;
+  }
+  const trimmed = isoOrDate.trim();
+  if (!trimmed) return getLocalDateParts().dateKey;
+  // Preserve pure calendar date keys without UTC-midnight timezone shift
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return trimmed;
+  }
+  const parsed = new Date(trimmed);
+  if (!Number.isNaN(parsed.getTime())) {
+    return getLocalDateParts(parsed).dateKey;
+  }
+  return trimmed.slice(0, 10);
+}
+
+export function loadUserPrefs(): UserPrefs {
+  try {
+    const raw = window.localStorage.getItem(USER_PREFS_KEY);
+    if (!raw) return { difficulty: 'medium', category: 'all' };
+    const parsed = JSON.parse(raw) as Partial<UserPrefs>;
+    const difficulty: DifficultyMode =
+      parsed.difficulty === 'easy' || parsed.difficulty === 'hard' || parsed.difficulty === 'medium'
+        ? parsed.difficulty
+        : 'medium';
+    const category = normalizeCategoryFilter(parsed.category);
+    return { difficulty, category };
+  } catch {
+    return { difficulty: 'medium', category: 'all' };
+  }
+}
+
+export function saveUserPrefs(prefs: Partial<UserPrefs>): UserPrefs {
+  const current = loadUserPrefs();
+  const next: UserPrefs = {
+    difficulty:
+      prefs.difficulty === 'easy' || prefs.difficulty === 'hard' || prefs.difficulty === 'medium'
+        ? prefs.difficulty
+        : current.difficulty,
+    category:
+      prefs.category !== undefined ? normalizeCategoryFilter(prefs.category) : current.category,
+  };
+  try {
+    window.localStorage.setItem(USER_PREFS_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage errors
+  }
+  return next;
+}
+
+export function loadEndlessProgress(): PersistedEndlessOver | null {
+  try {
+    const raw = window.localStorage.getItem(ACTIVE_ENDLESS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PersistedEndlessOver>;
+    if (
+      !parsed ||
+      typeof parsed.seed !== 'number' ||
+      !Number.isFinite(parsed.seed) ||
+      !Array.isArray(parsed.results) ||
+      parsed.results.length === 0 ||
+      parsed.results.length >= 6
+    ) {
+      return null;
+    }
+    const difficulty: DifficultyMode =
+      parsed.difficulty === 'easy' || parsed.difficulty === 'hard' || parsed.difficulty === 'medium'
+        ? parsed.difficulty
+        : 'medium';
+    return {
+      seed: parsed.seed >>> 0,
+      difficulty,
+      categoryFilter: normalizeCategoryFilter(parsed.categoryFilter),
+      results: parsed.results,
+      drsUsed: Boolean(parsed.drsUsed),
+      deadlineMs:
+        typeof parsed.deadlineMs === 'number' && Number.isFinite(parsed.deadlineMs)
+          ? parsed.deadlineMs
+          : 0,
+      ballIndex:
+        typeof parsed.ballIndex === 'number' && Number.isFinite(parsed.ballIndex)
+          ? Math.max(0, Math.min(5, Math.floor(parsed.ballIndex)))
+          : parsed.results.length,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveEndlessProgress(progress: PersistedEndlessOver): void {
+  if (!progress.results || progress.results.length === 0 || progress.results.length >= 6) {
+    return;
+  }
+  try {
+    const payload: PersistedEndlessOver = {
+      seed: progress.seed >>> 0,
+      difficulty: progress.difficulty,
+      categoryFilter: normalizeCategoryFilter(progress.categoryFilter),
+      results: progress.results,
+      drsUsed: Boolean(progress.drsUsed),
+      deadlineMs: Number.isFinite(progress.deadlineMs) ? progress.deadlineMs : 0,
+      ballIndex: Math.max(0, Math.min(5, Math.floor(progress.ballIndex))),
+    };
+    window.localStorage.setItem(ACTIVE_ENDLESS_KEY, JSON.stringify(payload));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function clearEndlessProgress(): void {
+  try {
+    window.localStorage.removeItem(ACTIVE_ENDLESS_KEY);
+  } catch {
+    // Ignore storage errors
+  }
 }
 
 export function parseDateKeyParts(dateKey: string): LocalDateParts | null {
@@ -228,9 +369,19 @@ function loadDailyStorage(dateKey: string): PersistedDailyOver | null {
   }
 }
 
-function saveDailyStorage(dateKey: string, results: BallResult[], completed: boolean): void {
+function saveDailyStorage(
+  dateKey: string,
+  results: BallResult[],
+  completed: boolean,
+  abandoned?: boolean
+): void {
   try {
-    const payload: PersistedDailyOver = { dateKey, results, completed };
+    const payload: PersistedDailyOver = {
+      dateKey,
+      results,
+      completed,
+      ...(abandoned ? { abandoned: true } : {}),
+    };
     window.localStorage.setItem(`${DAILY_STORAGE_PREFIX}${dateKey}`, JSON.stringify(payload));
   } catch {
     // Ignore storage errors
@@ -316,17 +467,19 @@ export function getTodayDailyProgress(): {
   ballsPlayed: number;
   totalRuns: number;
   completed: boolean;
+  abandoned: boolean;
 } {
   const { dateKey } = getLocalDateParts();
   const saved = loadDailyStorage(dateKey);
   if (!saved) {
-    return { dateKey, ballsPlayed: 0, totalRuns: 0, completed: false };
+    return { dateKey, ballsPlayed: 0, totalRuns: 0, completed: false, abandoned: false };
   }
   return {
     dateKey,
     ballsPlayed: saved.results.length,
     totalRuns: saved.results.reduce((sum, r) => sum + r.runs, 0),
     completed: Boolean(saved.completed || saved.results.length >= 6),
+    abandoned: Boolean(saved.abandoned),
   };
 }
 
@@ -350,8 +503,9 @@ export function getDailyArchiveList(
     const saved = loadDailyStorage(key);
     const ballsPlayed = saved?.results.length ?? 0;
     const totalRuns = saved?.results.reduce((s, r) => s + r.runs, 0) ?? 0;
-    const status: DailyArchiveEntry['status'] =
-      saved?.completed || ballsPlayed >= 6
+    const status: DailyArchiveEntry['status'] = saved?.abandoned
+      ? 'abandoned'
+      : saved?.completed || ballsPlayed >= 6
         ? 'completed'
         : ballsPlayed > 0
           ? 'in_progress'
@@ -374,7 +528,11 @@ export function loadSixRunVault(): SixRunVaultEntry[] {
     const raw = window.localStorage.getItem(VAULT_STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as SixRunVaultEntry[]) : [];
+    if (!Array.isArray(parsed)) return [];
+    return (parsed as SixRunVaultEntry[]).map((entry) => ({
+      ...entry,
+      localDateKey: entry.localDateKey || formatLocalDateKey(entry.unlockedAt),
+    }));
   } catch {
     return [];
   }
@@ -398,6 +556,7 @@ function recordSixRunVaultUnlock(result: BallResult): SixRunVaultEntry[] {
       prompt: result.prompt,
       fact: result.fact,
       unlockedAt: new Date().toISOString(),
+      localDateKey: getLocalDateParts().dateKey,
     },
     ...existing,
   ];
@@ -409,20 +568,54 @@ function recordSixRunVaultUnlock(result: BallResult): SixRunVaultEntry[] {
   return next;
 }
 
+function normalizeAndSortHistory(entries: MatchHistoryEntry[]): MatchHistoryEntry[] {
+  const normalized = entries
+    .filter((entry): entry is MatchHistoryEntry => Boolean(entry && typeof entry.id === 'string'))
+    .map((entry) => ({
+      ...entry,
+      localDateKey: entry.localDateKey || formatLocalDateKey(entry.playedAt),
+    }))
+    .sort((a, b) => {
+      const tb = Date.parse(b.playedAt);
+      const ta = Date.parse(a.playedAt);
+      return (Number.isFinite(tb) ? tb : 0) - (Number.isFinite(ta) ? ta : 0);
+    });
+
+  const seenIds = new Set<string>();
+  const seenDailyDates = new Set<string>();
+  const deduped: MatchHistoryEntry[] = [];
+
+  for (const entry of normalized) {
+    if (seenIds.has(entry.id)) continue;
+    seenIds.add(entry.id);
+    if (entry.mode === 'DAILY_OVER' && entry.dateKey) {
+      if (seenDailyDates.has(entry.dateKey)) continue;
+      seenDailyDates.add(entry.dateKey);
+    }
+    deduped.push(entry);
+  }
+
+  return deduped;
+}
+
 export function loadMatchHistory(): MatchHistoryEntry[] {
   try {
     const raw = window.localStorage.getItem(HISTORY_STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as MatchHistoryEntry[]) : [];
+    return Array.isArray(parsed) ? normalizeAndSortHistory(parsed as MatchHistoryEntry[]) : [];
   } catch {
     return [];
   }
 }
 
-function appendMatchHistory(snap: GameStateSnapshot, isArchiveDaily: boolean): MatchHistoryEntry[] {
+function appendMatchHistory(
+  snap: GameStateSnapshot,
+  isArchiveDaily: boolean,
+  options?: { abandoned?: boolean }
+): MatchHistoryEntry[] {
   const existing = loadMatchHistory();
-  const label =
+  const baseLabel =
     snap.mode === 'DAILY_OVER'
       ? isArchiveDaily
         ? `Daily #${snap.overNumber} (Archive)`
@@ -430,6 +623,7 @@ function appendMatchHistory(snap: GameStateSnapshot, isArchiveDaily: boolean): M
       : snap.categoryFilter !== 'all'
         ? `${DIFFICULTY_META[snap.difficulty].label} • ${snap.categoryFilter}`
         : `Endless (${DIFFICULTY_META[snap.difficulty].label})`;
+  const label = options?.abandoned ? `${baseLabel} (Abandoned)` : baseLabel;
 
   const entry: MatchHistoryEntry = {
     id: `${Date.now()}-${snap.seed}`,
@@ -442,9 +636,11 @@ function appendMatchHistory(snap: GameStateSnapshot, isArchiveDaily: boolean): M
     difficulty: snap.difficulty,
     categoryFilter: snap.categoryFilter,
     dateKey: snap.mode === 'DAILY_OVER' ? snap.dateKey : undefined,
+    localDateKey: getLocalDateParts().dateKey,
+    ...(options?.abandoned ? { abandoned: true } : {}),
   };
 
-  const next = [entry, ...existing].slice(0, 20);
+  const next = normalizeAndSortHistory([entry, ...existing]).slice(0, 20);
   try {
     window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(next));
   } catch {
@@ -643,6 +839,7 @@ export function useCricketEngine(
         }
       }
     } else if (snap.results.length >= 6) {
+      clearEndlessProgress();
       const { stats: nextStats, recorded } = updateStatsOnOverComplete(
         'ENDLESS_NETS',
         snap.results,
@@ -733,6 +930,50 @@ export function useCricketEngine(
     [engine]
   );
 
+  const restoreEndlessOver = useCallback(
+    (saved: PersistedEndlessOver): GameStateSnapshot | null => {
+      if (!engine) return null;
+      try {
+        engine.startEndlessNetsFiltered(
+          saved.seed >>> 0,
+          saved.difficulty,
+          saved.categoryFilter ?? 'all'
+        );
+        for (let i = 0; i < saved.results.length; i += 1) {
+          const ball = saved.results[i];
+          const curSnap = snapshotFromWasm(engine.getGameState());
+          if (curSnap.currentQuestionId !== ball.questionId) {
+            clearEndlessProgress();
+            return null;
+          }
+          if (ball.usedDrs) {
+            engine.markDrsUsedOnCurrentBall();
+          }
+          let res: WasmSubmissionResult;
+          if (ball.reason === 'answered' && ball.canonicalName) {
+            res = engine.submitAnswer(ball.canonicalName);
+          } else if (ball.reason === 'timeout') {
+            res = engine.recordTimeout();
+          } else {
+            res = engine.recordSkip();
+          }
+          if (res.status !== 'VALID') {
+            clearEndlessProgress();
+            return null;
+          }
+          engine.nextBall();
+        }
+        const restoredSnap = snapshotFromWasm(engine.getGameState());
+        setGameState(restoredSnap);
+        return restoredSnap;
+      } catch {
+        clearEndlessProgress();
+        return null;
+      }
+    },
+    [engine]
+  );
+
   const getMissedSixers = useCallback(
     (ballIndex: number): MissedSixer[] => {
       if (!engine) return [];
@@ -761,8 +1002,40 @@ export function useCricketEngine(
 
   const abandonOver = useCallback((): GameStateSnapshot | null => {
     if (!engine) return null;
+    const prevSnap = snapshotFromWasm(engine.getGameState());
+    if (prevSnap.results.length >= 6) {
+      engine.abandonOver();
+      clearDailyActiveClock();
+      if (prevSnap.mode === 'ENDLESS_NETS') {
+        clearEndlessProgress();
+      }
+      const snap = snapshotFromWasm(engine.getGameState());
+      setGameState(snap);
+      return snap;
+    }
+
     engine.abandonOver();
     clearDailyActiveClock();
+    const snap = snapshotFromWasm(engine.getGameState());
+    setGameState(snap);
+
+    const hasAbandoned = snap.results.some((r) => r.reason === 'abandoned');
+    if (hasAbandoned) {
+      const todayDateKey = getLocalDateParts().dateKey;
+      if (snap.mode === 'DAILY_OVER') {
+        const isTodayDaily = snap.dateKey === todayDateKey;
+        saveDailyStorage(snap.dateKey, snap.results, true, true);
+        if (isTodayDaily) {
+          setDailyCompleted(true);
+        }
+        setMatchHistory(appendMatchHistory(snap, !isTodayDaily, { abandoned: true }));
+      } else {
+        clearEndlessProgress();
+        setMatchHistory(appendMatchHistory(snap, false, { abandoned: true }));
+      }
+      return snap;
+    }
+
     return syncAfterBallResolved(engine);
   }, [engine, syncAfterBallResolved]);
 
@@ -781,6 +1054,7 @@ export function useCricketEngine(
     nextBall,
     startDailyOver,
     startEndlessNets,
+    restoreEndlessOver,
     getMissedSixers,
     getDrsHint,
     markDrsUsedOnCurrentBall,

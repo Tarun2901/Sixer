@@ -4,6 +4,13 @@ import { resolve } from 'node:path';
 const VALID_ENTITY_TYPES = new Set(['player', 'ground', 'team', 'coach', 'other']);
 const VALID_RUNS = new Set([1, 2, 3, 4, 6]);
 const VALID_DIFFICULTIES = new Set(['easy', 'medium', 'hard']);
+const ALLOWED_TYPES_BY_CATEGORY = {
+  Players: new Set(['player', 'coach']),
+  Coaches: new Set(['coach', 'player']),
+  Grounds: new Set(['ground']),
+  Teams: new Set(['team']),
+  'Records & Tournaments': new Set(['player', 'coach', 'team', 'ground']),
+};
 const RUNS_TO_TIER = {
   1: 'Tap & Run',
   2: 'Quick Double',
@@ -70,6 +77,10 @@ const aliasOwners = new Map();
 for (const e of entities) {
   const forms = [e.canonicalName, ...(Array.isArray(e.aliases) ? e.aliases : [])];
   for (const rawForm of forms) {
+    if (typeof rawForm !== 'string') {
+      errors.push(`Entity ${e.id} has non-string alias/name: ${JSON.stringify(rawForm)}.`);
+      continue;
+    }
     const norm = normalizeAlias(rawForm);
     if (!norm) {
       errors.push(`Entity ${e.id} has an empty normalized alias/name ("${rawForm}").`);
@@ -105,6 +116,13 @@ for (const q of questions) {
     difficultyCounts[q.difficulty] += 1;
   }
 
+  const allowedTypes = Object.hasOwn(ALLOWED_TYPES_BY_CATEGORY, q.category)
+    ? ALLOWED_TYPES_BY_CATEGORY[q.category]
+    : null;
+  if (!allowedTypes) {
+    errors.push(`Question ${q.id} has invalid category "${q.category}".`);
+  }
+
   if (typeof q.prompt !== 'string' || q.prompt.trim().length < 10) {
     errors.push(`Question ${q.id} prompt is too short or missing.`);
   }
@@ -117,10 +135,20 @@ for (const q of questions) {
   let sixes = 0;
   let highTierHints = 0;
   const tiers = new Set();
+  const answerDomains = new Set();
 
   for (const [entityId, ans] of Object.entries(q.answers)) {
-    if (!entityMap.has(entityId)) {
+    const entity = entityMap.get(entityId);
+    if (!entity) {
       errors.push(`Question ${q.id} references missing entity "${entityId}".`);
+    } else {
+      if (allowedTypes && !allowedTypes.has(entity.type)) {
+        errors.push(
+          `Question ${q.id} (${q.category}) -> ${entityId} has incompatible entity type "${entity.type}".`
+        );
+      }
+      const domain = entity.type === 'player' || entity.type === 'coach' ? 'person' : entity.type;
+      answerDomains.add(domain);
     }
     if (!VALID_RUNS.has(ans.runs)) {
       errors.push(`Question ${q.id} -> ${entityId} has invalid runs: ${ans.runs}`);
@@ -133,10 +161,16 @@ for (const q of questions) {
           `Question ${q.id} -> ${entityId} has tierLabel "${ans.tierLabel}", expected "${RUNS_TO_TIER[ans.runs]}".`
         );
       }
-      if ((ans.runs === 4 || ans.runs === 6) && typeof ans.hint === 'string' && ans.hint.trim().length >= 12) {
-        highTierHints += 1;
-        if (/krillion/i.test(ans.hint)) {
-          errors.push(`Question ${q.id} -> ${entityId} hint contains forbidden Krillion terminology.`);
+      if (ans.runs === 4 || ans.runs === 6) {
+        if (typeof ans.hint !== 'string' || ans.hint.trim().length < 12) {
+          errors.push(
+            `Question ${q.id} -> ${entityId} (${ans.runs} runs) is missing a DRS hint (>= 12 chars).`
+          );
+        } else {
+          highTierHints += 1;
+          if (/krillion/i.test(ans.hint)) {
+            errors.push(`Question ${q.id} -> ${entityId} hint contains forbidden Krillion terminology.`);
+          }
         }
       }
     }
@@ -146,6 +180,12 @@ for (const q of questions) {
     if (/krillion/i.test(ans.fact) || /krillion/i.test(ans.tierLabel ?? '')) {
       errors.push(`Question ${q.id} -> ${entityId} contains forbidden Krillion terminology.`);
     }
+  }
+
+  if (answerDomains.size > 1) {
+    errors.push(
+      `Question ${q.id} mixes incompatible answer entity domains (${[...answerDomains].join(', ')}).`
+    );
   }
 
   if (ones < 2) {

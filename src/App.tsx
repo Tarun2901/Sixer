@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { AlertTriangle, Award, Infinity as InfinityIcon } from 'lucide-react';
 import {
   clearUrlQueryParams,
+  normalizeRoomCode,
   parseChallengeFromUrl,
   parseRoomCodeFromUrl,
 } from './engine/shareLinks';
@@ -15,19 +16,26 @@ import {
   recordAnswerPick,
   recordDailyScore,
   reportMissingAnswer,
+  sanitizeDisplayName,
   type RoomController,
 } from './engine/supabaseClient';
 import {
   clearDailyActiveClock,
+  clearEndlessProgress,
   getClientDailyOverNumber,
   getDailyArchiveList,
   getLocalDateParts,
   getOrCreateRoomPlayerId,
   getTodayDailyProgress,
   loadDailyActiveClock,
+  loadEndlessProgress,
+  loadUserPrefs,
   parseDateKeyParts,
   saveDailyActiveClock,
+  saveEndlessProgress,
+  saveUserPrefs,
   useCricketEngine,
+  type PersistedEndlessOver,
 } from './engine/wasmBridge';
 import { AnswerInput, type UsedEntityChip } from './components/AnswerInput';
 import { BroadcastHUD } from './components/BroadcastHUD';
@@ -67,6 +75,8 @@ const DailyArchiveModal = lazy(() =>
 
 const DAILY_DRS_PREFIX = 'sixer_daily_drs_';
 const DISPLAY_NAME_KEY = 'sixer_display_name';
+const MAX_MODAL_PAUSE_MS = 8_000;
+const REPORT_GRACE_MS = 2_500;
 
 function hasUsedDailyDrs(dateKey: string): boolean {
   try {
@@ -87,7 +97,7 @@ function markDailyDrsUsed(dateKey: string): void {
 function loadDisplayName(deviceId: string): string {
   try {
     const saved = window.localStorage.getItem(DISPLAY_NAME_KEY);
-    if (saved && saved.trim()) return saved;
+    if (saved && saved.trim()) return sanitizeDisplayName(saved);
   } catch {
     // Ignore storage errors
   }
@@ -99,6 +109,7 @@ type PlayPhase = 'home' | 'playing' | 'animating' | 'reveal' | 'complete';
 export function App() {
   const initialChallenge = useMemo(() => parseChallengeFromUrl(), []);
   const initialRoomCode = useMemo(() => parseRoomCodeFromUrl(), []);
+  const initialPrefs = useMemo(() => loadUserPrefs(), []);
 
   const {
     ready,
@@ -115,6 +126,7 @@ export function App() {
     nextBall,
     startDailyOver,
     startEndlessNets,
+    restoreEndlessOver,
     getMissedSixers,
     getDrsHint,
     markDrsUsedOnCurrentBall,
@@ -132,13 +144,16 @@ export function App() {
   const [muted, setMuted] = useState<boolean>(() => soundEngine.isMuted());
 
   const [selectedDifficulty, setSelectedDifficulty] = useState<DifficultyMode>(
-    () => initialChallenge?.diff ?? 'medium'
+    () => initialChallenge?.diff ?? initialPrefs.difficulty
   );
   const [selectedCategory, setSelectedCategory] = useState<CategoryFilter>(
-    () => initialChallenge?.cat ?? 'all'
+    () => initialChallenge?.cat ?? initialPrefs.category
   );
   const [activeChallenge, setActiveChallenge] = useState<ChallengePayload | null>(
     () => initialChallenge
+  );
+  const [savedEndless, setSavedEndless] = useState<PersistedEndlessOver | null>(() =>
+    initialChallenge ? null : loadEndlessProgress()
   );
 
   const [drsUsedInOver, setDrsUsedInOver] = useState<boolean>(false);
@@ -154,6 +169,8 @@ export function App() {
   const [roomError, setRoomError] = useState<string | null>(null);
   const [roomPlayers, setRoomPlayers] = useState<MultiplayerPlayer[]>([]);
   const roomControllerRef = useRef<RoomController | null>(null);
+  const activeRoomCodeRef = useRef<string | null>(null);
+  const roomMatchStartedRef = useRef<boolean>(false);
 
   const [inputValue, setInputValue] = useState('');
   const [feedback, setFeedback] = useState<{
@@ -163,7 +180,8 @@ export function App() {
     candidates?: AmbiguousCandidate[];
   } | null>(null);
 
-  const initialDurationMs = (initialChallenge ? DIFFICULTY_META[initialChallenge.diff].seconds : 25) * 1000;
+  const initialDurationMs =
+    (initialChallenge ? DIFFICULTY_META[initialChallenge.diff].seconds : 25) * 1000;
   const [clockMaxMs, setClockMaxMs] = useState<number>(initialDurationMs);
   const [timeRemainingMs, setTimeRemainingMs] = useState<number>(initialDurationMs);
   const [stadiumEvent, setStadiumEvent] = useState<StadiumEvent>({ id: 0, kind: 'idle' });
@@ -172,10 +190,14 @@ export function App() {
   const [dailyLeaderboard, setDailyLeaderboard] = useState<DailyLeaderboardData | null>(null);
   const [leaderboardLoading, setLeaderboardLoading] = useState<boolean>(false);
   const [isReadyBeat, setIsReadyBeat] = useState<boolean>(false);
+  const [pauseCapExhausted, setPauseCapExhausted] = useState<boolean>(false);
+  const [isReportPause, setIsReportPause] = useState<boolean>(false);
   const [pendingAbandonAction, setPendingAbandonAction] = useState<
     | { type: 'home' }
     | { type: 'mode'; target: GameMode }
     | { type: 'daily_date'; dateKey?: string }
+    | { type: 'party' }
+    | { type: 'browser_back' }
     | null
   >(null);
   const [lastRejectedAttempt, setLastRejectedAttempt] = useState<{
@@ -189,13 +211,18 @@ export function App() {
   const eventCounterRef = useRef(1);
   const revealTimeoutRef = useRef<number | null>(null);
   const readyBeatTimeoutRef = useRef<number | null>(null);
+  const reportPauseTimeoutRef = useRef<number | null>(null);
   const settlingBallRef = useRef<boolean>(false);
   const freeHitTimeoutRef = useRef<number | null>(null);
   const revealRequestKeyRef = useRef<string>('');
   const leaderboardKeyRef = useRef<string>('');
   const lastTickSecRef = useRef<number | null>(null);
   const timerRemainingRef = useRef<number>(initialDurationMs);
+  const pauseBudgetRemainingRef = useRef<number>(MAX_MODAL_PAUSE_MS);
   const lastFrameTimeRef = useRef<number | null>(null);
+  const historyGuardActiveRef = useRef<boolean>(false);
+  const bypassNextPopstateRef = useRef<boolean>(false);
+  const isLiveOverRef = useRef<boolean>(false);
 
   const supabaseConfigured = useMemo(() => isSupabaseConfigured(), []);
   const todayParts = getLocalDateParts();
@@ -214,19 +241,58 @@ export function App() {
       window.clearTimeout(readyBeatTimeoutRef.current);
       readyBeatTimeoutRef.current = null;
     }
+    if (reportPauseTimeoutRef.current !== null) {
+      window.clearTimeout(reportPauseTimeoutRef.current);
+      reportPauseTimeoutRef.current = null;
+    }
     setIsReadyBeat(false);
+    setIsReportPause(false);
+  }, []);
+
+  const closeAllModals = useCallback(() => {
+    setShowScorecard(false);
+    setShowHelp(false);
+    setShowCareerStats(false);
+    setShowArchive(false);
+    setShowMultiplayer(false);
+    setPendingAbandonAction(null);
   }, []);
 
   const resetBallClock = useCallback(
     (
       durationMs: number,
-      opts?: { mode?: GameMode; dateKey?: string; ballIndex?: number; skipReadyBeat?: boolean }
+      opts?: {
+        mode?: GameMode;
+        dateKey?: string;
+        ballIndex?: number;
+        skipReadyBeat?: boolean;
+        initialRemainingMs?: number;
+      }
     ) => {
       if (readyBeatTimeoutRef.current !== null) {
         window.clearTimeout(readyBeatTimeoutRef.current);
         readyBeatTimeoutRef.current = null;
       }
+      if (reportPauseTimeoutRef.current !== null) {
+        window.clearTimeout(reportPauseTimeoutRef.current);
+        reportPauseTimeoutRef.current = null;
+      }
       settlingBallRef.current = false;
+      pauseBudgetRemainingRef.current = MAX_MODAL_PAUSE_MS;
+      setPauseCapExhausted(false);
+      setIsReportPause(false);
+
+      if (typeof opts?.initialRemainingMs === 'number') {
+        const remaining = Math.max(0, Math.min(durationMs + 10_000, opts.initialRemainingMs));
+        timerRemainingRef.current = remaining;
+        setClockMaxMs(Math.max(durationMs, remaining));
+        setTimeRemainingMs(remaining);
+        setFreeHitPulse(false);
+        setIsReadyBeat(false);
+        lastFrameTimeRef.current = performance.now();
+        lastTickSecRef.current = null;
+        return;
+      }
 
       if (
         opts?.mode === 'DAILY_OVER' &&
@@ -263,7 +329,7 @@ export function App() {
       }
 
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const beatMs = reducedMotion ? 120 : 650;
+      const beatMs = reducedMotion ? 150 : 800;
       setIsReadyBeat(true);
       lastFrameTimeRef.current = null;
       readyBeatTimeoutRef.current = window.setTimeout(() => {
@@ -312,12 +378,16 @@ export function App() {
 
   // Submit/fetch today's global Daily Leaderboard standings once over completes
   useEffect(() => {
+    const isAbandonedOver = Boolean(
+      gameState?.results.some((r) => r.reason === 'abandoned')
+    );
     if (
       !supabaseConfigured ||
       !gameState ||
       gameState.mode !== 'DAILY_OVER' ||
       isArchiveDaily ||
-      !gameState.isOverComplete
+      !gameState.isOverComplete ||
+      isAbandonedOver
     ) {
       return;
     }
@@ -333,7 +403,7 @@ export function App() {
     recordDailyScore({
       dateKey: gameState.dateKey,
       deviceId: stats.deviceId,
-      displayName,
+      displayName: sanitizeDisplayName(displayName),
       totalRuns: gameState.totalRuns,
       sixesCount,
     })
@@ -351,6 +421,33 @@ export function App() {
       active = false;
     };
   }, [supabaseConfigured, gameState, isArchiveDaily, stats.deviceId, displayName]);
+
+  const syncEndlessPersistenceOnResolve = useCallback(
+    (resolvedResult: BallResult) => {
+      if (!gameState || gameState.mode !== 'ENDLESS_NETS') return;
+      if (activeRoomCodeRef.current || activeChallenge) return;
+
+      const nextResults = [...gameState.results, resolvedResult];
+      if (nextResults.length >= 6) {
+        clearEndlessProgress();
+        setSavedEndless(null);
+        return;
+      }
+
+      const nextSaved: PersistedEndlessOver = {
+        seed: gameState.seed,
+        difficulty: gameState.difficulty,
+        categoryFilter: gameState.categoryFilter,
+        results: nextResults,
+        drsUsed: drsUsedInOver || Boolean(resolvedResult.usedDrs),
+        deadlineMs: 0,
+        ballIndex: resolvedResult.ballIndex,
+      };
+      saveEndlessProgress(nextSaved);
+      setSavedEndless(nextSaved);
+    },
+    [gameState, activeChallenge, drsUsedInOver]
+  );
 
   const startBallRevealSequence = useCallback(
     (result: BallResult, sequenceKind: StadiumSequenceKind, revealDelayMs: number) => {
@@ -390,23 +487,141 @@ export function App() {
     showArchive ||
     Boolean(pendingAbandonAction);
 
+  const isModalPauseActive = modalsOpen && !pauseCapExhausted;
+  const isClockPaused = isReadyBeat || isReportPause || isModalPauseActive;
+  const isLiveOver = Boolean(ready && gameState && phase !== 'home' && !gameState.isOverComplete);
+  isLiveOverRef.current = isLiveOver;
+
+  useEffect(() => {
+    if (isLiveOver) {
+      if (!historyGuardActiveRef.current) {
+        if (!window.history.state?.sixerLive) {
+          try {
+            window.history.pushState({ sixerLive: true }, '');
+          } catch {
+            // Ignore history API errors
+          }
+        }
+        historyGuardActiveRef.current = true;
+      }
+      return;
+    }
+
+    if (historyGuardActiveRef.current) {
+      historyGuardActiveRef.current = false;
+      if (window.history.state?.sixerLive) {
+        bypassNextPopstateRef.current = true;
+        window.setTimeout(() => {
+          bypassNextPopstateRef.current = false;
+        }, 350);
+        try {
+          window.history.back();
+        } catch {
+          bypassNextPopstateRef.current = false;
+        }
+      }
+    }
+  }, [isLiveOver]);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      if (bypassNextPopstateRef.current) {
+        bypassNextPopstateRef.current = false;
+        return;
+      }
+      if (isLiveOverRef.current) {
+        try {
+          window.history.pushState({ sixerLive: true }, '');
+        } catch {
+          // Ignore history API errors
+        }
+        historyGuardActiveRef.current = true;
+        setPendingAbandonAction({ type: 'browser_back' });
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
   useEffect(() => {
     if (phase === 'playing' || phase === 'reveal' || phase === 'complete') {
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
   }, [phase, gameState?.currentBallIndex]);
 
+  // Enforce P0-3 per-ball modal pause cap (MAX_MODAL_PAUSE_MS = 8,000ms)
   useEffect(() => {
     if (
       !ready ||
       !gameState ||
       phase !== 'playing' ||
-      modalsOpen ||
+      gameState.isOverComplete ||
+      !modalsOpen ||
+      pauseCapExhausted ||
       isReadyBeat ||
+      isReportPause
+    ) {
+      return;
+    }
+
+    let lastTs = performance.now();
+    const consumePauseBudget = () => {
+      const now = performance.now();
+      const delta = Math.max(0, now - lastTs);
+      lastTs = now;
+      const next = Math.max(0, pauseBudgetRemainingRef.current - delta);
+      pauseBudgetRemainingRef.current = next;
+      if (next <= 0) {
+        setPauseCapExhausted(true);
+      }
+    };
+
+    const intervalId = window.setInterval(consumePauseBudget, 250);
+    return () => {
+      consumePauseBudget();
+      window.clearInterval(intervalId);
+    };
+  }, [
+    ready,
+    gameState,
+    phase,
+    modalsOpen,
+    pauseCapExhausted,
+    isReadyBeat,
+    isReportPause,
+  ]);
+
+  useEffect(() => {
+    if (
+      !ready ||
+      !gameState ||
+      phase !== 'playing' ||
+      isClockPaused ||
       gameState.isOverComplete
     ) {
       lastFrameTimeRef.current = null;
       return;
+    }
+
+    // Keep persisted deadline aligned when clock starts or resumes after a pause
+    const resumedDeadlineMs = Date.now() + timerRemainingRef.current;
+    if (gameState.mode === 'DAILY_OVER') {
+      saveDailyActiveClock(gameState.dateKey, gameState.currentBallIndex, resumedDeadlineMs);
+    } else if (
+      !activeRoomCodeRef.current &&
+      !activeChallenge &&
+      gameState.results.length > 0 &&
+      gameState.results.length < 6
+    ) {
+      saveEndlessProgress({
+        seed: gameState.seed,
+        difficulty: gameState.difficulty,
+        categoryFilter: gameState.categoryFilter,
+        results: gameState.results,
+        drsUsed: drsUsedInOver,
+        deadlineMs: resumedDeadlineMs,
+        ballIndex: gameState.currentBallIndex,
+      });
     }
 
     lastFrameTimeRef.current = performance.now();
@@ -421,24 +636,22 @@ export function App() {
       soundEngine.playWicketRattle();
       const res = recordTimeout();
       const ballIndex = gameState.results.length;
-      startBallRevealSequence(
-        {
-          ballIndex,
-          questionId: gameState.currentQuestionId,
-          prompt: gameState.currentPrompt,
-          category: gameState.currentCategory,
-          runs: 0,
-          tierLabel: res.tierLabel,
-          entityId: '',
-          canonicalName: '',
-          fact: '',
-          autoCorrectedFrom: '',
-          reason: 'timeout',
-          usedDrs: drsActiveBallIdx === ballIndex,
-        },
-        '0',
-        1250
-      );
+      const resolvedResult: BallResult = {
+        ballIndex,
+        questionId: gameState.currentQuestionId,
+        prompt: gameState.currentPrompt,
+        category: gameState.currentCategory,
+        runs: 0,
+        tierLabel: res.tierLabel,
+        entityId: '',
+        canonicalName: '',
+        fact: '',
+        autoCorrectedFrom: '',
+        reason: 'timeout',
+        usedDrs: drsActiveBallIdx === ballIndex,
+      };
+      syncEndlessPersistenceOnResolve(resolvedResult);
+      startBallRevealSequence(resolvedResult, '0', 1250);
     };
 
     const advanceClock = (now: number): boolean => {
@@ -491,10 +704,12 @@ export function App() {
     ready,
     gameState,
     phase,
-    modalsOpen,
-    isReadyBeat,
+    isClockPaused,
+    activeChallenge,
+    drsUsedInOver,
     drsActiveBallIdx,
     recordTimeout,
+    syncEndlessPersistenceOnResolve,
     startBallRevealSequence,
   ]);
 
@@ -553,24 +768,22 @@ export function App() {
 
     const delayMs = runs === 6 ? 1650 : runs === 4 ? 1400 : runs >= 2 ? 1450 : 1200;
 
-    startBallRevealSequence(
-      {
-        ballIndex: gameState.currentBallIndex,
-        questionId: gameState.currentQuestionId,
-        prompt: gameState.currentPrompt,
-        category: gameState.currentCategory,
-        runs: res.runs,
-        tierLabel: res.tierLabel,
-        entityId: res.entityId,
-        canonicalName: res.canonicalName,
-        fact: res.fact,
-        autoCorrectedFrom: res.wasAutoCorrected ? res.matchedInput : '',
-        reason: 'answered',
-        usedDrs: drsActiveBallIdx === gameState.currentBallIndex,
-      },
-      res.animationType,
-      delayMs
-    );
+    const resolvedResult: BallResult = {
+      ballIndex: gameState.currentBallIndex,
+      questionId: gameState.currentQuestionId,
+      prompt: gameState.currentPrompt,
+      category: gameState.currentCategory,
+      runs: res.runs,
+      tierLabel: res.tierLabel,
+      entityId: res.entityId,
+      canonicalName: res.canonicalName,
+      fact: res.fact,
+      autoCorrectedFrom: res.wasAutoCorrected ? res.matchedInput : '',
+      reason: 'answered',
+      usedDrs: drsActiveBallIdx === gameState.currentBallIndex,
+    };
+    syncEndlessPersistenceOnResolve(resolvedResult);
+    startBallRevealSequence(resolvedResult, res.animationType, delayMs);
   };
 
   const handleLeaveBall = () => {
@@ -581,24 +794,22 @@ export function App() {
     setReportSubmitted(false);
     soundEngine.playWicketRattle();
     const res = recordSkip();
-    startBallRevealSequence(
-      {
-        ballIndex: gameState.results.length,
-        questionId: gameState.currentQuestionId,
-        prompt: gameState.currentPrompt,
-        category: gameState.currentCategory,
-        runs: 0,
-        tierLabel: res.tierLabel,
-        entityId: '',
-        canonicalName: '',
-        fact: '',
-        autoCorrectedFrom: '',
-        reason: 'skipped',
-        usedDrs: drsActiveBallIdx === gameState.results.length,
-      },
-      '0',
-      1200
-    );
+    const resolvedResult: BallResult = {
+      ballIndex: gameState.results.length,
+      questionId: gameState.currentQuestionId,
+      prompt: gameState.currentPrompt,
+      category: gameState.currentCategory,
+      runs: 0,
+      tierLabel: res.tierLabel,
+      entityId: '',
+      canonicalName: '',
+      fact: '',
+      autoCorrectedFrom: '',
+      reason: 'skipped',
+      usedDrs: drsActiveBallIdx === gameState.results.length,
+    };
+    syncEndlessPersistenceOnResolve(resolvedResult);
+    startBallRevealSequence(resolvedResult, '0', 1200);
   };
 
   const handleNextBall = useCallback(() => {
@@ -614,6 +825,10 @@ export function App() {
 
     if (!hasMore) {
       clearDailyActiveClock();
+      if (gameState?.mode === 'ENDLESS_NETS') {
+        clearEndlessProgress();
+        setSavedEndless(null);
+      }
       setPhase('complete');
       setShowScorecard(true);
       return;
@@ -621,13 +836,36 @@ export function App() {
 
     const baseDurationMs = (gameState?.timeLimitSeconds ?? 25) * 1000;
     const nextIdx = gameState?.results.length ?? 0;
+    if (gameState?.mode === 'ENDLESS_NETS' && !activeRoomCodeRef.current && !activeChallenge) {
+      const nextSaved: PersistedEndlessOver = {
+        seed: gameState.seed,
+        difficulty: gameState.difficulty,
+        categoryFilter: gameState.categoryFilter,
+        results: gameState.results,
+        drsUsed: drsUsedInOver,
+        deadlineMs: Date.now() + baseDurationMs,
+        ballIndex: nextIdx,
+      };
+      saveEndlessProgress(nextSaved);
+      setSavedEndless(nextSaved);
+    }
     resetBallClock(baseDurationMs, {
       mode: gameState?.mode,
       dateKey: gameState?.dateKey,
       ballIndex: nextIdx,
     });
     setPhase('playing');
-  }, [nextBall, gameState, resetBallClock]);
+  }, [nextBall, gameState, activeChallenge, drsUsedInOver, resetBallClock]);
+
+  const updateSelectedDifficulty = useCallback((diff: DifficultyMode) => {
+    setSelectedDifficulty(diff);
+    saveUserPrefs({ difficulty: diff });
+  }, []);
+
+  const updateSelectedCategory = useCallback((cat: CategoryFilter) => {
+    setSelectedCategory(cat);
+    saveUserPrefs({ category: cat });
+  }, []);
 
   const handlePlayEndless = useCallback(
     (
@@ -638,17 +876,19 @@ export function App() {
     ) => {
       const targetDiff = overrideDifficulty ?? selectedDifficulty;
       const targetCat = overrideCategory ?? selectedCategory;
-      if (overrideDifficulty) {
-        setSelectedDifficulty(overrideDifficulty);
-      }
-      if (overrideCategory) {
-        setSelectedCategory(overrideCategory);
+      setSelectedDifficulty(targetDiff);
+      setSelectedCategory(targetCat);
+      if (!activeRoomCodeRef.current && !keepChallenge) {
+        saveUserPrefs({ difficulty: targetDiff, category: targetCat });
+        clearEndlessProgress();
+        setSavedEndless(null);
       }
       if (!keepChallenge) {
         setActiveChallenge(null);
         clearUrlQueryParams();
       }
       clearRevealTimer();
+      closeAllModals();
       startEndlessNets(targetDiff, explicitSeed, targetCat);
       setDrsUsedInOver(false);
       setDrsActiveBallIdx(null);
@@ -659,15 +899,132 @@ export function App() {
       setLastRejectedAttempt(null);
       setReportSubmitted(false);
       setInputValue('');
-      setShowScorecard(false);
-      setShowArchive(false);
       setStadiumEvent((prev) => ({ id: prev.id + 1, kind: 'idle' }));
       resetBallClock(DIFFICULTY_META[targetDiff].seconds * 1000, {
         mode: 'ENDLESS_NETS',
       });
       setPhase('playing');
     },
-    [selectedDifficulty, selectedCategory, clearRevealTimer, startEndlessNets, resetBallClock]
+    [
+      selectedDifficulty,
+      selectedCategory,
+      clearRevealTimer,
+      closeAllModals,
+      startEndlessNets,
+      resetBallClock,
+    ]
+  );
+
+  const handlePlayEndlessRef = useRef(handlePlayEndless);
+  handlePlayEndlessRef.current = handlePlayEndless;
+  const closeAllModalsRef = useRef(closeAllModals);
+  closeAllModalsRef.current = closeAllModals;
+
+  const leaveActiveRoomIfNeeded = useCallback(() => {
+    if (activeRoomCodeRef.current || roomControllerRef.current) {
+      void roomControllerRef.current?.leave();
+      roomControllerRef.current = null;
+      activeRoomCodeRef.current = null;
+      roomMatchStartedRef.current = false;
+      setActiveRoomCode(null);
+      setRoomPlayers([]);
+      setIsRoomHost(false);
+      setRoomStatus('idle');
+      setRoomError(null);
+    }
+  }, []);
+
+  const handleResumeEndless = useCallback(() => {
+    const saved = loadEndlessProgress();
+    if (!saved || saved.results.length === 0 || saved.results.length >= 6) {
+      clearEndlessProgress();
+      setSavedEndless(null);
+      return;
+    }
+    leaveActiveRoomIfNeeded();
+    setActiveChallenge(null);
+    clearUrlQueryParams();
+    clearRevealTimer();
+    closeAllModals();
+
+    const snap = restoreEndlessOver(saved);
+    if (!snap) {
+      setSavedEndless(null);
+      handlePlayEndless(saved.difficulty, saved.seed, false, saved.categoryFilter);
+      return;
+    }
+
+    setSelectedDifficulty(snap.difficulty);
+    setSelectedCategory(snap.categoryFilter);
+    saveUserPrefs({ difficulty: snap.difficulty, category: snap.categoryFilter });
+
+    const drsUsed = Boolean(saved.drsUsed || snap.results.some((r) => r.usedDrs));
+    setDrsUsedInOver(drsUsed);
+    setDrsActiveBallIdx(null);
+    setActiveBallHint(null);
+    setLastRevealRarity(null);
+    setLastRevealedResult(null);
+    setFeedback(null);
+    setLastRejectedAttempt(null);
+    setReportSubmitted(false);
+    setInputValue('');
+    setStadiumEvent((prev) => ({ id: prev.id + 1, kind: 'idle' }));
+
+    const baseDurationMs = DIFFICULTY_META[snap.difficulty].seconds * 1000;
+    const resumedMidBall = saved.ballIndex === snap.results.length && saved.deadlineMs > 0;
+    if (resumedMidBall) {
+      const remaining = Math.max(
+        0,
+        Math.min(baseDurationMs + 10_000, saved.deadlineMs - Date.now())
+      );
+      resetBallClock(baseDurationMs, {
+        mode: 'ENDLESS_NETS',
+        skipReadyBeat: true,
+        initialRemainingMs: remaining,
+      });
+    } else {
+      resetBallClock(baseDurationMs, { mode: 'ENDLESS_NETS' });
+    }
+    setPhase('playing');
+  }, [
+    leaveActiveRoomIfNeeded,
+    clearRevealTimer,
+    closeAllModals,
+    restoreEndlessOver,
+    handlePlayEndless,
+    resetBallClock,
+  ]);
+
+  const handleReplaySeed = useCallback(
+    (
+      seed?: number,
+      overrideDifficulty?: DifficultyMode,
+      overrideCategory?: CategoryFilter
+    ) => {
+      const rawSeed = seed ?? gameState?.seed;
+      if (typeof rawSeed !== 'number' || !Number.isFinite(rawSeed)) return;
+      const cleanSeed = rawSeed >>> 0;
+      const targetDiff =
+        overrideDifficulty ??
+        (gameState?.mode === 'ENDLESS_NETS' && seed === undefined
+          ? gameState.difficulty
+          : selectedDifficulty);
+      const targetCat =
+        overrideCategory ??
+        (gameState?.mode === 'ENDLESS_NETS' && seed === undefined
+          ? gameState.categoryFilter
+          : selectedCategory);
+
+      leaveActiveRoomIfNeeded();
+      handlePlayEndless(targetDiff, cleanSeed, false, targetCat);
+    },
+    [
+      gameState,
+      selectedDifficulty,
+      selectedCategory,
+      leaveActiveRoomIfNeeded,
+      handlePlayEndless,
+    ]
   );
 
   const handleSelectDifficulty = useCallback(
@@ -686,21 +1043,10 @@ export function App() {
     [activeRoomCode, phase, gameState, selectedDifficulty, handlePlayEndless]
   );
 
-  const leaveActiveRoomIfNeeded = useCallback(() => {
-    if (activeRoomCode) {
-      void roomControllerRef.current?.leave();
-      roomControllerRef.current = null;
-      setActiveRoomCode(null);
-      setRoomPlayers([]);
-      setIsRoomHost(false);
-      setRoomStatus('idle');
-    }
-  }, [activeRoomCode]);
-
   const enterDailyDate = useCallback(
     (targetDateKey?: string, skipAbandonCheck?: boolean) => {
       if (!ready || !gameState) return;
-      if (!skipAbandonCheck && phase !== 'home' && !gameState.isOverComplete) {
+      if (skipAbandonCheck !== true && phase !== 'home' && !gameState.isOverComplete) {
         setShowArchive(false);
         setPendingAbandonAction({ type: 'daily_date', dateKey: targetDateKey });
         return;
@@ -709,6 +1055,7 @@ export function App() {
       setActiveChallenge(null);
       clearUrlQueryParams();
       clearRevealTimer();
+      closeAllModals();
       setFeedback(null);
       setLastRejectedAttempt(null);
       setReportSubmitted(false);
@@ -716,7 +1063,6 @@ export function App() {
       setActiveBallHint(null);
       setLastRevealRarity(null);
       setLastRevealedResult(null);
-      setShowArchive(false);
       setStadiumEvent((prev) => ({ id: prev.id + 1, kind: 'idle' }));
 
       const parts = targetDateKey ? parseDateKeyParts(targetDateKey) ?? getLocalDateParts() : getLocalDateParts();
@@ -740,7 +1086,16 @@ export function App() {
         setPhase('playing');
       }
     },
-    [ready, gameState, phase, leaveActiveRoomIfNeeded, clearRevealTimer, startDailyOver, resetBallClock]
+    [
+      ready,
+      gameState,
+      phase,
+      leaveActiveRoomIfNeeded,
+      clearRevealTimer,
+      closeAllModals,
+      startDailyOver,
+      resetBallClock,
+    ]
   );
 
   const handleSelectMode = (targetMode: GameMode) => {
@@ -772,8 +1127,25 @@ export function App() {
     setDrsUsedInOver(true);
     if (gameState.mode === 'DAILY_OVER') {
       markDailyDrsUsed(gameState.dateKey);
+    } else if (
+      !activeRoomCodeRef.current &&
+      !activeChallenge &&
+      gameState.results.length > 0 &&
+      gameState.results.length < 6
+    ) {
+      const nextSaved: PersistedEndlessOver = {
+        seed: gameState.seed,
+        difficulty: gameState.difficulty,
+        categoryFilter: gameState.categoryFilter,
+        results: gameState.results,
+        drsUsed: true,
+        deadlineMs: Date.now() + timerRemainingRef.current,
+        ballIndex: gameState.currentBallIndex,
+      };
+      saveEndlessProgress(nextSaved);
+      setSavedEndless(nextSaved);
     }
-  }, [ready, gameState, phase, drsUsedInOver, markDrsUsedOnCurrentBall, getDrsHint]);
+  }, [ready, gameState, phase, drsUsedInOver, activeChallenge, markDrsUsedOnCurrentBall, getDrsHint]);
 
   const handleUseDrsFreeHit = useCallback(() => {
     if (!ready || !gameState || phase !== 'playing' || drsUsedInOver) return;
@@ -793,6 +1165,23 @@ export function App() {
     if (gameState.mode === 'DAILY_OVER') {
       saveDailyActiveClock(gameState.dateKey, gameState.currentBallIndex, Date.now() + boostedMs);
       markDailyDrsUsed(gameState.dateKey);
+    } else if (
+      !activeRoomCodeRef.current &&
+      !activeChallenge &&
+      gameState.results.length > 0 &&
+      gameState.results.length < 6
+    ) {
+      const nextSaved: PersistedEndlessOver = {
+        seed: gameState.seed,
+        difficulty: gameState.difficulty,
+        categoryFilter: gameState.categoryFilter,
+        results: gameState.results,
+        drsUsed: true,
+        deadlineMs: Date.now() + boostedMs,
+        ballIndex: gameState.currentBallIndex,
+      };
+      saveEndlessProgress(nextSaved);
+      setSavedEndless(nextSaved);
     }
     setFreeHitPulse(true);
     if (freeHitTimeoutRef.current !== null) {
@@ -803,12 +1192,13 @@ export function App() {
     }, 1500);
 
     setDrsUsedInOver(true);
-  }, [ready, gameState, phase, drsUsedInOver, markDrsUsedOnCurrentBall]);
+  }, [ready, gameState, phase, drsUsedInOver, activeChallenge, markDrsUsedOnCurrentBall]);
 
   const handleDisplayNameChange = useCallback((name: string) => {
-    setDisplayName(name);
+    const cleanInput = name.replace(/[<>]/g, '').slice(0, 18);
+    setDisplayName(cleanInput);
     try {
-      window.localStorage.setItem(DISPLAY_NAME_KEY, name);
+      window.localStorage.setItem(DISPLAY_NAME_KEY, cleanInput);
     } catch {
       // Ignore storage errors
     }
@@ -816,32 +1206,70 @@ export function App() {
 
   const connectToRoom = useCallback(
     (code: string, host: boolean) => {
+      const cleanCode = normalizeRoomCode(code);
+      if (cleanCode.length !== 4) {
+        setRoomStatus('error');
+        setRoomError('Enter a valid 4-character room code.');
+        return;
+      }
+
       void roomControllerRef.current?.leave();
-      setActiveRoomCode(code);
+      roomControllerRef.current = null;
+      roomMatchStartedRef.current = false;
+      activeRoomCodeRef.current = cleanCode;
+      setActiveRoomCode(cleanCode);
       setIsRoomHost(host);
       setRoomError(null);
+      setRoomPlayers([]);
+      setRoomStatus('connecting');
 
+      let everConnected = false;
       const controller = connectMultiplayerRoom({
-        roomCode: code,
+        roomCode: cleanCode,
         playerId: roomPlayerId,
-        displayName: displayName.trim() || 'Batter',
+        displayName: sanitizeDisplayName(displayName),
         isHost: host,
         onPlayersChange: setRoomPlayers,
         onStartMatch: ({ seed, difficulty, category }) => {
-          setShowMultiplayer(false);
-          handlePlayEndless(difficulty, seed, false, category ?? 'all');
+          roomMatchStartedRef.current = true;
+          closeAllModalsRef.current();
+          handlePlayEndlessRef.current(difficulty, seed, false, category ?? 'all');
         },
         onBallResult: () => {
           // Player scoreboard state syncs via presence update callback
         },
         onStatusChange: (status, errMsg) => {
+          if (status === 'error') {
+            setRoomStatus('error');
+            if (errMsg) setRoomError(errMsg);
+            if (
+              (!host && !roomMatchStartedRef.current) ||
+              (host && !everConnected && !roomMatchStartedRef.current)
+            ) {
+              activeRoomCodeRef.current = null;
+              roomControllerRef.current = null;
+              setActiveRoomCode(null);
+              setRoomPlayers([]);
+              setIsRoomHost(false);
+            }
+            return;
+          }
+          if (status === 'connected') {
+            everConnected = true;
+            setRoomError(null);
+          }
           setRoomStatus(status);
-          if (errMsg) setRoomError(errMsg);
         },
       });
-      roomControllerRef.current = controller;
+      if (controller) {
+        roomControllerRef.current = controller;
+      } else {
+        activeRoomCodeRef.current = null;
+        setActiveRoomCode(null);
+        setIsRoomHost(false);
+      }
     },
-    [roomPlayerId, displayName, handlePlayEndless]
+    [roomPlayerId, displayName]
   );
 
   const handleCreateRoom = useCallback(() => {
@@ -851,21 +1279,51 @@ export function App() {
 
   const handleJoinRoom = useCallback(
     (code: string) => {
-      if (code.length !== 4) return;
-      connectToRoom(code, false);
+      const cleanCode = normalizeRoomCode(code);
+      if (cleanCode.length !== 4) {
+        setRoomStatus('error');
+        setRoomError('Enter a valid 4-character room code.');
+        return;
+      }
+      connectToRoom(cleanCode, false);
     },
     [connectToRoom]
   );
 
   const handleStartRoomMatch = useCallback(() => {
     if (!roomControllerRef.current) return;
+    if (roomPlayers.length < 2) {
+      setRoomError('Need at least 2 players in the room to start.');
+      return;
+    }
+    setRoomError(null);
     const matchSeed = Math.floor(Math.random() * 0xffffffff) >>> 0;
     void roomControllerRef.current.sendStartMatch(matchSeed, selectedDifficulty, selectedCategory);
-  }, [selectedDifficulty, selectedCategory]);
+  }, [roomPlayers.length, selectedDifficulty, selectedCategory]);
+
+  const handleRematchRoomMatch = useCallback(() => {
+    if (!roomControllerRef.current) return;
+    if (roomPlayers.length < 2) {
+      setRoomError('Need at least 2 players in the room for a rematch.');
+      setShowScorecard(false);
+      setShowMultiplayer(true);
+      return;
+    }
+    setRoomError(null);
+    const rematchSeed =
+      gameState && Number.isFinite(gameState.seed)
+        ? gameState.seed >>> 0
+        : Math.floor(Math.random() * 0xffffffff) >>> 0;
+    const rematchDiff = gameState?.difficulty ?? selectedDifficulty;
+    const rematchCat = gameState?.categoryFilter ?? selectedCategory;
+    void roomControllerRef.current.sendStartMatch(rematchSeed, rematchDiff, rematchCat);
+  }, [roomPlayers.length, gameState, selectedDifficulty, selectedCategory]);
 
   const handleLeaveRoom = useCallback(() => {
     void roomControllerRef.current?.leave();
     roomControllerRef.current = null;
+    activeRoomCodeRef.current = null;
+    roomMatchStartedRef.current = false;
     setActiveRoomCode(null);
     setIsRoomHost(false);
     setRoomStatus('idle');
@@ -874,23 +1332,33 @@ export function App() {
     clearUrlQueryParams();
   }, []);
 
+  const handleOpenMultiplayer = useCallback(() => {
+    if (phase !== 'home' && gameState && !gameState.isOverComplete) {
+      setPendingAbandonAction({ type: 'party' });
+      return;
+    }
+    setRoomError(null);
+    setShowMultiplayer(true);
+  }, [phase, gameState]);
+
   const handleGoHome = useCallback(
     (skipAbandonCheck?: boolean) => {
-      if (!skipAbandonCheck && phase !== 'home' && gameState && !gameState.isOverComplete) {
+      if (skipAbandonCheck !== true && phase !== 'home' && gameState && !gameState.isOverComplete) {
         setPendingAbandonAction({ type: 'home' });
         return;
       }
       clearRevealTimer();
-      setShowScorecard(false);
+      closeAllModals();
       setFeedback(null);
       setLastRejectedAttempt(null);
       setReportSubmitted(false);
       setInputValue('');
       setActiveBallHint(null);
       setStadiumEvent((prev) => ({ id: prev.id + 1, kind: 'idle' }));
+      setSavedEndless(loadEndlessProgress());
       setPhase('home');
     },
-    [clearRevealTimer, phase, gameState]
+    [clearRevealTimer, closeAllModals, phase, gameState]
   );
 
   const confirmAbandonAndProceed = useCallback(() => {
@@ -900,14 +1368,20 @@ export function App() {
 
     clearRevealTimer();
     abandonOver();
+    clearEndlessProgress();
+    setSavedEndless(null);
+    leaveActiveRoomIfNeeded();
 
-    if (action.type === 'home') {
+    if (action.type === 'home' || action.type === 'browser_back') {
       handleGoHome(true);
+    } else if (action.type === 'party') {
+      handleGoHome(true);
+      setRoomError(null);
+      setShowMultiplayer(true);
     } else if (action.type === 'mode') {
       if (action.target === 'DAILY_OVER') {
         enterDailyDate(undefined, true);
       } else {
-        leaveActiveRoomIfNeeded();
         handlePlayEndless(selectedDifficulty, undefined, false, selectedCategory);
       }
     } else if (action.type === 'daily_date') {
@@ -917,9 +1391,9 @@ export function App() {
     pendingAbandonAction,
     clearRevealTimer,
     abandonOver,
+    leaveActiveRoomIfNeeded,
     handleGoHome,
     enterDailyDate,
-    leaveActiveRoomIfNeeded,
     handlePlayEndless,
     selectedDifficulty,
     selectedCategory,
@@ -928,13 +1402,23 @@ export function App() {
   const handleReportMissingAnswer = useCallback(() => {
     if (!lastRejectedAttempt || reportSubmitted) return;
     setReportSubmitted(true);
+    if (phase === 'playing' && !settlingBallRef.current) {
+      if (reportPauseTimeoutRef.current !== null) {
+        window.clearTimeout(reportPauseTimeoutRef.current);
+      }
+      setIsReportPause(true);
+      reportPauseTimeoutRef.current = window.setTimeout(() => {
+        reportPauseTimeoutRef.current = null;
+        setIsReportPause(false);
+      }, REPORT_GRACE_MS);
+    }
     void reportMissingAnswer({
       questionId: lastRejectedAttempt.questionId,
       submittedText: lastRejectedAttempt.submittedText,
       prompt: lastRejectedAttempt.prompt,
       deviceId: stats.deviceId,
     });
-  }, [lastRejectedAttempt, reportSubmitted, stats.deviceId]);
+  }, [lastRejectedAttempt, reportSubmitted, phase, stats.deviceId]);
 
   const handleEnterDailyOver = useCallback(() => {
     enterDailyDate();
@@ -979,6 +1463,18 @@ export function App() {
     ).length;
   }, [curatedDailyDates, todayDateKey, gameState?.results.length]);
 
+  const savedEndlessSummary = useMemo(() => {
+    if (!savedEndless || savedEndless.results.length === 0 || savedEndless.results.length >= 6) {
+      return null;
+    }
+    return {
+      ballsPlayed: savedEndless.results.length,
+      totalRuns: savedEndless.results.reduce((sum, r) => sum + r.runs, 0),
+      difficulty: savedEndless.difficulty,
+      categoryFilter: savedEndless.categoryFilter,
+    };
+  }, [savedEndless]);
+
   if (error) {
     return (
       <div className="min-h-dvh stadium-backdrop flex items-center justify-center p-6 text-center">
@@ -1008,17 +1504,21 @@ export function App() {
             roomPlayers={roomPlayers}
             currentPlayerId={roomPlayerId}
             getMissedSixers={getMissedSixers}
-            onPlayEndless={() => handlePlayEndless(selectedDifficulty, undefined, false, selectedCategory)}
+            onPlayEndless={() => {
+              leaveActiveRoomIfNeeded();
+              handlePlayEndless(selectedDifficulty, undefined, false, selectedCategory);
+            }}
+            onReplaySeed={handleReplaySeed}
             onOpenArchive={() => {
               setShowScorecard(false);
               setShowArchive(true);
             }}
-            onHostRematch={handleStartRoomMatch}
+            onHostRematch={handleRematchRoomMatch}
             onOpenMultiplayer={() => {
               setShowScorecard(false);
               setShowMultiplayer(true);
             }}
-            onGoHome={handleGoHome}
+            onGoHome={() => handleGoHome()}
             onClose={() => setShowScorecard(false)}
           />
         )}
@@ -1062,14 +1562,17 @@ export function App() {
             players={roomPlayers}
             initialJoinCode={initialRoomCode}
             selectedDifficulty={selectedDifficulty}
-            onSelectDifficulty={setSelectedDifficulty}
+            onSelectDifficulty={updateSelectedDifficulty}
             selectedCategory={selectedCategory}
-            onSelectCategory={setSelectedCategory}
+            onSelectCategory={updateSelectedCategory}
             onCreateRoom={handleCreateRoom}
             onJoinRoom={handleJoinRoom}
             onStartMatch={handleStartRoomMatch}
             onLeaveRoom={handleLeaveRoom}
             onClose={() => setShowMultiplayer(false)}
+            roomSeed={
+              activeRoomCode && gameState?.mode === 'ENDLESS_NETS' ? gameState.seed : null
+            }
           />
         )}
       </AnimatePresence>
@@ -1096,14 +1599,16 @@ export function App() {
                     id="abandon-dialog-title"
                     className="font-display text-xl font-bold uppercase tracking-wide text-[#F3F1EC]"
                   >
-                    Abandon this innings?
+                    {activeRoomCode ? 'Leave Party Match?' : 'Abandon this innings?'}
                   </h2>
                   <p className="text-xs text-[#9CA8B8] leading-relaxed mt-1">
-                    {gameState?.mode === 'DAILY_OVER'
-                      ? isArchiveDaily
-                        ? 'Leaving mid-over will forfeit remaining balls in this Archive over.'
-                        : 'Leaving mid-over forfeits the remaining balls and locks today’s scored Daily attempt.'
-                      : 'Leaving mid-over ends this Endless Nets innings without finishing the 6-ball over.'}
+                    {activeRoomCode
+                      ? `Leaving mid-over exits Party Room ${activeRoomCode} and ends this match for you.`
+                      : gameState?.mode === 'DAILY_OVER'
+                        ? isArchiveDaily
+                          ? 'Leaving mid-over will forfeit remaining balls in this Archive over.'
+                          : 'Leaving mid-over forfeits the remaining balls and locks today’s scored Daily attempt.'
+                        : 'Leaving mid-over ends this Endless Nets innings without finishing the 6-ball over.'}
                   </p>
                 </div>
               </div>
@@ -1120,7 +1625,7 @@ export function App() {
                   onClick={confirmAbandonAndProceed}
                   className="min-h-[40px] px-4 py-2 rounded-xl font-display font-bold uppercase tracking-wider text-xs bg-[#E11D48] hover:bg-[#BE123C] text-white cursor-pointer transition"
                 >
-                  Abandon Innings
+                  {activeRoomCode ? 'Leave Match' : 'Abandon Innings'}
                 </button>
               </div>
             </div>
@@ -1151,9 +1656,9 @@ export function App() {
           archiveCompletedCount={archiveCompletedCount}
           stats={stats}
           selectedDifficulty={selectedDifficulty}
-          onSelectDifficulty={setSelectedDifficulty}
+          onSelectDifficulty={updateSelectedDifficulty}
           selectedCategory={selectedCategory}
-          onSelectCategory={setSelectedCategory}
+          onSelectCategory={updateSelectedCategory}
           activeRoomCode={activeRoomCode}
           supabaseConfigured={supabaseConfigured}
           muted={muted}
@@ -1162,12 +1667,19 @@ export function App() {
           onOpenArchive={() => setShowArchive(true)}
           onOpenHelp={() => setShowHelp(true)}
           onPlayDaily={handleEnterDailyOver}
-          onPlayEndless={() =>
-            handlePlayEndless(selectedDifficulty, undefined, false, selectedCategory)
-          }
+          onPlayEndless={() => {
+            leaveActiveRoomIfNeeded();
+            handlePlayEndless(selectedDifficulty, undefined, false, selectedCategory);
+          }}
+          savedEndlessSummary={savedEndlessSummary}
+          onResumeEndless={handleResumeEndless}
+          onEnterSeed={handleReplaySeed}
           onCreateRoom={handleCreateRoomFromHome}
           onJoinRoomFromHome={handleJoinRoomFromHome}
-          onOpenMultiplayerModal={() => setShowMultiplayer(true)}
+          onOpenMultiplayerModal={() => {
+            setRoomError(null);
+            setShowMultiplayer(true);
+          }}
         />
         {renderModals()}
       </>
@@ -1181,7 +1693,7 @@ export function App() {
         ? 6
         : gameState.currentBallIndex + 1;
 
-  const isTimeCritical = phase === 'playing' && timeRemainingMs <= 5000;
+  const isTimeCritical = phase === 'playing' && !isClockPaused && timeRemainingMs <= 5000;
 
   return (
     <div className="h-dvh overflow-hidden stadium-backdrop flex flex-col justify-between relative text-[#F3F1EC]">
@@ -1204,7 +1716,7 @@ export function App() {
           phase === 'playing' ? timeRemainingMs : gameState.isOverComplete ? 0 : timeRemainingMs
         }
         maxTimeMs={clockMaxMs}
-        isTimerActive={phase === 'playing' && !modalsOpen && !isReadyBeat}
+        isTimerActive={phase === 'playing' && !isClockPaused}
         isBallActive={phase === 'playing'}
         freeHitPulse={freeHitPulse}
         activeChallenge={activeChallenge}
@@ -1214,13 +1726,14 @@ export function App() {
         muted={muted}
         onToggleMute={handleToggleMute}
         onOpenCareerStats={() => setShowCareerStats(true)}
-        onOpenMultiplayer={() => setShowMultiplayer(true)}
+        onOpenMultiplayer={handleOpenMultiplayer}
         onOpenHome={() => handleGoHome()}
         onOpenHelp={() => setShowHelp(true)}
         onOpenScorecard={() => setShowScorecard(true)}
         isOverComplete={gameState.isOverComplete}
         isMatchLocked={!gameState.isOverComplete}
         isReadyBeat={isReadyBeat}
+        pauseWarning={modalsOpen && pauseCapExhausted}
       />
 
       <main className="flex-1 min-h-0 w-full max-w-6xl mx-auto px-3 sm:px-6 py-1.5 sm:py-2 flex flex-col items-center justify-between gap-1 sm:gap-2">
@@ -1294,9 +1807,10 @@ export function App() {
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
-                    handlePlayEndless(selectedDifficulty, undefined, false, selectedCategory)
-                  }
+                  onClick={() => {
+                    leaveActiveRoomIfNeeded();
+                    handlePlayEndless(selectedDifficulty, undefined, false, selectedCategory);
+                  }}
                   className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl font-display font-bold uppercase tracking-wider text-sm bg-[#22C55E] hover:bg-[#16A34A] text-[#090C10] transition cursor-pointer active:scale-[0.985]"
                 >
                   <InfinityIcon className="w-4 h-4" />
