@@ -203,8 +203,8 @@ void testResolutionPipeline(const std::string& entitiesJson,
     auto kochie = ge.submitAnswer("Kochie Tuskers");
     assert(kochie.status == "VALID");
     assert(kochie.canonicalName == "Kochi Tuskers Kerala");
-    assert(kochie.runs == 6);
-    assert(kochie.tierLabel == "Out of the Park");
+    assert(kochie.runs == 3);
+    assert(kochie.tierLabel == "All-Run Three");
     assert(kochie.wasAutoCorrected == true);
   }
 
@@ -504,6 +504,136 @@ void testDifficultyModesAndSeedDeterminism(const std::string& entitiesJson,
   std::cout << "[PASS] Difficulty filtering, BK-Tree scaling & seeded multiplayer determinism\n";
 }
 
+void testDrsAbandonAndAuditedPools(const std::string& entitiesJson,
+                                   const std::string& questionsJson,
+                                   const std::string& dailyOversJson) {
+  auto allEntities = nlohmann::json::parse(entitiesJson);
+  auto allQuestions = nlohmann::json::parse(questionsJson);
+  std::unordered_map<std::string, std::string> canonicalById;
+  for (const auto& e : allEntities) {
+    canonicalById[e.at("id").get<std::string>()] = e.at("canonicalName").get<std::string>();
+  }
+
+  auto pickQuestion = [&](const std::string& id) {
+    for (const auto& q : allQuestions) {
+      if (q.at("id") == id) return q;
+    }
+    assert(false && "Requested audited question missing");
+    return nlohmann::json{};
+  };
+
+  auto makePool = [&](const std::string& qId, const std::string& difficulty) {
+    nlohmann::json arr = nlohmann::json::array();
+    auto base = pickQuestion(qId);
+    for (int i = 0; i < 6; ++i) {
+      auto copy = base;
+      copy["id"] = qId + "_" + std::to_string(i);
+      arr.push_back(std::move(copy));
+    }
+    GameEngine ge;
+    assert(ge.init(entitiesJson, arr.dump(), "{}"));
+    ge.startEndlessNets(12345u, difficulty);
+    return ge;
+  };
+
+  // 1. Audited closed pools sizes
+  const auto ausWc = pickQuestion("q_aus_wc_winners");
+  assert(ausWc.at("answers").size() >= 60);
+  const auto ind07 = pickQuestion("q_indian_t20wc_2007");
+  assert(ind07.at("answers").size() == 15);
+  const auto odi200 = pickQuestion("q_odi_200");
+  assert(odi200.at("answers").size() >= 13);
+  const auto wc2024Teams = pickQuestion("q_mens_t20_wc_2024_teams");
+  assert(wc2024Teams.at("answers").size() == 20);
+
+  // Verify every squad member in q_aus_wc_winners resolves cleanly on fresh engines & Wayne Phillips is excluded
+  for (auto it = ausWc.at("answers").begin(); it != ausWc.at("answers").end(); ++it) {
+    auto ge = makePool("q_aus_wc_winners", "medium");
+    const std::string name = canonicalById.at(it.key());
+    auto sub = ge.submitAnswer(name);
+    assert(sub.status == "VALID");
+    assert(sub.entityId == it.key());
+  }
+  {
+    auto ge = makePool("q_aus_wc_winners", "medium");
+    auto phillips = ge.submitAnswer("Wayne Phillips");
+    assert(phillips.status != "VALID");
+    auto unknown = ge.submitAnswer("Zzz Not A Cricketer");
+    assert(unknown.status == "NOT_FOUND");
+    assert(unknown.message.find("Not in our scorebook yet") != std::string::npos);
+  }
+
+  // 2. DRS usage caps a 6-run pick at 4 runs, marks usedDrs, and appends '*' to shareText
+  {
+    const auto q0 = allQuestions.at(0);
+    std::string sixName;
+    for (auto it = q0.at("answers").begin(); it != q0.at("answers").end(); ++it) {
+      if (it.value().at("runs").get<int>() == 6) {
+        sixName = canonicalById.at(it.key());
+        break;
+      }
+    }
+    assert(!sixName.empty());
+
+    auto geDrs = makePool(q0.at("id").get<std::string>(), "medium");
+    geDrs.markDrsUsedOnCurrentBall();
+    auto capped = geDrs.submitAnswer(sixName);
+    assert(capped.status == "VALID");
+    assert(capped.runs == 4);
+    assert(capped.tierLabel == "Vintage Cut");
+    assert(capped.message.find("DRS capped at 4") != std::string::npos);
+
+    auto snap = geDrs.getGameState();
+    assert(snap.results.size() == 1);
+    assert(snap.results[0].runs == 4);
+    assert(snap.results[0].usedDrs == true);
+    assert(snap.shareText.find('*') != std::string::npos);
+  }
+
+  // 3. Abandoning mid-over settles unbowled balls as abandoned wickets & restore preserves usedDrs
+  {
+    GameEngine ge;
+    assert(ge.init(entitiesJson, questionsJson, dailyOversJson));
+    ge.startDailyOver(2026, 12, 8);
+    ge.markDrsUsedOnCurrentBall();
+    ge.recordTimeout();
+    assert(ge.nextBall() == true);
+
+    ge.abandonOver();
+    auto snap = ge.getGameState();
+    assert(snap.results.size() == 6);
+    assert(snap.isOverComplete == true);
+    assert(snap.results[0].usedDrs == true);
+    assert(snap.results[0].reason == "timeout");
+    for (int i = 1; i < 6; ++i) {
+      assert(snap.results[i].runs == 0);
+      assert(snap.results[i].reason == "abandoned");
+    }
+
+    nlohmann::json savedArr = nlohmann::json::array();
+    for (const auto& r : snap.results) {
+      savedArr.push_back({
+          {"questionId", r.questionId},
+          {"runs", r.runs},
+          {"entityId", r.entityId},
+          {"canonicalName", r.canonicalName},
+          {"fact", r.fact},
+          {"reason", r.reason},
+          {"usedDrs", r.usedDrs},
+      });
+    }
+    GameEngine restored;
+    assert(restored.init(entitiesJson, questionsJson, dailyOversJson));
+    assert(restored.restoreDailyOver(2026, 12, 8, savedArr.dump()));
+    auto rSnap = restored.getGameState();
+    assert(rSnap.isOverComplete == true);
+    assert(rSnap.results[0].usedDrs == true);
+    assert(rSnap.results[5].reason == "abandoned");
+  }
+
+  std::cout << "[PASS] Audited pools, DRS max-4 cap & mid-over abandon settlement\n";
+}
+
 void testCryptoAndEncryptedInit(const std::string* entitiesJson,
                                 const std::string* questionsJson,
                                 const std::string* dailyOversJson) {
@@ -598,6 +728,7 @@ int main() {
     testResolutionPipeline(entitiesJson, questionsJson);
     testStateMachineOverLifecycle(entitiesJson, questionsJson, dailyOversJson);
     testDifficultyModesAndSeedDeterminism(entitiesJson, questionsJson, dailyOversJson);
+    testDrsAbandonAndAuditedPools(entitiesJson, questionsJson, dailyOversJson);
     testCryptoAndEncryptedInit(&entitiesJson, &questionsJson, &dailyOversJson);
   } else {
     // CI fallback when local data-src/ is intentionally gitignored

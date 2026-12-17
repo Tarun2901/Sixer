@@ -105,7 +105,17 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ onClose }) => {
             <strong className="text-[#DDD6FE]">1 DRS Review per Over:</strong> Spend your tactical
             review on a <strong className="text-[#F3F1EC]">Third Umpire Hint</strong> (era/country
             clue for a 4 or 6) or a <strong className="text-[#FCD34D]">Free Hit (+10s)</strong>{' '}
-            clock boost.
+            clock boost. Using DRS caps that ball&apos;s maximum reward at{' '}
+            <strong className="text-[#F3F1EC]">4 runs</strong> (you confirm the cost before
+            committing).
+          </div>
+          <div>
+            <strong className="text-[#F3F1EC]">Scorebook &amp; Clock Rules:</strong> Closed records
+            include every verified member through Dec 2026, while broad historical packs feature
+            curated notable sets — if a valid answer isn&apos;t listed yet, use the in-app{' '}
+            <strong className="text-[#F3F1EC]">Report</strong> link. Controls lock once an over starts,
+            the shot clock runs during live deliveries (including tab switches), and Daily Over resets
+            at midnight local time.
           </div>
         </div>
       </div>

@@ -31,6 +31,7 @@ import {
 
 const DAILY_STORAGE_PREFIX = 'sixer_daily_v2_';
 const ARCHIVE_COMPLETED_KEYS = 'sixer_archive_completed_v1';
+const ACTIVE_DAILY_CLOCK_KEY = 'sixer_daily_active_clock_v1';
 const STATS_STORAGE_KEY = 'sixer_stats_v2';
 const VAULT_STORAGE_KEY = 'sixer_vault_v1';
 const HISTORY_STORAGE_KEY = 'sixer_history_v1';
@@ -156,6 +157,7 @@ function toBallResult(raw: WasmBallResult): BallResult {
     fact: raw.fact,
     autoCorrectedFrom: raw.autoCorrectedFrom,
     reason: raw.reason,
+    usedDrs: Boolean(raw.usedDrs),
   };
 }
 
@@ -258,6 +260,55 @@ function markArchiveKeyCompleted(dateKey: string): boolean {
     // Ignore storage errors
   }
   return true;
+}
+
+export interface PersistedDailyActiveClock {
+  dateKey: string;
+  ballIndex: number;
+  deadlineMs: number;
+}
+
+export function loadDailyActiveClock(
+  dateKey: string,
+  ballIndex: number
+): PersistedDailyActiveClock | null {
+  try {
+    const raw = window.localStorage.getItem(ACTIVE_DAILY_CLOCK_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as PersistedDailyActiveClock;
+    if (
+      parsed &&
+      parsed.dateKey === dateKey &&
+      parsed.ballIndex === ballIndex &&
+      Number.isFinite(parsed.deadlineMs)
+    ) {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveDailyActiveClock(
+  dateKey: string,
+  ballIndex: number,
+  deadlineMs: number
+): void {
+  try {
+    const payload: PersistedDailyActiveClock = { dateKey, ballIndex, deadlineMs };
+    window.localStorage.setItem(ACTIVE_DAILY_CLOCK_KEY, JSON.stringify(payload));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function clearDailyActiveClock(): void {
+  try {
+    window.localStorage.removeItem(ACTIVE_DAILY_CLOCK_KEY);
+  } catch {
+    // Ignore storage errors
+  }
 }
 
 export function getTodayDailyProgress(): {
@@ -703,6 +754,18 @@ export function useCricketEngine(
     [engine]
   );
 
+  const markDrsUsedOnCurrentBall = useCallback(() => {
+    if (!engine) return;
+    engine.markDrsUsedOnCurrentBall();
+  }, [engine]);
+
+  const abandonOver = useCallback((): GameStateSnapshot | null => {
+    if (!engine) return null;
+    engine.abandonOver();
+    clearDailyActiveClock();
+    return syncAfterBallResolved(engine);
+  }, [engine, syncAfterBallResolved]);
+
   return {
     ready: Boolean(engine && gameState),
     error,
@@ -720,5 +783,7 @@ export function useCricketEngine(
     startEndlessNets,
     getMissedSixers,
     getDrsHint,
+    markDrsUsedOnCurrentBall,
+    abandonOver,
   };
 }

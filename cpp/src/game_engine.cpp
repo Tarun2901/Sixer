@@ -347,6 +347,7 @@ void GameEngine::startDailyOver(int year, int month, int day) {
   results_.clear();
   usedEntityIds_.clear();
   awaitingNextBall_ = false;
+  drsUsedOnCurrentBall_ = false;
 }
 
 bool GameEngine::restoreDailyOver(int year, int month, int day, const std::string& savedResultsJson) {
@@ -378,6 +379,7 @@ bool GameEngine::restoreDailyOver(int year, int month, int day, const std::strin
     br.fact = item.value("fact", "");
     br.autoCorrectedFrom = item.value("autoCorrectedFrom", "");
     br.reason = item.value("reason", "answered");
+    br.usedDrs = item.value("usedDrs", false);
 
     if (!br.entityId.empty()) {
       usedEntityIds_.insert(br.entityId);
@@ -385,6 +387,7 @@ bool GameEngine::restoreDailyOver(int year, int month, int day, const std::strin
     results_.push_back(std::move(br));
   }
   awaitingNextBall_ = false;
+  drsUsedOnCurrentBall_ = false;
   return true;
 }
 
@@ -420,6 +423,7 @@ void GameEngine::startEndlessNetsFiltered(uint32_t randomSeed,
   results_.clear();
   usedEntityIds_.clear();
   awaitingNextBall_ = false;
+  drsUsedOnCurrentBall_ = false;
 }
 
 int GameEngine::maxAllowedEditDistance(std::size_t len) const {
@@ -501,7 +505,7 @@ std::vector<AmbiguousCandidate> GameEngine::buildAmbiguousCandidates(
     const auto eIt = entityIndexById_.find(id);
     if (eIt == entityIndexById_.end()) continue;
     out.push_back(AmbiguousCandidate{id, entities_[eIt->second].canonicalName});
-    if (out.size() >= 6) break;
+    if (out.size() >= 12) break;
   }
   return out;
 }
@@ -591,7 +595,7 @@ SubmissionResult GameEngine::submitAnswer(const std::string& rawInput) {
   const std::string normalized = normalizeInput(trimmed);
   if (normalized.empty()) {
     res.status = "NOT_FOUND";
-    res.message = "Not in the scorebook. Try again!";
+    res.message = "Not in our scorebook yet — try another!";
     res.animationType = "idle";
     return res;
   }
@@ -622,6 +626,11 @@ SubmissionResult GameEngine::submitAnswer(const std::string& rawInput) {
     }
 
     const QuestionAnswer& qa = question.answers.at(entity->id);
+    const int awardedRuns = drsUsedOnCurrentBall_ ? std::min(qa.runs, 4) : qa.runs;
+    const std::string awardedTier =
+        (drsUsedOnCurrentBall_ && awardedRuns < qa.runs)
+            ? tierLabelForRuns(awardedRuns)
+            : qa.tierLabel;
     usedEntityIds_.insert(entity->id);
     awaitingNextBall_ = true;
 
@@ -630,26 +639,29 @@ SubmissionResult GameEngine::submitAnswer(const std::string& rawInput) {
     br.questionId = question.id;
     br.prompt = question.prompt;
     br.category = question.category;
-    br.runs = qa.runs;
-    br.tierLabel = qa.tierLabel;
+    br.runs = awardedRuns;
+    br.tierLabel = awardedTier;
     br.entityId = entity->id;
     br.canonicalName = entity->canonicalName;
     br.fact = qa.fact;
     br.autoCorrectedFrom = wasAutoCorrected ? trimmed : "";
     br.reason = "answered";
+    br.usedDrs = drsUsedOnCurrentBall_;
     results_.push_back(std::move(br));
 
     SubmissionResult ok;
     ok.status = "VALID";
-    ok.runs = qa.runs;
-    ok.tierLabel = qa.tierLabel;
+    ok.runs = awardedRuns;
+    ok.tierLabel = awardedTier;
     ok.entityId = entity->id;
     ok.canonicalName = entity->canonicalName;
     ok.matchedInput = trimmed;
     ok.wasAutoCorrected = wasAutoCorrected;
     ok.fact = qa.fact;
-    ok.animationType = std::to_string(qa.runs);
-    ok.message = qa.tierLabel;
+    ok.animationType = std::to_string(awardedRuns);
+    ok.message = (drsUsedOnCurrentBall_ && awardedRuns < qa.runs)
+                     ? (awardedTier + " (DRS capped at 4)")
+                     : awardedTier;
     return ok;
   };
 
@@ -719,7 +731,7 @@ SubmissionResult GameEngine::submitAnswer(const std::string& rawInput) {
 
   res.status = "NOT_FOUND";
   res.animationType = "idle";
-  res.message = "Not in the scorebook. Try again!";
+  res.message = "Not in our scorebook yet — try another!";
   return res;
 }
 
@@ -745,6 +757,7 @@ SubmissionResult GameEngine::finalizeWicket(const std::string& reason, const std
   br.runs = 0;
   br.tierLabel = tierLabelForRuns(0);
   br.reason = reason;
+  br.usedDrs = drsUsedOnCurrentBall_;
   results_.push_back(std::move(br));
 
   res.status = "VALID";
@@ -763,8 +776,38 @@ SubmissionResult GameEngine::recordSkip() {
   return finalizeWicket("skipped", "Left Alone: Clean Bowled!");
 }
 
+void GameEngine::markDrsUsedOnCurrentBall() {
+  if (!initialized_ || awaitingNextBall_ || results_.size() >= activeQuestionIds_.size()) {
+    return;
+  }
+  drsUsedOnCurrentBall_ = true;
+}
+
+void GameEngine::abandonOver() {
+  if (!initialized_) return;
+  awaitingNextBall_ = false;
+  drsUsedOnCurrentBall_ = false;
+  while (results_.size() < activeQuestionIds_.size() && results_.size() < 6) {
+    const int ballIdx = static_cast<int>(results_.size());
+    const std::string& qId = activeQuestionIds_[ballIdx];
+    BallResult br;
+    br.ballIndex = ballIdx;
+    br.questionId = qId;
+    const auto qIt = questionIndexById_.find(qId);
+    if (qIt != questionIndexById_.end()) {
+      br.prompt = questions_[qIt->second].prompt;
+      br.category = questions_[qIt->second].category;
+    }
+    br.runs = 0;
+    br.tierLabel = tierLabelForRuns(0);
+    br.reason = "abandoned";
+    results_.push_back(std::move(br));
+  }
+}
+
 bool GameEngine::nextBall() {
   awaitingNextBall_ = false;
+  drsUsedOnCurrentBall_ = false;
   return results_.size() < activeQuestionIds_.size();
 }
 
@@ -897,6 +940,7 @@ std::string GameEngine::getShareText() const {
   for (std::size_t i = 0; i < results_.size(); ++i) {
     if (i > 0) oss << ' ';
     oss << emojiForRuns(results_[i].runs);
+    if (results_[i].usedDrs) oss << '*';
   }
   return oss.str();
 }

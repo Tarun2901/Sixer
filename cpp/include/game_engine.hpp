@@ -28,6 +28,8 @@ class GameEngine {
   SubmissionResult submitAnswer(const std::string& rawInput);
   SubmissionResult recordTimeout();
   SubmissionResult recordSkip();
+  void markDrsUsedOnCurrentBall();
+  void abandonOver();
   bool nextBall();
 
   GameStateSnapshot getGameState() const;
@@ -94,6 +96,7 @@ class GameEngine {
   std::vector<BallResult> results_;
   std::unordered_set<std::string> usedEntityIds_;
   bool awaitingNextBall_ = false;
+  bool drsUsedOnCurrentBall_ = false;
 };
 
 }  // namespace sixer

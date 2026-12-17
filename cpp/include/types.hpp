@@ -55,6 +55,7 @@ struct BallResult {
   std::string fact;
   std::string autoCorrectedFrom;
   std::string reason;
+  bool usedDrs = false;
 };
 
 struct AmbiguousCandidate {

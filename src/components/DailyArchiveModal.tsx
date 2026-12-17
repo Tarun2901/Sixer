@@ -97,25 +97,25 @@ export const DailyArchiveModal: React.FC<DailyArchiveModalProps> = ({
           <strong className="text-[#F3F1EC]">Daily Streak</strong> or live daily leaderboard score.
         </div>
 
-        <div className="flex items-center gap-1.5 p-1 rounded-xl broadcast-inset">
+        <div className="flex items-center gap-1.5 p-1 rounded-xl broadcast-inset overflow-x-auto">
           {(
             [
               { id: 'all', label: `All (${entries.length})` },
               {
                 id: 'unplayed',
-                label: `To Play (${entries.filter((e) => e.status !== 'completed').length})`,
+                label: `Unplayed (${entries.filter((e) => e.status !== 'completed').length})`,
               },
-              { id: 'completed', label: `Completed (${completedCount})` },
+              { id: 'completed', label: `Done (${completedCount})` },
             ] as Array<{ id: ArchiveFilter; label: string }>
           ).map((tab) => (
             <button
               key={tab.id}
               type="button"
               onClick={() => setFilter(tab.id)}
-              className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-medium transition cursor-pointer ${
+              className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-medium whitespace-nowrap transition cursor-pointer ${
                 filter === tab.id
                   ? 'bg-[#161D27] text-[#F3F1EC] border border-white/15'
-                  : 'text-[#647285] hover:text-[#9CA8B8] border border-transparent'
+                  : 'text-[#8292A6] hover:text-[#9CA8B8] border border-transparent'
               }`}
             >
               {tab.label}

@@ -222,3 +222,55 @@ grant execute on function public.get_daily_leaderboard(text, text) to anon, auth
 
 revoke all on function public.record_daily_score(text, text, text, integer, integer) from public;
 grant execute on function public.record_daily_score(text, text, text, integer, integer) to anon, authenticated;
+
+-- 6. Missing answer reports table (P0-1 audit feedback pipeline)
+create table if not exists public.missing_answer_reports (
+  id bigint generated always as identity primary key,
+  question_id text not null,
+  prompt text not null default '',
+  submitted_text text not null,
+  device_id text not null default '',
+  created_at timestamptz not null default now()
+);
+
+alter table public.missing_answer_reports enable row level security;
+
+revoke all on table public.missing_answer_reports from anon, authenticated;
+
+create or replace function public.report_missing_answer(
+  p_question_id text,
+  p_submitted_text text,
+  p_prompt text default '',
+  p_device_id text default ''
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_qid text;
+  v_text text;
+  v_prompt text;
+  v_device text;
+  v_id bigint;
+begin
+  v_qid := left(trim(coalesce(p_question_id, '')), 120);
+  v_text := left(trim(coalesce(p_submitted_text, '')), 160);
+  v_prompt := left(trim(coalesce(p_prompt, '')), 260);
+  v_device := left(trim(coalesce(p_device_id, '')), 80);
+
+  if length(v_qid) = 0 or length(v_text) = 0 then
+    return jsonb_build_object('ok', false, 'error', 'invalid_payload');
+  end if;
+
+  insert into public.missing_answer_reports (question_id, prompt, submitted_text, device_id)
+  values (v_qid, v_prompt, v_text, v_device)
+  returning id into v_id;
+
+  return jsonb_build_object('ok', true, 'id', v_id);
+end;
+$$;
+
+revoke all on function public.report_missing_answer(text, text, text, text) from public;
+grant execute on function public.report_missing_answer(text, text, text, text) to anon, authenticated;

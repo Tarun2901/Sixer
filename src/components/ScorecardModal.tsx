@@ -12,6 +12,7 @@ import {
   Infinity as InfinityIcon,
   RotateCcw,
   Share2,
+  ShieldCheck,
   Swords,
   Trophy,
   Users,
@@ -507,16 +508,27 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
                               : 'bg-[#22C55E]/15 border-[#22C55E]/50 text-[#86EFAC]'
                       }`}
                     >
-                      {r.runs === 0 ? 'W' : `+${r.runs}`}
+                      {r.runs === 0 ? 'W' : `+${r.runs}${r.usedDrs ? '*' : ''}`}
                     </span>
 
                     <div className="min-w-0">
                       <div className="text-xs text-[#9CA8B8] truncate">{r.prompt}</div>
-                      <div className="text-sm font-semibold text-[#F3F1EC] truncate">
-                        {r.canonicalName || 'Clean Bowled (0 Runs)'}{' '}
-                        <span className="text-xs font-normal text-[#647285]">
+                      <div className="text-sm font-semibold text-[#F3F1EC] flex flex-wrap items-center gap-1.5">
+                        <span className="truncate">
+                          {r.canonicalName ||
+                            (r.reason === 'abandoned'
+                              ? 'Innings Abandoned (0 Runs)'
+                              : 'Clean Bowled (0 Runs)')}
+                        </span>
+                        <span className="text-xs font-normal text-[#8292A6]">
                           &bull; {r.tierLabel}
                         </span>
+                        {r.usedDrs && (
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono-tabular bg-[#8B5CF6]/15 border border-[#8B5CF6]/45 text-[#DDD6FE]">
+                            <ShieldCheck className="w-2.5 h-2.5" />
+                            DRS &bull; Max 4
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>

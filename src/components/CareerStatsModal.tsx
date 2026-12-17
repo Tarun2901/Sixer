@@ -58,8 +58,8 @@ export const CareerStatsModal: React.FC<CareerStatsModalProps> = ({
           {(
             [
               { id: 'overview', label: 'Overview', icon: BarChart3 },
-              { id: 'vault', label: `6-Run Vault (${vaultEntries.length})`, icon: Sparkles },
-              { id: 'history', label: `Match Log (${matchHistory.length})`, icon: History },
+              { id: 'vault', label: `6s Vault (${vaultEntries.length})`, icon: Sparkles },
+              { id: 'history', label: `History (${matchHistory.length})`, icon: History },
             ] as const
           ).map((item) => {
             const Icon = item.icon;
@@ -69,10 +69,10 @@ export const CareerStatsModal: React.FC<CareerStatsModalProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id)}
-                className={`py-2 px-2 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                className={`py-2 px-2 rounded-lg text-xs font-medium whitespace-nowrap inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${
                   active
                     ? 'bg-[#161D27] text-[#F3F1EC] border border-white/15'
-                    : 'text-[#647285] hover:text-[#9CA8B8] border border-transparent'
+                    : 'text-[#8292A6] hover:text-[#9CA8B8] border border-transparent'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" />

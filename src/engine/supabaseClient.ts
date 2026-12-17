@@ -82,6 +82,82 @@ export async function recordAnswerPick(
   }
 }
 
+export const MIN_RARITY_SAMPLE_SIZE = 50;
+
+export function isRarityDisplayHonest(runs: number, rarity: RarityStats | null | undefined): boolean {
+  if (!rarity || runs <= 0) return false;
+  if (!Number.isFinite(rarity.totalPicks) || rarity.totalPicks < MIN_RARITY_SAMPLE_SIZE) {
+    return false;
+  }
+  if (!Number.isFinite(rarity.percentage)) return false;
+  if (runs >= 4 && rarity.percentage > 35) return false;
+  if (runs === 1 && rarity.percentage < 10) return false;
+  return true;
+}
+
+const LOCAL_MISSING_REPORTS_KEY = 'sixer_missing_reports_v1';
+
+export interface MissingAnswerReportRecord {
+  questionId: string;
+  prompt: string;
+  submittedText: string;
+  createdAt: string;
+  synced: boolean;
+}
+
+function saveLocalMissingReport(entry: MissingAnswerReportRecord): void {
+  try {
+    const raw = window.localStorage.getItem(LOCAL_MISSING_REPORTS_KEY);
+    const list: MissingAnswerReportRecord[] = raw ? JSON.parse(raw) : [];
+    const safeList = Array.isArray(list) ? list : [];
+    safeList.unshift(entry);
+    window.localStorage.setItem(LOCAL_MISSING_REPORTS_KEY, JSON.stringify(safeList.slice(0, 50)));
+  } catch {
+    // Ignore storage quota/private browsing restrictions.
+  }
+}
+
+export async function reportMissingAnswer(options: {
+  questionId: string;
+  submittedText: string;
+  prompt?: string;
+  deviceId?: string;
+}): Promise<{ recorded: boolean; syncedRemotely: boolean }> {
+  const questionId = options.questionId.trim();
+  const submittedText = options.submittedText.trim();
+  if (!questionId || !submittedText) {
+    return { recorded: false, syncedRemotely: false };
+  }
+
+  let syncedRemotely = false;
+  const client = getSupabaseClient();
+  if (client) {
+    try {
+      const { data, error } = await client.rpc('report_missing_answer', {
+        p_question_id: questionId,
+        p_submitted_text: submittedText,
+        p_prompt: (options.prompt ?? '').trim(),
+        p_device_id: (options.deviceId ?? '').trim(),
+      });
+      if (!error && data && typeof data === 'object' && (data as { ok?: boolean }).ok) {
+        syncedRemotely = true;
+      }
+    } catch {
+      syncedRemotely = false;
+    }
+  }
+
+  saveLocalMissingReport({
+    questionId,
+    prompt: (options.prompt ?? '').trim(),
+    submittedText,
+    createdAt: new Date().toISOString(),
+    synced: syncedRemotely,
+  });
+
+  return { recorded: true, syncedRemotely };
+}
+
 function normalizeLeaderboardPayload(data: unknown): DailyLeaderboardData | null {
   if (!data || typeof data !== 'object') return null;
   const rec = data as Record<string, unknown>;

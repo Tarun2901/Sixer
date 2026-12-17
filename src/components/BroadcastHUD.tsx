@@ -6,6 +6,7 @@ import {
   HelpCircle,
   History,
   Infinity as InfinityIcon,
+  Lock,
   Swords,
   Users,
   Volume2,
@@ -56,6 +57,8 @@ interface BroadcastHUDProps {
   onOpenHelp: () => void;
   onOpenScorecard: () => void;
   isOverComplete: boolean;
+  isMatchLocked?: boolean;
+  isReadyBeat?: boolean;
 }
 
 function getPipStyle(runs: BallRuns): string {
@@ -107,6 +110,8 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
   onOpenHelp,
   onOpenScorecard,
   isOverComplete,
+  isMatchLocked = false,
+  isReadyBeat = false,
 }) => {
   const totalRuns = results.reduce((sum, r) => sum + r.runs, 0);
   const ballsBowled = results.length;
@@ -262,7 +267,7 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
                       : 'text-current opacity-80'
                 }`}
               />
-              <span>{secondsLeft.toFixed(1)}s</span>
+              <span>{isReadyBeat ? 'READY' : `${secondsLeft.toFixed(1)}s`}</span>
             </div>
 
             {isOverComplete && (
@@ -335,25 +340,31 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
                 role="group"
                 aria-label="Endless Nets difficulty"
               >
-                <span className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#647285] mr-0.5">
+                <span className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#8292A6] mr-0.5 inline-flex items-center gap-1">
+                  {(isMatchLocked || activeRoomCode) && <Lock className="w-2.5 h-2.5" />}
                   Pace:
                 </span>
                 {(['easy', 'medium', 'hard'] as DifficultyMode[]).map((diffKey) => {
                   const meta = DIFFICULTY_META[diffKey];
                   const active =
                     (activeChallenge || activeRoomCode ? difficulty : selectedDifficulty) === diffKey;
+                  const locked = Boolean(activeRoomCode) || isMatchLocked;
                   return (
                     <button
                       key={diffKey}
                       type="button"
-                      disabled={Boolean(activeRoomCode)}
+                      disabled={locked}
                       onClick={() => onSelectDifficulty(diffKey)}
-                      title={meta.description}
+                      title={
+                        isMatchLocked
+                          ? 'Pace locked during live over — finish over to switch'
+                          : meta.description
+                      }
                       className={`px-2 sm:px-2.5 py-1 rounded-lg text-[11px] font-medium border transition whitespace-nowrap ${
                         active
                           ? 'bg-[#161D27] border-white/22 text-[#F3F1EC]'
-                          : 'bg-transparent border-white/8 text-[#647285] hover:text-[#9CA8B8]'
-                      } ${activeRoomCode ? 'opacity-65 cursor-not-allowed' : 'cursor-pointer'}`}
+                          : 'bg-transparent border-white/8 text-[#8292A6] hover:text-[#9CA8B8]'
+                      } ${locked ? 'opacity-55 cursor-not-allowed' : 'cursor-pointer'}`}
                     >
                       {diffKey === 'hard' ? (
                         <>
@@ -380,17 +391,23 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
                 {CATEGORY_OPTIONS.map((opt) => {
                   const active =
                     (activeChallenge || activeRoomCode ? categoryFilter : selectedCategory) === opt.id;
+                  const locked = Boolean(activeRoomCode) || isMatchLocked;
                   return (
                     <button
                       key={opt.id}
                       type="button"
-                      disabled={Boolean(activeRoomCode)}
+                      disabled={locked}
                       onClick={() => onSelectCategory(opt.id)}
+                      title={
+                        isMatchLocked
+                          ? 'Pack locked during live over — finish over to switch'
+                          : opt.label
+                      }
                       className={`px-2 py-0.5 rounded-md text-[11px] font-medium border transition whitespace-nowrap ${
                         active
                           ? 'bg-[#161D27] border-[#22C55E]/45 text-[#4ADE80]'
-                          : 'bg-transparent border-white/8 text-[#647285] hover:text-[#9CA8B8]'
-                      } ${activeRoomCode ? 'opacity-65 cursor-not-allowed' : 'cursor-pointer'}`}
+                          : 'bg-transparent border-white/8 text-[#8292A6] hover:text-[#9CA8B8]'
+                      } ${locked ? 'opacity-55 cursor-not-allowed' : 'cursor-pointer'}`}
                     >
                       {opt.shortLabel}
                     </button>

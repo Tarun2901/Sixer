@@ -57,6 +57,35 @@ for (const e of entities) {
   entityMap.set(e.id, e);
 }
 
+const normalizeAlias = (s) =>
+  String(s)
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const aliasOwners = new Map();
+for (const e of entities) {
+  const forms = [e.canonicalName, ...(Array.isArray(e.aliases) ? e.aliases : [])];
+  for (const rawForm of forms) {
+    const norm = normalizeAlias(rawForm);
+    if (!norm) {
+      errors.push(`Entity ${e.id} has an empty normalized alias/name ("${rawForm}").`);
+      continue;
+    }
+    const existing = aliasOwners.get(norm);
+    if (existing && existing !== e.id) {
+      errors.push(
+        `Alias collision on "${rawForm}" (normalized "${norm}") between "${existing}" and "${e.id}".`
+      );
+    } else {
+      aliasOwners.set(norm, e.id);
+    }
+  }
+}
+
 const seenQuestionIds = new Set();
 const difficultyCounts = { easy: 0, medium: 0, hard: 0 };
 

@@ -30,6 +30,9 @@ interface AnswerInputProps {
   usedEntities: UsedEntityChip[];
   onUseDrsHint: () => void;
   onUseDrsFreeHit: () => void;
+  canReportMissing?: boolean;
+  reportSubmitted?: boolean;
+  onReportMissingAnswer?: () => void;
   feedback: {
     text: string;
     tone: 'error' | 'hint';
@@ -51,10 +54,14 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
   usedEntities,
   onUseDrsHint,
   onUseDrsFreeHit,
+  canReportMissing = false,
+  reportSubmitted = false,
+  onReportMissingAnswer,
   feedback,
 }) => {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [drsOpen, setDrsOpen] = useState(false);
+  const [pendingDrsChoice, setPendingDrsChoice] = useState<'hint' | 'free_hit' | null>(null);
 
   const usedIdSet = useMemo(() => new Set(usedEntities.map((u) => u.entityId)), [usedEntities]);
 
@@ -70,6 +77,7 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
   useEffect(() => {
     if (!drsAvailable || disabled) {
       setDrsOpen(false);
+      setPendingDrsChoice(null);
     }
   }, [drsAvailable, disabled]);
 
@@ -114,29 +122,60 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
           )}
 
           {drsOpen && drsAvailable && (
-            <div className="inline-flex flex-wrap items-center justify-center gap-2 p-1.5 rounded-xl broadcast-surface-elevated">
-              <button
-                type="button"
-                onClick={() => {
-                  setDrsOpen(false);
-                  onUseDrsHint();
-                }}
-                className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#8B5CF6]/20 border border-[#8B5CF6]/50 text-[#DDD6FE] hover:bg-[#8B5CF6]/30 transition cursor-pointer"
-              >
-                <Eye className="w-3.5 h-3.5" />
-                <span>Third Umpire Hint</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setDrsOpen(false);
-                  onUseDrsFreeHit();
-                }}
-                className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#F59E0B]/15 border border-[#F59E0B]/45 text-[#FCD34D] hover:bg-[#F59E0B]/25 transition cursor-pointer"
-              >
-                <Timer className="w-3.5 h-3.5" />
-                <span>Free Hit (+10s)</span>
-              </button>
+            <div className="inline-flex flex-wrap items-center justify-center gap-2 p-2 rounded-xl broadcast-surface-elevated border border-white/12">
+              {pendingDrsChoice ? (
+                <>
+                  <span className="text-xs text-[#F3F1EC] px-1">
+                    Use{' '}
+                    <strong className="text-[#DDD6FE]">
+                      {pendingDrsChoice === 'hint' ? 'Third Umpire Hint' : 'Free Hit (+10s)'}
+                    </strong>
+                    ? <span className="text-[#FCD34D] font-semibold">Max 4 runs on this ball.</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const choice = pendingDrsChoice;
+                      setPendingDrsChoice(null);
+                      setDrsOpen(false);
+                      if (choice === 'hint') {
+                        onUseDrsHint();
+                      } else {
+                        onUseDrsFreeHit();
+                      }
+                    }}
+                    className="min-h-[34px] inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold bg-[#22C55E] hover:bg-[#16A34A] text-[#090C10] transition cursor-pointer"
+                  >
+                    Confirm DRS
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPendingDrsChoice(null)}
+                    className="min-h-[34px] inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium bg-[#161D27] border border-white/10 text-[#9CA8B8] hover:text-[#F3F1EC] transition cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setPendingDrsChoice('hint')}
+                    className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#8B5CF6]/20 border border-[#8B5CF6]/50 text-[#DDD6FE] hover:bg-[#8B5CF6]/30 transition cursor-pointer"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>Hint (Max 4 runs)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPendingDrsChoice('free_hit')}
+                    className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#F59E0B]/15 border border-[#F59E0B]/45 text-[#FCD34D] hover:bg-[#F59E0B]/25 transition cursor-pointer"
+                  >
+                    <Timer className="w-3.5 h-3.5" />
+                    <span>Free Hit +10s (Max 4)</span>
+                  </button>
+                </>
+              )}
             </div>
           )}
         </div>
@@ -167,9 +206,9 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
         </div>
       )}
 
-      {/* Inline validation / hint + DRS trigger */}
+      {/* Inline validation / hint + missing-answer report + DRS trigger */}
       <div className="min-h-[32px] mb-1.5 flex items-center justify-between gap-2">
-        <div className="flex-1 flex items-center justify-start sm:justify-center min-w-0">
+        <div className="flex-1 flex flex-wrap items-center justify-start sm:justify-center gap-1.5 min-w-0">
           {feedback && (
             <div
               key={feedback.shakeKey}
@@ -187,51 +226,70 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
               <span className="truncate">{feedback.text}</span>
             </div>
           )}
+
+          {!disabled && canReportMissing && onReportMissingAnswer && (
+            <button
+              type="button"
+              disabled={reportSubmitted}
+              onClick={onReportMissingAnswer}
+              className={`px-2 py-1 rounded-md text-[11px] font-medium border transition shrink-0 ${
+                reportSubmitted
+                  ? 'bg-[#22C55E]/12 border-[#22C55E]/35 text-[#86EFAC] cursor-default'
+                  : 'bg-[#161D27] border-white/12 text-[#9CA8B8] hover:text-[#F3F1EC] hover:border-white/25 cursor-pointer'
+              }`}
+            >
+              {reportSubmitted ? 'Reported ✓' : 'Think this counts? Report'}
+            </button>
+          )}
         </div>
 
         {!disabled && (
           <button
             type="button"
-            onClick={() => setDrsOpen((prev) => !prev)}
+            onClick={() => {
+              setDrsOpen((prev) => {
+                if (prev) setPendingDrsChoice(null);
+                return !prev;
+              });
+            }}
             disabled={!drsAvailable}
             className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-display tracking-wide uppercase font-bold border transition shrink-0 ${
               drsAvailable
                 ? 'bg-[#161D27] border-[#8B5CF6]/55 text-[#DDD6FE] hover:border-[#8B5CF6] cursor-pointer'
-                : 'broadcast-inset text-[#647285] cursor-not-allowed'
+                : 'broadcast-inset text-[#8292A6] cursor-not-allowed'
             }`}
             title={
               drsAvailable
-                ? 'Use your 1 DRS Review per over (Hint or +10s Free Hit)'
+                ? 'Use your 1 DRS Review per over (Hint or +10s Free Hit; max 4 runs)'
                 : 'DRS Review already used this over'
             }
           >
             <ShieldCheck className="w-3.5 h-3.5" />
-            <span>{drsAvailable ? 'DRS Review (1)' : 'DRS Used'}</span>
+            <span>{drsAvailable ? 'DRS (Max 4)' : 'DRS Used'}</span>
           </button>
         )}
       </div>
 
       <form
         onSubmit={handleFormSubmit}
-        key={feedback ? `form-${feedback.shakeKey}` : 'form-steady'}
-        className={`${feedback ? 'animate-shake' : ''} broadcast-surface rounded-2xl p-1.5 sm:p-2 flex items-center gap-2 focus-within:border-[#22C55E]/70 transition-colors`}
+        autoComplete="off"
+        className="broadcast-surface rounded-2xl p-1.5 sm:p-2 flex items-center gap-2 focus-within:border-[#22C55E]/70 transition-colors"
       >
         <input
           ref={inputRef}
+          name="sixer-cricket-answer"
           type="text"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           disabled={disabled}
-          placeholder={
-            disabled
-              ? 'Ball complete. Review scorecard or advance...'
-              : 'Enter cricket answer (rarer picks score higher)...'
-          }
+          placeholder={disabled ? 'Ball complete — continue...' : 'Enter cricket answer...'}
           autoComplete="off"
           autoCorrect="off"
+          autoCapitalize="none"
           spellCheck={false}
+          enterKeyHint="send"
           aria-label="Cricket trivia answer"
-          className="flex-1 min-w-0 bg-transparent px-3 py-2 text-sm sm:text-base text-[#F3F1EC] placeholder:text-[#647285] focus:outline-none disabled:opacity-50"
+          className="flex-1 min-w-0 bg-transparent px-3 py-2 text-sm sm:text-base text-[#F3F1EC] placeholder:text-[#8292A6] focus:outline-none disabled:opacity-50"
         />
 
         {!disabled && (

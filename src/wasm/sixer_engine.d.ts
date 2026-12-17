@@ -16,6 +16,7 @@ export interface WasmBallResult {
   fact: string;
   autoCorrectedFrom: string;
   reason: string;
+  usedDrs: boolean;
 }
 
 export interface WasmAmbiguousCandidate {
@@ -73,6 +74,8 @@ export interface WasmGameEngine {
   submitAnswer(rawInput: string): WasmSubmissionResult;
   recordTimeout(): WasmSubmissionResult;
   recordSkip(): WasmSubmissionResult;
+  markDrsUsedOnCurrentBall(): void;
+  abandonOver(): void;
   nextBall(): boolean;
   getGameState(): WasmGameStateSnapshot;
   getCuratedDailyDates(): WasmVector<string>;

@@ -39,7 +39,8 @@ EMSCRIPTEN_BINDINGS(sixer_engine) {
       .field("canonicalName", &sixer::BallResult::canonicalName)
       .field("fact", &sixer::BallResult::fact)
       .field("autoCorrectedFrom", &sixer::BallResult::autoCorrectedFrom)
-      .field("reason", &sixer::BallResult::reason);
+      .field("reason", &sixer::BallResult::reason)
+      .field("usedDrs", &sixer::BallResult::usedDrs);
 
   value_object<sixer::AmbiguousCandidate>("AmbiguousCandidate")
       .field("entityId", &sixer::AmbiguousCandidate::entityId)
@@ -98,6 +99,8 @@ EMSCRIPTEN_BINDINGS(sixer_engine) {
       .function("submitAnswer", &sixer::GameEngine::submitAnswer)
       .function("recordTimeout", &sixer::GameEngine::recordTimeout)
       .function("recordSkip", &sixer::GameEngine::recordSkip)
+      .function("markDrsUsedOnCurrentBall", &sixer::GameEngine::markDrsUsedOnCurrentBall)
+      .function("abandonOver", &sixer::GameEngine::abandonOver)
       .function("nextBall", &sixer::GameEngine::nextBall)
       .function("getGameState", &sixer::GameEngine::getGameState)
       .function("getCuratedDailyDates", &sixer::GameEngine::getCuratedDailyDates)

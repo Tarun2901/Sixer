@@ -127,7 +127,7 @@ export async function generateScorecardPngBlob(
 
     ctx.fillStyle = colors.text;
     ctx.font = '700 40px "JetBrains Mono", monospace';
-    ctx.fillText(runs === 0 ? 'W' : `+${runs}`, x + 16, pipY + 76);
+    ctx.fillText(runs === 0 ? 'W' : `+${runs}${res?.usedDrs ? '*' : ''}`, x + 16, pipY + 76);
 
     const pickLabel = res?.canonicalName || 'Clean Bowled';
     ctx.fillStyle = '#F3F1EC';

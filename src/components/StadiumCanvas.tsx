@@ -185,15 +185,17 @@ export const StadiumCanvas: React.FC<StadiumCanvasProps> = ({ event, isTimeCriti
         window.setTimeout(() => setShakeSix(false), 500);
         try {
           void confetti({
-            particleCount: 85,
-            spread: 76,
-            origin: { x: 0.25, y: 0.6 },
+            particleCount: 45,
+            spread: 64,
+            origin: { x: 0.2, y: 0.88 },
+            disableForReducedMotion: true,
             colors: ['#A855F7', '#F59E0B', '#06B6D4', '#FFFFFF'],
           });
           void confetti({
-            particleCount: 85,
-            spread: 76,
-            origin: { x: 0.75, y: 0.6 },
+            particleCount: 45,
+            spread: 64,
+            origin: { x: 0.8, y: 0.88 },
+            disableForReducedMotion: true,
             colors: ['#A855F7', '#F59E0B', '#10B981', '#FFFFFF'],
           });
         } catch {

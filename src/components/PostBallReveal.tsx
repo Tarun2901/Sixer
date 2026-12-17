@@ -1,6 +1,7 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowRight, Globe, Trophy, Wand2 } from 'lucide-react';
+import { ArrowRight, Globe, ShieldCheck, Trophy, Wand2 } from 'lucide-react';
+import { isRarityDisplayHonest } from '../engine/supabaseClient';
 import type { BallResult, BallRuns, MissedSixer, RarityStats } from '../types';
 
 interface PostBallRevealProps {
@@ -8,6 +9,7 @@ interface PostBallRevealProps {
   isLastBall: boolean;
   sampleGem: MissedSixer | null;
   rarity: RarityStats | null;
+  disableKeyShortcut?: boolean;
   onNext: () => void;
 }
 
@@ -33,9 +35,21 @@ export const PostBallReveal: React.FC<PostBallRevealProps> = ({
   isLastBall,
   sampleGem,
   rarity,
+  disableKeyShortcut = false,
   onNext,
 }) => {
+  const nextBtnRef = useRef<HTMLButtonElement | null>(null);
+
   useEffect(() => {
+    if (disableKeyShortcut) return;
+    const focusId = window.setTimeout(() => {
+      nextBtnRef.current?.focus({ preventScroll: true });
+    }, 60);
+    return () => window.clearTimeout(focusId);
+  }, [disableKeyShortcut]);
+
+  useEffect(() => {
+    if (disableKeyShortcut) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
@@ -44,7 +58,9 @@ export const PostBallReveal: React.FC<PostBallRevealProps> = ({
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [onNext]);
+  }, [onNext, disableKeyShortcut]);
+
+  const showHonestRarity = Boolean(rarity && isRarityDisplayHonest(result.runs, rarity));
 
   return (
     <motion.div
@@ -54,7 +70,7 @@ export const PostBallReveal: React.FC<PostBallRevealProps> = ({
       transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
       className="w-full max-w-3xl mx-auto px-3 sm:px-6 pb-3 sm:pb-4 z-30 shrink-0"
     >
-      <div className="broadcast-surface rounded-2xl p-4 sm:p-5 border border-white/12 shadow-[0_-12px_40px_rgba(0,0,0,0.6)]">
+      <div className="broadcast-surface rounded-2xl p-3.5 sm:p-5 border border-white/12 shadow-[0_-12px_40px_rgba(0,0,0,0.6)]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
           <div className="space-y-2 flex-1 min-w-0">
             {result.autoCorrectedFrom && result.canonicalName && (
@@ -85,13 +101,24 @@ export const PostBallReveal: React.FC<PostBallRevealProps> = ({
                 {result.canonicalName ||
                   (result.reason === 'timeout'
                     ? 'Time Expired: Clean Bowled!'
-                    : 'Left Alone: Clean Bowled!')}
+                    : result.reason === 'abandoned'
+                      ? 'Innings Abandoned'
+                      : 'Left Alone: Clean Bowled!')}
               </h3>
 
-              {rarity && result.runs > 0 && (
+              {result.usedDrs && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-mono-tabular bg-[#8B5CF6]/15 border border-[#8B5CF6]/45 text-[#DDD6FE]">
+                  <ShieldCheck className="w-3 h-3" />
+                  <span>DRS &bull; Max 4</span>
+                </span>
+              )}
+
+              {showHonestRarity && rarity && (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-mono-tabular broadcast-inset text-[#9CA8B8]">
                   <Globe className="w-3 h-3 text-[#22C55E]" />
-                  <span>Picked by {rarity.percentage}% of players</span>
+                  <span>
+                    Picked by {rarity.percentage}% ({rarity.totalPicks} picks)
+                  </span>
                 </span>
               )}
             </div>
@@ -112,6 +139,7 @@ export const PostBallReveal: React.FC<PostBallRevealProps> = ({
           </div>
 
           <button
+            ref={nextBtnRef}
             type="button"
             onClick={onNext}
             className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-display font-bold uppercase tracking-wider text-base bg-[#22C55E] hover:bg-[#16A34A] text-[#090C10] transition shrink-0 cursor-pointer active:scale-[0.985]"

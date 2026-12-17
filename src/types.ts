@@ -79,6 +79,7 @@ export interface BallResult {
   fact: string;
   autoCorrectedFrom: string;
   reason: string;
+  usedDrs?: boolean;
 }
 
 export interface SubmissionResult {
