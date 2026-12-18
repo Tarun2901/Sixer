@@ -151,16 +151,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     <div className="min-h-dvh stadium-backdrop text-[#F3F1EC] flex flex-col justify-between relative overflow-x-hidden">
       {/* Top Broadcast Bar */}
       <header className="w-full max-w-6xl mx-auto px-3 sm:px-6 pt-3 sm:pt-4 z-20">
-        <div className="broadcast-surface rounded-2xl px-3.5 py-2.5 sm:px-5 sm:py-3 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <CricketBallMark className="w-9 h-9 shrink-0" />
+        <div className="broadcast-surface rounded-2xl px-3 py-2 sm:px-5 sm:py-3 flex items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <CricketBallMark className="w-8 h-8 sm:w-9 sm:h-9 shrink-0" />
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h1 className="font-display font-bold tracking-wider text-2xl leading-none text-[#F3F1EC]">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <h1 className="font-display font-bold tracking-wider text-xl sm:text-2xl leading-none text-[#F3F1EC] shrink-0">
                   SIXER
                 </h1>
                 <span
-                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-mono-tabular uppercase tracking-wider border ${
+                  data-testid="pavilion-status-badge"
+                  className={`inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-0.5 rounded text-[9px] sm:text-[10px] font-mono-tabular uppercase tracking-normal sm:tracking-wider border shrink-0 ${
                     ready
                       ? 'bg-[#22C55E]/10 text-[#4ADE80] border-[#22C55E]/25'
                       : 'bg-[#161D27] text-[#9CA8B8] border-white/10'
@@ -183,11 +184,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={onOpenCareerStats}
-              className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#161D27] hover:bg-[#1D2633] border border-white/10 text-xs font-medium text-[#F3F1EC] transition cursor-pointer active:scale-[0.985]"
+              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-[#161D27] hover:bg-[#1D2633] border border-white/10 text-xs font-medium text-[#F3F1EC] transition cursor-pointer active:scale-[0.985]"
               aria-label="Career Stats"
             >
               <BarChart3 className="w-4 h-4 text-[#9CA8B8]" />
@@ -213,7 +214,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <button
               type="button"
               onClick={onOpenHelp}
-              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#161D27] hover:bg-[#1D2633] border border-white/10 text-xs font-medium text-[#F3F1EC] transition cursor-pointer active:scale-[0.985]"
+              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-[#161D27] hover:bg-[#1D2633] border border-white/10 text-xs font-medium text-[#F3F1EC] transition cursor-pointer active:scale-[0.985]"
               aria-label="How to play SIXER"
             >
               <HelpCircle className="w-4 h-4 text-[#9CA8B8]" />
@@ -244,11 +245,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 format below before stepping to the crease.
               </p>
 
-              <div className="pt-1 flex flex-wrap items-center justify-center lg:justify-start gap-x-3.5 gap-y-1.5 text-xs font-mono-tabular text-[#9CA8B8]">
+              <div className="pt-1 flex flex-wrap items-center justify-center lg:justify-start gap-x-2.5 sm:gap-x-3.5 gap-y-1.5 text-xs font-mono-tabular text-[#9CA8B8]">
                 <span className="whitespace-nowrap">1 DRS Review / Over</span>
-                <span className="hidden sm:inline text-white/20" aria-hidden="true">|</span>
+                <span className="text-white/25" aria-hidden="true">|</span>
                 <span className="whitespace-nowrap">1v1 Challenge Links</span>
-                <span className="hidden sm:inline text-white/20" aria-hidden="true">|</span>
+                <span className="hidden sm:inline text-white/25" aria-hidden="true">|</span>
                 <span className="whitespace-nowrap text-[#F59E0B]">Daily Streak: {stats.currentDailyStreak}</span>
               </div>
             </div>

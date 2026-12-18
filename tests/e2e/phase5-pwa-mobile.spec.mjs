@@ -205,6 +205,13 @@ test.describe('Phase 5: Mobile 360px, Self-Hosted Assets, Spoiler-Free PNG & Off
     expect(externalRequests).toEqual([]);
     expect(loadedChunkUrls.some((u) => u.includes('supabase-vendor'))).toBe(false);
 
+    // Pavilion badge must not overlap Career Stats button on 360px iPhone-class width
+    const badgeBox = await page.getByTestId('pavilion-status-badge').boundingBox();
+    const careerBtnBox = await page.getByRole('button', { name: 'Career Stats' }).boundingBox();
+    expect(badgeBox).not.toBeNull();
+    expect(careerBtnBox).not.toBeNull();
+    expect(badgeBox.x + badgeBox.width).toBeLessThanOrEqual(careerBtnBox.x - 4);
+
     // Ball-1 (0/6 completed) persistence: start Endless Nets, reload before any ball finishes -> Resume offers 0/6
     await page.getByRole('button', { name: /Enter the Nets/i }).click();
     await expect(page.getByText('Ball 1 of 6')).toBeVisible();
