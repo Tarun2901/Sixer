@@ -1,4 +1,9 @@
 import { expect, test } from '@playwright/test';
+import { mockExternalSupabase } from './testHelpers.mjs';
+
+test.beforeEach(async ({ context }) => {
+  await mockExternalSupabase(context);
+});
 
 function expectedTodayOverNumber() {
   const now = new Date();

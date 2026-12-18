@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
+import { mockExternalSupabase } from './testHelpers.mjs';
 
 async function getFreePort() {
   return new Promise((resolve, reject) => {
@@ -182,7 +183,9 @@ function attachPhoenixRealtimeRelay(context, state) {
 test.describe('Phase 5: Mobile 360px, Self-Hosted Assets, Spoiler-Free PNG & Offline PWA', () => {
   test('360x640 mobile viewport uses zero Google Fonts / zero eager Supabase, preserves Ball-1 (0/6) reload, and resolves Sharma disambiguation', async ({
     page,
+    context,
   }) => {
+    await mockExternalSupabase(context);
     const externalRequests = [];
     const loadedChunkUrls = [];
     page.on('request', (req) => {
@@ -332,7 +335,9 @@ test.describe('Phase 5: Mobile 360px, Self-Hosted Assets, Spoiler-Free PNG & Off
 
   test('scorecard PNG export is spoiler-free by default (zero answer names drawn) and emits valid PNG bytes', async ({
     page,
+    context,
   }) => {
+    await mockExternalSupabase(context);
     await page.addInitScript(() => {
       window.__drawnCanvasTexts = [];
       const origFillText = CanvasRenderingContext2D.prototype.fillText;

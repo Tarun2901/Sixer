@@ -1,4 +1,9 @@
 import { expect, test } from '@playwright/test';
+import { mockExternalSupabase } from './testHelpers.mjs';
+
+test.beforeEach(async ({ context }) => {
+  await mockExternalSupabase(context);
+});
 
 async function readClockSeconds(clockLocator) {
   const txt = (await clockLocator.textContent()) ?? '';
@@ -10,6 +15,7 @@ test('Phase 1-1 & 1-4 & 1-5: READY is off-clock with focus (<640px & desktop), s
   browser,
 }) => {
   const context = await browser.newContext({ viewport: { width: 500, height: 800 } });
+  await mockExternalSupabase(context);
   const page = await context.newPage();
 
   await page.goto('/');

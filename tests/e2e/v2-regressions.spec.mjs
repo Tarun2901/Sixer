@@ -1,4 +1,9 @@
 import { expect, test } from '@playwright/test';
+import { mockExternalSupabase } from './testHelpers.mjs';
+
+test.beforeEach(async ({ context }) => {
+  await mockExternalSupabase(context);
+});
 
 function formatLocalDate(d) {
   const y = d.getFullYear();
@@ -325,6 +330,7 @@ test('v2 Mobile 390x844 full verification: zero scroll, >=44px tap targets, clea
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
   });
+  await mockExternalSupabase(context);
   const page = await context.newPage();
   const consoleErrors = [];
   page.on('console', (msg) => {
