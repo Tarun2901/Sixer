@@ -136,6 +136,7 @@ export const CareerStatsModal: React.FC<CareerStatsModalProps> = ({
                   <div className="font-mono-tabular text-2xl font-bold text-[#DDD6FE] mt-0.5">
                     {stats.totalSixes}
                   </div>
+                  <div className="text-[10px] text-[#8292A6]">Across completed overs</div>
                 </div>
                 <Trophy className="w-5 h-5 text-[#A78BFA]" />
               </div>
@@ -184,26 +185,32 @@ export const CareerStatsModal: React.FC<CareerStatsModalProps> = ({
                 mode to unlock deep cricket lore here.
               </div>
             ) : (
-              vaultEntries.map((item) => {
-                const itemDate = item.localDateKey ?? formatLocalDateKeySafe(item.unlockedAt);
-                return (
-                  <div
-                    key={item.key}
-                    className="rounded-xl bg-[#8B5CF6]/10 border border-[#8B5CF6]/30 px-3.5 py-3 space-y-1"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-[#DDD6FE]">
-                        {item.canonicalName}
-                      </span>
-                      <span className="text-[10px] font-mono-tabular text-[#9CA8B8]">
-                        {itemDate}
-                      </span>
+              <>
+                <div className="text-[11px] text-[#8292A6] px-0.5">
+                  {vaultEntries.length} unique deep-cut discovery
+                  {vaultEntries.length === 1 ? '' : 's'} unlocked (repeat hits count toward Career Total Sixes).
+                </div>
+                {vaultEntries.map((item) => {
+                  const itemDate = item.localDateKey ?? formatLocalDateKeySafe(item.unlockedAt);
+                  return (
+                    <div
+                      key={item.key}
+                      className="rounded-xl bg-[#8B5CF6]/10 border border-[#8B5CF6]/30 px-3.5 py-3 space-y-1"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-semibold text-[#DDD6FE]">
+                          {item.canonicalName}
+                        </span>
+                        <span className="text-[10px] font-mono-tabular text-[#9CA8B8]">
+                          {itemDate}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[#9CA8B8]">{item.prompt}</div>
+                      <div className="text-xs text-[#F3F1EC]/90 leading-snug">{item.fact}</div>
                     </div>
-                    <div className="text-[11px] text-[#9CA8B8]">{item.prompt}</div>
-                    <div className="text-xs text-[#F3F1EC]/90 leading-snug">{item.fact}</div>
-                  </div>
-                );
-              })
+                  );
+                })}
+              </>
             )}
           </div>
         )}
@@ -226,22 +233,29 @@ export const CareerStatsModal: React.FC<CareerStatsModalProps> = ({
                     <div className="min-w-0">
                       <div className="text-xs font-semibold text-[#F3F1EC] truncate">{m.label}</div>
                       <div className="flex items-center gap-1 mt-1">
-                        {m.balls.map((r, idx) => (
-                          <span
-                            key={idx}
-                            className={`w-5 h-5 rounded text-[10px] font-mono-tabular font-bold flex items-center justify-center border ${
-                              r === 6
-                                ? 'bg-[#8B5CF6]/20 border-[#8B5CF6]/55 text-[#DDD6FE]'
-                                : r === 4
-                                  ? 'bg-[#F59E0B]/18 border-[#F59E0B]/55 text-[#FCD34D]'
-                                  : r === 0
-                                    ? 'bg-[#E11D48]/15 border-[#E11D48]/50 text-[#FDA4AF]'
-                                    : 'bg-[#22C55E]/15 border-[#22C55E]/45 text-[#86EFAC]'
-                            }`}
-                          >
-                            {r === 0 ? 'W' : r}
-                          </span>
-                        ))}
+                        {m.balls.map((r, idx) => {
+                          const unbowled =
+                            isAbandoned && typeof m.ballsPlayed === 'number' && idx >= m.ballsPlayed;
+                          return (
+                            <span
+                              key={idx}
+                              title={unbowled ? 'Not played (abandoned)' : undefined}
+                              className={`w-5 h-5 rounded text-[10px] font-mono-tabular font-bold flex items-center justify-center border ${
+                                unbowled
+                                  ? 'bg-[#10151C] border-white/10 text-[#647285]'
+                                  : r === 6
+                                    ? 'bg-[#8B5CF6]/20 border-[#8B5CF6]/55 text-[#DDD6FE]'
+                                    : r === 4
+                                      ? 'bg-[#F59E0B]/18 border-[#F59E0B]/55 text-[#FCD34D]'
+                                      : r === 0
+                                        ? 'bg-[#E11D48]/15 border-[#E11D48]/50 text-[#FDA4AF]'
+                                        : 'bg-[#22C55E]/15 border-[#22C55E]/45 text-[#86EFAC]'
+                              }`}
+                            >
+                              {unbowled ? '—' : r === 0 ? 'W' : r}
+                            </span>
+                          );
+                        })}
                       </div>
                     </div>
 

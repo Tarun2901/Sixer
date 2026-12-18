@@ -96,7 +96,12 @@ void testDailyDeterminismAndTiers(const std::string& entitiesJson,
   GameEngine e3;
   assert(e3.init(entitiesJson, questionsJson, dailyOversJson));
   e3.startDailyOver(2026, 12, 5);
-  assert(e3.getGameState().questionIds != s1.questionIds);
+  const auto s3 = e3.getGameState();
+  assert(s3.questionIds != s1.questionIds);
+  // Exclude recent Daily question IDs across consecutive non-curated days
+  for (const auto& id : s3.questionIds) {
+    assert(std::find(s1.questionIds.begin(), s1.questionIds.end(), id) == s1.questionIds.end());
+  }
 
   assert(tierLabelForRuns(0) == "Clean Bowled");
   assert(tierLabelForRuns(1) == "Tap & Run");
@@ -327,12 +332,20 @@ void testStateMachineOverLifecycle(const std::string& entitiesJson,
   assert(!snap.isOverComplete);
   assert(snap.questionIds.size() == 6);
 
-  // Complete all 6 balls via mix of timeout, skip, and missed-sixer inspection
+  // Complete all 6 balls via mix of timeout, skip, and post-settlement missed-sixer inspection
   for (int i = 0; i < 6; ++i) {
-    auto gems = engine.getMissedSixers(i);
-    assert(gems.size() >= 2);
-    auto hint = engine.getDrsHint(i);
-    assert(hint.size() >= 12);
+    // Anti-leak: future & active-unbowled balls must never expose missed sixers or un-triggered hints
+    assert(engine.getMissedSixers(i).empty());
+    assert(engine.getDrsHint(i).empty());
+    if (i + 1 < 6) {
+      assert(engine.getMissedSixers(i + 1).empty());
+      assert(engine.getDrsHint(i + 1).empty());
+    }
+    if (i == 0) {
+      engine.markDrsUsedOnCurrentBall();
+      auto hint = engine.getDrsHint(i);
+      assert(hint.size() >= 12);
+    }
     auto res = (i % 2 == 0) ? engine.recordTimeout() : engine.recordSkip();
     assert(res.runs == 0);
     assert(res.tierLabel == "Clean Bowled");
@@ -340,6 +353,8 @@ void testStateMachineOverLifecycle(const std::string& entitiesJson,
     if (i % 2 == 1) {
       assert(res.message == "Left Delivery (Wicket): Clean Bowled!");
     }
+    auto gems = engine.getMissedSixers(i);
+    assert(gems.size() >= 2);
     bool hasMore = engine.nextBall();
     assert(hasMore == (i < 5));
   }
@@ -376,6 +391,49 @@ void testStateMachineOverLifecycle(const std::string& entitiesJson,
   assert(rSnap.totalRuns == 6);
   assert(rSnap.currentBallIndex == 1);
   assert(!rSnap.isOverComplete);
+
+  // Forged restore payloads must be rejected cleanly and reset to 0/36
+  {
+    GameEngine tampered;
+    assert(tampered.init(entitiesJson, questionsJson, dailyOversJson));
+
+    // (a) Forged 99/36 runs
+    nlohmann::json forgedRuns = saved;
+    forgedRuns[0]["runs"] = 99;
+    assert(!tampered.restoreDailyOver(2026, 12, 7, forgedRuns.dump()));
+    assert(tampered.getGameState().totalRuns == 0);
+    assert(tampered.getGameState().results.empty());
+
+    // (b) Forged runs = 6 bypassing DRS cap of 4
+    nlohmann::json forgedDrs = saved;
+    forgedDrs[0]["usedDrs"] = true;
+    assert(!tampered.restoreDailyOver(2026, 12, 7, forgedDrs.dump()));
+    assert(tampered.getGameState().totalRuns == 0);
+
+    // (c) Forged wrong questionId / swapped prompt
+    nlohmann::json forgedQid = saved;
+    forgedQid[0]["questionId"] = "q_ipl_franchises";
+    assert(!tampered.restoreDailyOver(2026, 12, 7, forgedQid.dump()));
+
+    // (d) Forged unknown entityId
+    nlohmann::json forgedEnt = saved;
+    forgedEnt[0]["entityId"] = "forged_ghost_player";
+    assert(!tampered.restoreDailyOver(2026, 12, 7, forgedEnt.dump()));
+
+    // (e) Duplicate entityId across two balls
+    const auto dailyQ1 = tampered.getGameState().questionIds.empty()
+                             ? ""
+                             : restored.getGameState().questionIds[1];
+    nlohmann::json dupEnt = nlohmann::json::array({
+        {{"questionId", dailyQ0}, {"runs", 6}, {"entityId", "belinda_clark"}, {"reason", "answered"}},
+        {{"questionId", dailyQ1}, {"runs", 6}, {"entityId", "belinda_clark"}, {"reason", "answered"}},
+    });
+    assert(!tampered.restoreDailyOver(2026, 12, 7, dupEnt.dump()));
+
+    // (f) Malformed JSON types must not abort Wasm
+    assert(!tampered.restoreDailyOver(2026, 12, 7, "[{\"runs\":\"99\"}]"));
+    assert(!tampered.restoreDailyOver(2026, 12, 7, "not json"));
+  }
 
   std::cout << "[PASS] 6-ball over lifecycle, DRS hints, missed sixers & state restoration\n";
 }
@@ -1028,22 +1086,17 @@ void testCryptoAndEncryptedInit(const std::string* entitiesJson,
       "{\"entities\":[{\"id\":\"belinda_clark\",\"canonicalName\":\"Belinda Clark\"}],"
       "\"questions\":[{\"id\":\"q_demo\",\"prompt\":\"Demo cricket trivia prompt?\"}]}";
 
-  std::string cipher(samplePlain.size(), '\0');
-  chacha20Xor(key, nonce, 1u, reinterpret_cast<const uint8_t*>(samplePlain.data()),
-              reinterpret_cast<uint8_t*>(cipher.data()), samplePlain.size());
-  assert(cipher != samplePlain);
-  assert(cipher.find("Belinda Clark") == std::string::npos);
-
-  std::string packed = "SXR1";
-  packed.append(reinterpret_cast<const char*>(nonce.data()), nonce.size());
-  packed.append(cipher);
+  const std::string packed = packSxr2PayloadWithKey(
+      key, nonce, reinterpret_cast<const uint8_t*>(samplePlain.data()), samplePlain.size(), false);
+  assert(packed.size() == kPackedMinBlobBytes + samplePlain.size());
+  assert(packed.find("Belinda Clark") == std::string::npos);
 
   std::string decrypted;
   assert(decryptPackedPayloadWithKey(key, reinterpret_cast<const uint8_t*>(packed.data()),
                                      packed.size(), decrypted));
   assert(decrypted == samplePlain);
 
-  // 2. Invalid magic header & truncated payload rejection
+  // 2. Invalid magic header, wrong version & truncated payload rejection
   std::string badMagic = packed;
   badMagic[0] = 'B';
   badMagic[1] = 'A';
@@ -1056,7 +1109,7 @@ void testCryptoAndEncryptedInit(const std::string* entitiesJson,
 
   GameEngine badEngine;
   assert(!badEngine.initEncrypted(badMagic));
-  assert(!badEngine.initEncrypted("SXR1short"));
+  assert(!badEngine.initEncrypted("SXR2short"));
 
   // 3. Verify secureZero scrubs memory buffer
   std::string sensitive = "Belinda Clark secret JSON";
@@ -1065,12 +1118,13 @@ void testCryptoAndEncryptedInit(const std::string* entitiesJson,
     assert(ch == 0);
   }
 
-  // 4. When local public/data/sixer.dat + data_key.generated.hpp exist, verify full encrypted init
+  // 4. When local public/data/sixer.dat + data_key.generated.hpp exist, verify full SXR2 encrypted+gzipped init
   if (entitiesJson && questionsJson && dailyOversJson &&
       std::filesystem::exists("public/data/sixer.dat")) {
     const std::string datBlob = readFile("public/data/sixer.dat");
-    assert(datBlob.size() > 16);
-    assert(datBlob.substr(0, 4) == "SXR1");
+    assert(datBlob.size() > kPackedMinBlobBytes);
+    assert(datBlob[0] == 'S' && datBlob[1] == 'X' && datBlob[2] == 'R' &&
+           static_cast<uint8_t>(datBlob[3]) == kPackedFormatVersion);
     assert(datBlob.find("Belinda Clark") == std::string::npos);
     assert(datBlob.find("Kochi Tuskers") == std::string::npos);
 
@@ -1085,9 +1139,283 @@ void testCryptoAndEncryptedInit(const std::string* entitiesJson,
     assert(belinda.status == "VALID");
     assert(belinda.runs == 6);
     assert(belinda.canonicalName == "Belinda Clark");
+
+    // Integrity check: bit flip in encrypted blob must fail HMAC verification before decrypting
+    std::string tamperedBlob = datBlob;
+    tamperedBlob[tamperedBlob.size() - 1] ^= 0x01;
+    GameEngine tamperedEngine;
+    assert(!tamperedEngine.initEncrypted(tamperedBlob));
   }
 
-  std::cout << "[PASS] ChaCha20 round-trip decryption, invalid-header rejection & secure wipe\n";
+  // 5. Independent SXR2 + RFC 1952 GZIP + HMAC + Key-ID test using synthetic test key (works in CI too!)
+  {
+    const std::array<uint8_t, 32> testKey = {
+        0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80, 0x11, 0x21, 0x31, 0x41, 0x51, 0x61, 0x71, 0x81,
+        0x12, 0x22, 0x32, 0x42, 0x52, 0x62, 0x72, 0x82, 0x13, 0x23, 0x33, 0x43, 0x53, 0x63, 0x73, 0x83};
+    const std::array<uint8_t, 12> testNonce = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
+    // Valid gzip stream of '{"hello":"sixer"}' generated with RFC 1952 header + DEFLATE + CRC32 + ISIZE
+    const std::array<uint8_t, 37> gzipHello = {
+        0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x13, 0xab, 0x56, 0xca,
+        0x48, 0xcd, 0xc9, 0xc9, 0x57, 0xb2, 0x52, 0x2a, 0xce, 0xac, 0x48, 0x2d, 0x52,
+        0xaa, 0x05, 0x00, 0x36, 0x0e, 0x0c, 0xd5, 0x11, 0x00, 0x00, 0x00};
+    std::string plainCheck;
+    assert(gunzipData(gzipHello.data(), gzipHello.size(), plainCheck));
+    assert(plainCheck == "{\"hello\":\"sixer\"}");
+
+    const std::string packedGz = packSxr2PayloadWithKey(
+        testKey, testNonce, gzipHello.data(), gzipHello.size(), true);
+    std::string decodedGz;
+    assert(decryptPackedPayloadWithKey(
+        testKey, reinterpret_cast<const uint8_t*>(packedGz.data()), packedGz.size(), decodedGz));
+    assert(decodedGz == "{\"hello\":\"sixer\"}");
+
+    // Wrong key ID rejection
+    auto wrongKey = testKey;
+    wrongKey[0] ^= 0xff;
+    std::string decodedWrong;
+    assert(!decryptPackedPayloadWithKey(
+        wrongKey, reinterpret_cast<const uint8_t*>(packedGz.data()), packedGz.size(), decodedWrong));
+
+    // Wrong version byte rejection
+    std::string badVer = packedGz;
+    badVer[3] = 0x01;
+    assert(!decryptPackedPayloadWithKey(
+        testKey, reinterpret_cast<const uint8_t*>(badVer.data()), badVer.size(), decodedWrong));
+
+    // Corrupted HMAC tag rejection
+    std::string badHmac = packedGz;
+    badHmac[kPackedHeaderBytes + 5] ^= 0x40;
+    assert(!decryptPackedPayloadWithKey(
+        testKey, reinterpret_cast<const uint8_t*>(badHmac.data()), badHmac.size(), decodedWrong));
+  }
+
+  std::cout << "[PASS] SXR2 ChaCha20+HMAC+GZIP decryption, key-id/version/tamper rejection & secure wipe\n";
+}
+
+void testPhase4HardeningAndFailSoftRestore() {
+  const std::string entitiesJson = R"json([
+    {"id": "p1", "canonicalName": "Player One", "type": "player", "aliases": []},
+    {"id": "p2", "canonicalName": "Player Two", "type": "player", "aliases": []},
+    {"id": "p_removed", "canonicalName": "Removed Former Player", "type": "player", "aliases": []},
+    {"id": "p1", "canonicalName": "Duplicate Should Skip", "type": "player", "aliases": []},
+    {"id": "bad_type", "canonicalName": "Invalid Type", "type": "wizard", "aliases": []}
+  ])json";
+  const std::string questionsJson = R"json([
+    {"id": "q1", "prompt": "Question 1", "category": "Players", "difficulty": "medium", "answers": {
+      "p1": {"runs": 4, "fact": "Updated tier to 4 runs."},
+      "p2": {"runs": 6, "fact": "Valid 6-run tier."},
+      "bad_tier": {"runs": 5, "fact": "Invalid tier 5 must be pruned."},
+      "orphan_ent": {"runs": 6, "fact": "Orphan entity must be pruned."}
+    }},
+    {"id": "q2", "prompt": "Question 2", "category": "Players", "difficulty": "medium", "answers": {"p1": {"runs": 1, "fact": "Fact 2."}}},
+    {"id": "q3", "prompt": "Question 3", "category": "Players", "difficulty": "medium", "answers": {"p2": {"runs": 2, "fact": "Fact 3."}}},
+    {"id": "q4", "prompt": "Question 4", "category": "Players", "difficulty": "medium", "answers": {"p1": {"runs": 3, "fact": "Fact 4."}}},
+    {"id": "q5", "prompt": "Question 5", "category": "Players", "difficulty": "medium", "answers": {"p2": {"runs": 4, "fact": "Fact 5."}}},
+    {"id": "q6", "prompt": "Question 6", "category": "Players", "difficulty": "medium", "answers": {"p1": {"runs": 6, "fact": "Fact 6."}}},
+    {"id": "q1", "prompt": "Duplicate Q1", "category": "Players", "difficulty": "medium", "answers": {"p1": {"runs": 1, "fact": "Dup."}}}
+  ])json";
+  const std::string dailyJson = R"({"2026-12-18": ["q1", "q2", "q3", "q4", "q5", "q6"]})";
+
+  GameEngine eng;
+  assert(eng.init(entitiesJson, questionsJson, dailyJson));
+  assert(eng.entityCount() == 3);
+  assert(eng.questionCount() == 6);
+
+  // Fail-soft restore when answer was re-tiered from 6 -> 4 AND when valid entity was removed from pool
+  const std::string savedRetierAndRemoved = R"json([
+    {"questionId": "q1", "reason": "answered", "entityId": "p1", "runs": 6, "usedDrs": false},
+    {"questionId": "q2", "reason": "answered", "entityId": "p_removed", "runs": 4, "fact": "Earlier valid ball.", "usedDrs": true}
+  ])json";
+  assert(eng.restoreDailyOver(2026, 12, 18, savedRetierAndRemoved));
+  auto restoredSnap = eng.getGameState();
+  assert(restoredSnap.results.size() == 2);
+  assert(restoredSnap.results[0].runs == 4);  // Authoritative re-tiered value adopted!
+  assert(restoredSnap.results[1].runs == 4);  // Removed-after-play real entity preserved fail-softly!
+
+  // Endless restore symmetry works too
+  assert(eng.restoreEndlessOver(999u, "medium", "all", R"json([{"reason": "timeout", "runs": 0}])json"));
+  assert(eng.getGameState().results.size() == 1);
+
+  // Forged runs: 99 or nonexistent entity MUST still fail
+  assert(!eng.restoreDailyOver(2026, 12, 18, R"json([{"questionId": "q1", "reason": "answered", "entityId": "p1", "runs": 99}])json"));
+  assert(!eng.restoreDailyOver(2026, 12, 18, R"json([{"questionId": "q1", "reason": "answered", "entityId": "forged_fake_id", "runs": 6}])json"));
+
+  // Future ball hint & missed sixers blocked strictly
+  eng.startDailyOver(2026, 12, 18);
+  assert(eng.getDrsHint(0).empty());  // Must invoke DRS first!
+  assert(eng.getDrsHint(1).empty());
+  assert(eng.getMissedSixers(0).empty());
+
+  std::cout << "[PASS] Phase 4 JSON type guards, unique IDs, fail-soft restore & anti-leak\n";
+}
+
+void testIndexTimeAliasVariants() {
+  const std::string entitiesJson = R"json([
+    {"id": "gayle", "canonicalName": "Christopher Henry Gayle", "type": "player", "aliases": ["Universe Boss"]},
+    {"id": "kallis", "canonicalName": "Jacques Kallis", "type": "player", "aliases": ["Jacques Henry Kallis"]},
+    {"id": "wanderers", "canonicalName": "Wanderers Stadium", "type": "ground", "city": "Johannesburg", "aliases": ["Wanderers"]},
+    {"id": "old_colony", "canonicalName": "Old Colony Ground (Freetown)", "type": "ground", "city": "Freetown", "aliases": []},
+    {"id": "metro", "canonicalName": "Metro Stadium", "type": "ground", "city": "Metro", "aliases": []},
+    {"id": "smith_a", "canonicalName": "Alan George Smith", "type": "player", "aliases": []},
+    {"id": "smith_b", "canonicalName": "Alan Robert Smith", "type": "player", "aliases": []}
+  ])json";
+  const std::string questionsJson = R"json([
+    {
+      "id": "q_players",
+      "prompt": "Name a test player.",
+      "category": "Players",
+      "difficulty": "medium",
+      "answers": {
+        "gayle": {"runs": 6, "tierLabel": "Out of the Park", "fact": "Test fact for Gayle.", "hint": "Test hint for Gayle."},
+        "kallis": {"runs": 4, "tierLabel": "Vintage Cut", "fact": "Test fact for Kallis.", "hint": "Test hint for Kallis."}
+      }
+    },
+    {
+      "id": "q_grounds",
+      "prompt": "Name a test ground.",
+      "category": "Grounds",
+      "difficulty": "medium",
+      "answers": {
+        "wanderers": {"runs": 6, "tierLabel": "Out of the Park", "fact": "Test fact for Wanderers.", "hint": "Test hint for Wanderers."},
+        "old_colony": {"runs": 4, "tierLabel": "Vintage Cut", "fact": "Test fact for Old Colony.", "hint": "Test hint for Old Colony."},
+        "metro": {"runs": 1, "tierLabel": "Tap & Run", "fact": "Test fact for Metro.", "hint": "Test hint for Metro."}
+      }
+    },
+    {
+      "id": "q_smiths",
+      "prompt": "Name a player.",
+      "category": "Players",
+      "difficulty": "medium",
+      "answers": {
+        "smith_a": {"runs": 1, "tierLabel": "Tap & Run", "fact": "Fact A.", "hint": ""},
+        "smith_b": {"runs": 2, "tierLabel": "Quick Double", "fact": "Fact B.", "hint": ""}
+      }
+    },
+    {"id": "q4", "prompt": "Name.", "category": "Players", "difficulty": "medium", "answers": {"gayle": {"runs": 1, "tierLabel": "Tap & Run", "fact": "Fact 4.", "hint": ""}}},
+    {"id": "q5", "prompt": "Name.", "category": "Players", "difficulty": "medium", "answers": {"gayle": {"runs": 1, "tierLabel": "Tap & Run", "fact": "Fact 5.", "hint": ""}}},
+    {"id": "q6", "prompt": "Name.", "category": "Players", "difficulty": "medium", "answers": {"gayle": {"runs": 1, "tierLabel": "Tap & Run", "fact": "Fact 6.", "hint": ""}}}
+  ])json";
+  const std::string dailyJson = R"({"2026-12-18": ["q_players", "q_grounds", "q_smiths", "q4", "q5", "q6"]})";
+
+  GameEngine engine;
+  assert(engine.init(entitiesJson, questionsJson, dailyJson));
+  engine.startDailyOver(2026, 12, 18);
+
+  // Ball 1 (q_players): drop-middle + two-initial variants without fuzzy distortion
+  auto r1 = engine.submitAnswer("Christopher Gayle");
+  assert(r1.status == "VALID");
+  assert(r1.entityId == "gayle");
+  assert(!r1.wasAutoCorrected);
+  assert(engine.nextBall());
+
+  // Ball 2 (q_grounds): venue + city and venue minus city (safe) and blocking generic remainder
+  auto rBadGeneric = engine.submitAnswer("Stadium");
+  assert(rBadGeneric.status == "NOT_FOUND");
+  auto rWrongCat = engine.submitAnswer("Jacques Henry Kallis");
+  assert(rWrongCat.status == "WRONG_FOR_PROMPT");
+  assert(rWrongCat.entityId == "kallis");
+  auto rWand = engine.submitAnswer("Wanderers Stadium Johannesburg");
+  assert(rWand.status == "VALID");
+  assert(rWand.entityId == "wanderers");
+  assert(!rWand.wasAutoCorrected);
+  assert(engine.nextBall());
+
+  // Ball 3 (q_smiths): drop-middle collision "Alan Smith" must NOT blindly pick one player
+  auto rColl = engine.submitAnswer("Alan Smith");
+  assert(rColl.status != "VALID");
+  auto rAlanA = engine.submitAnswer("Alan George Smith");
+  assert(rAlanA.status == "VALID");
+  assert(rAlanA.entityId == "smith_a");
+
+  // Also test venue-minus-city & JH Kallis on fresh daily over
+  engine.startDailyOver(2026, 12, 18);
+  auto rKallisInitials = engine.submitAnswer("J. H. Kallis");
+  assert(rKallisInitials.status == "VALID");
+  assert(rKallisInitials.entityId == "kallis");
+  assert(engine.nextBall());
+
+  auto rMinusCity = engine.submitAnswer("Old Colony Ground");
+  assert(rMinusCity.status == "VALID");
+  assert(rMinusCity.entityId == "old_colony");
+  assert(!rMinusCity.wasAutoCorrected);
+
+  std::cout << "[PASS] Index-time alias variants (drop-middle, initials, venue+city, venue-city)\n";
+}
+
+void testRegressionPairs(const std::string& entitiesJson,
+                         const std::string& questionsJson,
+                         const std::string& regressionJson) {
+  const auto reg = nlohmann::json::parse(regressionJson);
+  const auto qs = nlohmann::json::parse(questionsJson);
+  std::unordered_map<std::string, nlohmann::json> qById;
+  for (const auto& q : qs) {
+    qById.emplace(q.at("id").get<std::string>(), q);
+  }
+
+  for (const auto& item : reg.at("accept_cases")) {
+    const std::string qId = item.at("questionId").get<std::string>();
+    const auto qIt = qById.find(qId);
+    assert(qIt != qById.end() && "Missing regression questionId");
+
+    nlohmann::json miniQs = nlohmann::json::array();
+    miniQs.push_back(qIt->second);
+    nlohmann::json ids = nlohmann::json::array();
+    ids.push_back(qId);
+    for (int i = 1; i < 6; ++i) {
+      nlohmann::json filler = qIt->second;
+      std::string fid = qId + "_pad_" + std::to_string(i);
+      filler["id"] = fid;
+      miniQs.push_back(filler);
+      ids.push_back(fid);
+    }
+    nlohmann::json daily = nlohmann::json::object();
+    daily["2026-12-18"] = ids;
+
+    GameEngine eng;
+    assert(eng.init(entitiesJson, miniQs.dump(), daily.dump()));
+    for (const auto& ans : item.at("answers")) {
+      eng.startDailyOver(2026, 12, 18);
+      auto res = eng.submitAnswer(ans.get<std::string>());
+      if (res.status != "VALID") {
+        std::cerr << "REGRESSION ACCEPT FAILED: q=" << qId
+                  << " input='" << ans.get<std::string>()
+                  << "' status=" << res.status << " msg=" << res.message << "\n";
+        assert(false);
+      }
+    }
+  }
+
+  for (const auto& item : reg.at("non_member_exact_cases")) {
+    const std::string qId = item.at("questionId").get<std::string>();
+    const auto qIt = qById.find(qId);
+    assert(qIt != qById.end());
+
+    nlohmann::json miniQs = nlohmann::json::array();
+    miniQs.push_back(qIt->second);
+    nlohmann::json ids = nlohmann::json::array();
+    ids.push_back(qId);
+    for (int i = 1; i < 6; ++i) {
+      nlohmann::json filler = qIt->second;
+      std::string fid = qId + "_pad_" + std::to_string(i);
+      filler["id"] = fid;
+      miniQs.push_back(filler);
+      ids.push_back(fid);
+    }
+    nlohmann::json daily = nlohmann::json::object();
+    daily["2026-12-18"] = ids;
+
+    GameEngine eng;
+    assert(eng.init(entitiesJson, miniQs.dump(), daily.dump()));
+    eng.startDailyOver(2026, 12, 18);
+    auto res = eng.submitAnswer(item.at("input").get<std::string>());
+    assert(res.status == item.at("expectedStatus").get<std::string>());
+    const std::string expCan = item.value("expectedCanonical", "");
+    if (!expCan.empty()) {
+      assert(res.canonicalName == expCan);
+    }
+  }
+
+  std::cout << "[PASS] All v1-v3 P0 regression_pairs verified in C++ engine\n";
 }
 
 }  // namespace
@@ -1095,6 +1423,8 @@ void testCryptoAndEncryptedInit(const std::string* entitiesJson,
 int main() {
   testNormalizer();
   testDamerauAndBKTree();
+  testIndexTimeAliasVariants();
+  testPhase4HardeningAndFailSoftRestore();
 
   const bool hasLocalData = std::filesystem::exists("data-src/entities.json") &&
                             std::filesystem::exists("data-src/questions.json") &&
@@ -1112,6 +1442,9 @@ int main() {
     testDrsAbandonAndAuditedPools(entitiesJson, questionsJson, dailyOversJson);
     testFuzzyGuardAndInitials(&entitiesJson, &questionsJson);
     testCryptoAndEncryptedInit(&entitiesJson, &questionsJson, &dailyOversJson);
+    if (std::filesystem::exists("data-src/regression_pairs.json")) {
+      testRegressionPairs(entitiesJson, questionsJson, readFile("data-src/regression_pairs.json"));
+    }
   } else {
     // CI fallback when local data-src/ is intentionally gitignored
     assert(std::filesystem::exists("data-src.example/entities.json"));

@@ -26,6 +26,7 @@ jobs:
       - run: npm ci
       - run: npm run validate:data
       - run: npm run test:cpp
+      - run: npm run test:trust
       - run: npm run build
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}

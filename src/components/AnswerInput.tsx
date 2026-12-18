@@ -1,6 +1,8 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  ChevronDown,
+  ChevronUp,
   CornerDownLeft,
   Eye,
   Flag,
@@ -25,13 +27,18 @@ interface AnswerInputProps {
   onLeaveBall: () => void;
   disabled: boolean;
   shouldAutofocus: boolean;
+  focusKey?: string;
   drsAvailable: boolean;
+  drsOpen?: boolean;
+  onDrsOpenChange?: (open: boolean) => void;
+  onFirstKeystroke?: () => void;
   activeHint: string | null;
   usedEntities: UsedEntityChip[];
   onUseDrsHint: () => void;
   onUseDrsFreeHit: () => void;
   canReportMissing?: boolean;
-  reportSubmitted?: boolean;
+  reportStatus?: 'idle' | 'submitting' | 'synced' | 'local-only';
+  reportFallbackUrl?: string | null;
   onReportMissingAnswer?: () => void;
   feedback: {
     text: string;
@@ -49,37 +56,60 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
   onLeaveBall,
   disabled,
   shouldAutofocus,
+  focusKey = '',
   drsAvailable,
+  drsOpen: controlledDrsOpen,
+  onDrsOpenChange,
+  onFirstKeystroke,
   activeHint,
   usedEntities,
   onUseDrsHint,
   onUseDrsFreeHit,
   canReportMissing = false,
-  reportSubmitted = false,
+  reportStatus = 'idle',
+  reportFallbackUrl = null,
   onReportMissingAnswer,
   feedback,
 }) => {
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const [drsOpen, setDrsOpen] = useState(false);
+  const [localDrsOpen, setLocalDrsOpen] = useState(false);
   const [pendingDrsChoice, setPendingDrsChoice] = useState<'hint' | 'free_hit' | null>(null);
+
+  const drsOpen = controlledDrsOpen !== undefined ? controlledDrsOpen : localDrsOpen;
+  const setDrsOpen = useCallback(
+    (next: boolean | ((prev: boolean) => boolean)) => {
+      const resolved = typeof next === 'function' ? next(drsOpen) : next;
+      if (onDrsOpenChange) {
+        onDrsOpenChange(resolved);
+      } else {
+        setLocalDrsOpen(resolved);
+      }
+    },
+    [drsOpen, onDrsOpenChange]
+  );
 
   const usedIdSet = useMemo(() => new Set(usedEntities.map((u) => u.entityId)), [usedEntities]);
 
   useEffect(() => {
-    if (shouldAutofocus && !disabled && window.matchMedia('(min-width: 640px)').matches) {
-      const id = window.setTimeout(() => {
-        inputRef.current?.focus({ preventScroll: true });
-      }, 40);
-      return () => window.clearTimeout(id);
-    }
-  }, [shouldAutofocus, disabled]);
+    if (!shouldAutofocus || disabled) return;
+    const rafId = window.requestAnimationFrame(() => {
+      inputRef.current?.focus({ preventScroll: true });
+    });
+    const timerId = window.setTimeout(() => {
+      inputRef.current?.focus({ preventScroll: true });
+    }, 60);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(timerId);
+    };
+  }, [shouldAutofocus, disabled, focusKey]);
 
   useEffect(() => {
     if (!drsAvailable || disabled) {
-      setDrsOpen(false);
+      if (drsOpen) setDrsOpen(false);
       setPendingDrsChoice(null);
     }
-  }, [drsAvailable, disabled]);
+  }, [drsAvailable, disabled, drsOpen, setDrsOpen]);
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -239,44 +269,81 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
           )}
 
           {!disabled && canReportMissing && onReportMissingAnswer && (
-            <button
-              type="button"
-              disabled={reportSubmitted}
-              onClick={onReportMissingAnswer}
-              className={`px-2 py-1 rounded-md text-[11px] font-medium border transition shrink-0 ${
-                reportSubmitted
-                  ? 'bg-[#22C55E]/12 border-[#22C55E]/35 text-[#86EFAC] cursor-default'
-                  : 'bg-[#161D27] border-white/12 text-[#9CA8B8] hover:text-[#F3F1EC] hover:border-white/25 cursor-pointer'
-              }`}
-            >
-              {reportSubmitted ? 'Reported ✓' : 'Think this counts? Report'}
-            </button>
+            <div className="flex flex-wrap items-center gap-1.5 w-full mt-0.5">
+              <button
+                type="button"
+                disabled={reportStatus !== 'idle'}
+                onClick={onReportMissingAnswer}
+                className={`px-2 py-1 rounded-md text-[11px] font-medium border transition shrink-0 ${
+                  reportStatus === 'synced'
+                    ? 'bg-[#22C55E]/12 border-[#22C55E]/35 text-[#86EFAC] cursor-default'
+                    : reportStatus === 'local-only'
+                    ? 'bg-[#F59E0B]/12 border-[#F59E0B]/35 text-[#FCD34D] cursor-default'
+                    : 'bg-[#161D27] border-white/12 text-[#9CA8B8] hover:text-[#F3F1EC] hover:border-white/25 cursor-pointer'
+                }`}
+              >
+                {reportStatus === 'submitting'
+                  ? 'Sending report...'
+                  : reportStatus === 'synced'
+                  ? 'Sent to review queue ✓'
+                  : reportStatus === 'local-only'
+                  ? 'Saved locally only — not sent'
+                  : 'Think this counts? Report'}
+              </button>
+              {reportStatus === 'local-only' && reportFallbackUrl && (
+                <a
+                  href={reportFallbackUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-2 py-1 rounded-md text-[11px] font-medium border border-[#38BDF8]/35 bg-[#38BDF8]/10 text-[#7DD3FC] hover:text-white transition"
+                >
+                  Open GitHub Issue ↗
+                </a>
+              )}
+              <span className="text-[10px] text-[#8E9BA8]">
+                {reportStatus === 'local-only'
+                  ? 'Offline / server unconfigured — stored only on this device.'
+                  : 'Queued to maintainer review log (checked vs Statsguru/ICC).'}
+              </span>
+            </div>
           )}
         </div>
 
         {!disabled && (
           <button
             type="button"
+            aria-expanded={drsOpen}
+            aria-pressed={drsOpen}
             onClick={() => {
-              setDrsOpen((prev) => {
-                if (prev) setPendingDrsChoice(null);
-                return !prev;
-              });
+              const next = !drsOpen;
+              if (!next) {
+                setPendingDrsChoice(null);
+                focusInputDeferred();
+              }
+              setDrsOpen(next);
             }}
             disabled={!drsAvailable}
             className={`min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-display tracking-wide uppercase font-bold border transition shrink-0 ${
-              drsAvailable
-                ? 'bg-[#161D27] border-[#8B5CF6]/55 text-[#DDD6FE] hover:border-[#8B5CF6] cursor-pointer'
-                : 'broadcast-inset text-[#8292A6] cursor-not-allowed'
+              !drsAvailable
+                ? 'broadcast-inset text-[#8292A6] cursor-not-allowed'
+                : drsOpen
+                  ? 'bg-[#8B5CF6]/25 border-[#8B5CF6] text-[#F3F1EC] cursor-pointer shadow-[0_0_0_1px_rgba(139,92,246,0.35)]'
+                  : 'bg-[#161D27] border-[#8B5CF6]/55 text-[#DDD6FE] hover:border-[#8B5CF6] cursor-pointer'
             }`}
             title={
               drsAvailable
-                ? 'Use your 1 DRS Review per over (Hint or +10s Free Hit; max 4 runs)'
+                ? 'Use your 1 DRS Review per over (Hint or +10s Free Hit; max 4 runs; pauses under dialog budget)'
                 : 'DRS Review already used this over'
             }
           >
             <ShieldCheck className="w-3.5 h-3.5" />
             <span>{drsAvailable ? 'DRS (Max 4)' : 'DRS Used'}</span>
+            {drsAvailable &&
+              (drsOpen ? (
+                <ChevronUp className="w-3.5 h-3.5 opacity-80" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5 opacity-80" />
+              ))}
           </button>
         )}
       </div>
@@ -291,7 +358,10 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
           name="sixer-cricket-answer"
           type="text"
           value={value}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => {
+            onFirstKeystroke?.();
+            onChange(e.target.value);
+          }}
           disabled={disabled}
           placeholder={disabled ? 'Ball complete — continue...' : 'Enter cricket answer...'}
           autoComplete="off"

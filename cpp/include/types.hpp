@@ -25,6 +25,7 @@ struct CricketEntity {
   std::string canonicalName;
   EntityType type = EntityType::Other;
   std::vector<std::string> aliases;
+  std::string city;
 };
 
 struct QuestionAnswer {

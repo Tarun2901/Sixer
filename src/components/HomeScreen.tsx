@@ -13,7 +13,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { normalizeRoomCode } from '../engine/shareLinks';
+import { ROOM_CODE_LENGTH, normalizeRoomCode } from '../engine/shareLinks';
 import { StadiumCanvas } from './StadiumCanvas';
 import {
   CATEGORY_OPTIONS,
@@ -30,6 +30,7 @@ interface HomeScreenProps {
   dailyCompleted: boolean;
   dailyScore: number;
   dailyBallsPlayed: number;
+  dailyStarted?: boolean;
   archiveCompletedCount: number;
   stats: PlayerStats;
   selectedDifficulty: DifficultyMode;
@@ -95,6 +96,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   dailyCompleted,
   dailyScore,
   dailyBallsPlayed,
+  dailyStarted = false,
   archiveCompletedCount,
   stats,
   selectedDifficulty,
@@ -307,7 +309,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       ? 'Preparing Pitch...'
                       : dailyCompleted
                         ? "View Today's Scorecard"
-                        : dailyBallsPlayed > 0
+                        : dailyBallsPlayed > 0 || dailyStarted
                           ? 'Resume Daily Over'
                           : 'Play Daily Over'}
                   </span>
@@ -367,6 +369,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       <button
                         key={diffKey}
                         type="button"
+                        aria-pressed={active}
                         onClick={() => onSelectDifficulty(diffKey)}
                         className={`py-1.5 px-2 rounded-lg border text-center transition cursor-pointer ${
                           active
@@ -394,6 +397,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       <button
                         key={opt.id}
                         type="button"
+                        aria-pressed={active}
                         onClick={() => onSelectCategory(opt.id)}
                         className={`px-2 py-1 rounded-lg border text-[11px] font-medium transition cursor-pointer ${
                           active
@@ -414,10 +418,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     type="button"
                     disabled={!ready}
                     onClick={onResumeEndless}
-                    className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl font-display text-base font-bold uppercase tracking-wider bg-[#22C55E] hover:bg-[#16A34A] text-[#090C10] disabled:opacity-45 transition cursor-pointer active:scale-[0.985]"
+                    className="w-full min-h-[44px] inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 py-2.5 px-4 rounded-xl font-display text-base font-bold uppercase tracking-wider bg-[#22C55E] hover:bg-[#16A34A] text-[#090C10] disabled:opacity-45 transition cursor-pointer active:scale-[0.985]"
                   >
-                    <Play className="w-4 h-4 fill-current" />
+                    <Play className="w-4 h-4 fill-current shrink-0" />
                     <span>Resume Endless Over ({savedEndlessSummary.ballsPlayed}/6)</span>
+                    <span className="text-[11px] font-mono-tabular opacity-80">
+                      {DIFFICULTY_META[savedEndlessSummary.difficulty].label}
+                      {savedEndlessSummary.categoryFilter !== 'all'
+                        ? ` • ${savedEndlessSummary.categoryFilter}`
+                        : ''}
+                    </span>
                   </button>
                 )}
 
@@ -506,7 +516,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </h3>
 
                 <p className="text-xs text-[#9CA8B8] leading-relaxed">
-                  Create a 4-character room code, share the link, and compete over identical prompts
+                  Create a {ROOM_CODE_LENGTH}-character room code, share the link, and compete over identical prompts
                   with a live scoreboard.
                 </p>
               </div>
@@ -535,11 +545,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
-                      if (cleanJoinCode.length === 4) {
+                      if (cleanJoinCode.length === ROOM_CODE_LENGTH) {
                         setJoinError(null);
                         onJoinRoomFromHome(cleanJoinCode);
                       } else {
-                        setJoinError('Enter a 4-character room code.');
+                        setJoinError(`Enter a ${ROOM_CODE_LENGTH}-character room code.`);
                       }
                     }}
                     className="space-y-1.5"
@@ -547,7 +557,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     <div className="flex items-center gap-2">
                       <input
                         type="text"
-                        maxLength={4}
+                        maxLength={ROOM_CODE_LENGTH}
                         value={joinCode}
                         onChange={(e) => {
                           setJoinCode(normalizeRoomCode(e.target.value));

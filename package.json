@@ -6,10 +6,12 @@
   "scripts": {
     "dev": "vite",
     "validate:data": "node scripts/validate-data.mjs",
-    "pack:data": "node scripts/validate-data.mjs && node scripts/encrypt-data.mjs",
+    "pack:data": "node scripts/validate-data.mjs --skip-manifest && node scripts/encrypt-data.mjs && node scripts/generate-manifest.mjs && node scripts/validate-data.mjs",
+    "triage:reports": "node scripts/triage-reports.mjs",
     "test:cpp": "node scripts/run-test-cpp.mjs",
+    "test:trust": "node scripts/run-test-trust.mjs",
     "build:wasm": "node scripts/run-build-wasm.mjs",
-    "build": "npm run validate:data && tsc && vite build",
+    "build": "npm run validate:data && tsc && vite build && node scripts/check-bundle-budget.mjs",
     "preview": "vite preview",
     "test:e2e": "playwright test"
   },

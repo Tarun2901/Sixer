@@ -18,6 +18,7 @@ execFileSync(
     '-Wextra',
     '-Werror',
     '-O2',
+    '-DSIXER_ALLOW_TEST_FALLBACK_KEY',
     '-Icpp/include',
     '-Icpp/third_party',
     'cpp/src/crypto.cpp',

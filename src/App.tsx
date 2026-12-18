@@ -2,13 +2,17 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertTriangle, Award, Infinity as InfinityIcon } from 'lucide-react';
 import {
+  ROOM_CODE_LENGTH,
   clearUrlQueryParams,
   normalizeRoomCode,
   parseChallengeFromUrl,
   parseRoomCodeFromUrl,
+  sanitizeDisplayName,
+  sanitizeDisplayNameInput,
 } from './engine/shareLinks';
-import { soundEngine } from './engine/sound';
+import { MUTE_STORAGE_KEY, soundEngine } from './engine/sound';
 import {
+  buildMissingReportGitHubUrl,
   connectMultiplayerRoom,
   generateRoomCode,
   getDailyLeaderboard,
@@ -16,7 +20,6 @@ import {
   recordAnswerPick,
   recordDailyScore,
   reportMissingAnswer,
-  sanitizeDisplayName,
   type RoomController,
 } from './engine/supabaseClient';
 import {
@@ -77,6 +80,8 @@ const DAILY_DRS_PREFIX = 'sixer_daily_drs_';
 const DISPLAY_NAME_KEY = 'sixer_display_name';
 const MAX_MODAL_PAUSE_MS = 8_000;
 const REPORT_GRACE_MS = 2_500;
+const READY_BEAT_MS = 900;
+const REDUCED_READY_BEAT_MS = 150;
 
 function hasUsedDailyDrs(dateKey: string): boolean {
   try {
@@ -149,6 +154,8 @@ export function App() {
   const [selectedCategory, setSelectedCategory] = useState<CategoryFilter>(
     () => initialChallenge?.cat ?? initialPrefs.category
   );
+  const [partyDifficulty, setPartyDifficulty] = useState<DifficultyMode>(() => initialPrefs.difficulty);
+  const [partyCategory, setPartyCategory] = useState<CategoryFilter>(() => initialPrefs.category);
   const [activeChallenge, setActiveChallenge] = useState<ChallengePayload | null>(
     () => initialChallenge
   );
@@ -157,6 +164,7 @@ export function App() {
   );
 
   const [drsUsedInOver, setDrsUsedInOver] = useState<boolean>(false);
+  const [drsOpen, setDrsOpen] = useState<boolean>(false);
   const [drsActiveBallIdx, setDrsActiveBallIdx] = useState<number | null>(null);
   const [activeBallHint, setActiveBallHint] = useState<string | null>(null);
   const [freeHitPulse, setFreeHitPulse] = useState<boolean>(false);
@@ -190,6 +198,8 @@ export function App() {
   const [dailyLeaderboard, setDailyLeaderboard] = useState<DailyLeaderboardData | null>(null);
   const [leaderboardLoading, setLeaderboardLoading] = useState<boolean>(false);
   const [isReadyBeat, setIsReadyBeat] = useState<boolean>(false);
+  const [scorecardDomMounted, setScorecardDomMounted] = useState<boolean>(false);
+  const [awaitingOverPaint, setAwaitingOverPaint] = useState<boolean>(false);
   const [pauseCapExhausted, setPauseCapExhausted] = useState<boolean>(false);
   const [isReportPause, setIsReportPause] = useState<boolean>(false);
   const [pendingAbandonAction, setPendingAbandonAction] = useState<
@@ -205,7 +215,8 @@ export function App() {
     prompt: string;
     submittedText: string;
   } | null>(null);
-  const [reportSubmitted, setReportSubmitted] = useState<boolean>(false);
+  const [reportStatus, setReportStatus] = useState<'idle' | 'submitting' | 'synced' | 'local-only'>('idle');
+  const reportRequestKeyRef = useRef<string>('');
 
   const initializedViewRef = useRef(false);
   const eventCounterRef = useRef(1);
@@ -219,10 +230,27 @@ export function App() {
   const lastTickSecRef = useRef<number | null>(null);
   const timerRemainingRef = useRef<number>(initialDurationMs);
   const pauseBudgetRemainingRef = useRef<number>(MAX_MODAL_PAUSE_MS);
+  const pauseCapExhaustedRef = useRef<boolean>(false);
+  const pauseActiveRef = useRef<boolean>(false);
+  const readyBeatRef = useRef<boolean>(false);
+  const awaitingOverPaintRef = useRef<boolean>(false);
+  const showScorecardRef = useRef<boolean>(false);
+  const scorecardDomMountedRef = useRef<boolean>(false);
+  const pendingReadyContextRef = useRef<{
+    mode?: GameMode;
+    dateKey?: string;
+    ballIndex?: number;
+  } | null>(null);
   const lastFrameTimeRef = useRef<number | null>(null);
   const historyGuardActiveRef = useRef<boolean>(false);
   const bypassNextPopstateRef = useRef<boolean>(false);
   const isLiveOverRef = useRef<boolean>(false);
+  const modalsOpenRef = useRef<boolean>(false);
+
+  showScorecardRef.current = showScorecard;
+  scorecardDomMountedRef.current = scorecardDomMounted;
+  readyBeatRef.current = isReadyBeat;
+  awaitingOverPaintRef.current = awaitingOverPaint;
 
   const supabaseConfigured = useMemo(() => isSupabaseConfigured(), []);
   const todayParts = getLocalDateParts();
@@ -245,17 +273,62 @@ export function App() {
       window.clearTimeout(reportPauseTimeoutRef.current);
       reportPauseTimeoutRef.current = null;
     }
+    readyBeatRef.current = false;
+    awaitingOverPaintRef.current = false;
+    pendingReadyContextRef.current = null;
     setIsReadyBeat(false);
+    setAwaitingOverPaint(false);
     setIsReportPause(false);
   }, []);
 
   const closeAllModals = useCallback(() => {
+    pauseActiveRef.current = false;
     setShowScorecard(false);
     setShowHelp(false);
     setShowCareerStats(false);
     setShowArchive(false);
     setShowMultiplayer(false);
+    setDrsOpen(false);
     setPendingAbandonAction(null);
+  }, []);
+
+  const finishReadyBeatNow = useCallback(() => {
+    if (readyBeatTimeoutRef.current !== null) {
+      window.clearTimeout(readyBeatTimeoutRef.current);
+      readyBeatTimeoutRef.current = null;
+    }
+    if (!readyBeatRef.current) return;
+    readyBeatRef.current = false;
+    setIsReadyBeat(false);
+    const now = performance.now();
+    lastFrameTimeRef.current = now;
+    const ctx = pendingReadyContextRef.current;
+    if (ctx?.mode === 'DAILY_OVER' && ctx.dateKey && typeof ctx.ballIndex === 'number') {
+      saveDailyActiveClock(ctx.dateKey, ctx.ballIndex, Date.now() + timerRemainingRef.current);
+    }
+  }, []);
+
+  const activatePauseSync = useCallback(() => {
+    const now = performance.now();
+    if (readyBeatRef.current && !awaitingOverPaintRef.current) {
+      if (readyBeatTimeoutRef.current !== null) {
+        window.clearTimeout(readyBeatTimeoutRef.current);
+        readyBeatTimeoutRef.current = null;
+      }
+      readyBeatRef.current = false;
+      setIsReadyBeat(false);
+      lastFrameTimeRef.current = now;
+    } else if (lastFrameTimeRef.current !== null && !pauseActiveRef.current) {
+      // Anchor clock stamp right at click time so zero extra frames leak before commit
+      const elapsed = Math.max(0, now - lastFrameTimeRef.current);
+      if (!settlingBallRef.current && elapsed > 0) {
+        const nextMs = Math.max(0, timerRemainingRef.current - elapsed);
+        timerRemainingRef.current = nextMs;
+        setTimeRemainingMs(nextMs);
+      }
+      lastFrameTimeRef.current = now;
+    }
+    pauseActiveRef.current = true;
   }, []);
 
   const resetBallClock = useCallback(
@@ -279,8 +352,13 @@ export function App() {
       }
       settlingBallRef.current = false;
       pauseBudgetRemainingRef.current = MAX_MODAL_PAUSE_MS;
+      pauseCapExhaustedRef.current = false;
+      pauseActiveRef.current = false;
       setPauseCapExhausted(false);
+      setDrsOpen(false);
       setIsReportPause(false);
+
+      const overlayBlocking = showScorecardRef.current || scorecardDomMountedRef.current;
 
       if (typeof opts?.initialRemainingMs === 'number') {
         const remaining = Math.max(0, Math.min(durationMs + 10_000, opts.initialRemainingMs));
@@ -288,8 +366,12 @@ export function App() {
         setClockMaxMs(Math.max(durationMs, remaining));
         setTimeRemainingMs(remaining);
         setFreeHitPulse(false);
+        pendingReadyContextRef.current = opts ?? null;
+        readyBeatRef.current = false;
         setIsReadyBeat(false);
-        lastFrameTimeRef.current = performance.now();
+        awaitingOverPaintRef.current = overlayBlocking;
+        setAwaitingOverPaint(overlayBlocking);
+        lastFrameTimeRef.current = overlayBlocking ? null : performance.now();
         lastTickSecRef.current = null;
         return;
       }
@@ -306,8 +388,12 @@ export function App() {
           setClockMaxMs(Math.max(durationMs, remaining));
           setTimeRemainingMs(remaining);
           setFreeHitPulse(false);
+          pendingReadyContextRef.current = opts;
+          readyBeatRef.current = false;
           setIsReadyBeat(false);
-          lastFrameTimeRef.current = performance.now();
+          awaitingOverPaintRef.current = overlayBlocking;
+          setAwaitingOverPaint(overlayBlocking);
+          lastFrameTimeRef.current = overlayBlocking ? null : performance.now();
           lastTickSecRef.current = null;
           return;
         }
@@ -318,28 +404,26 @@ export function App() {
       setTimeRemainingMs(durationMs);
       setFreeHitPulse(false);
       lastTickSecRef.current = null;
+      pendingReadyContextRef.current = opts ?? null;
 
       if (opts?.skipReadyBeat) {
+        readyBeatRef.current = false;
         setIsReadyBeat(false);
-        lastFrameTimeRef.current = performance.now();
-        if (opts?.mode === 'DAILY_OVER' && opts.dateKey && typeof opts.ballIndex === 'number') {
+        awaitingOverPaintRef.current = overlayBlocking;
+        setAwaitingOverPaint(overlayBlocking);
+        lastFrameTimeRef.current = overlayBlocking ? null : performance.now();
+        if (!overlayBlocking && opts?.mode === 'DAILY_OVER' && opts.dateKey && typeof opts.ballIndex === 'number') {
           saveDailyActiveClock(opts.dateKey, opts.ballIndex, Date.now() + durationMs);
         }
         return;
       }
 
-      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const beatMs = reducedMotion ? 150 : 800;
+      // Gate READY beat and clock strictly on scorecard unmount + next painted frame
+      readyBeatRef.current = true;
+      awaitingOverPaintRef.current = true;
       setIsReadyBeat(true);
+      setAwaitingOverPaint(true);
       lastFrameTimeRef.current = null;
-      readyBeatTimeoutRef.current = window.setTimeout(() => {
-        readyBeatTimeoutRef.current = null;
-        setIsReadyBeat(false);
-        lastFrameTimeRef.current = performance.now();
-        if (opts?.mode === 'DAILY_OVER' && opts.dateKey && typeof opts.ballIndex === 'number') {
-          saveDailyActiveClock(opts.dateKey, opts.ballIndex, Date.now() + timerRemainingRef.current);
-        }
-      }, beatMs);
     },
     []
   );
@@ -485,10 +569,15 @@ export function App() {
     showCareerStats ||
     showMultiplayer ||
     showArchive ||
+    drsOpen ||
     Boolean(pendingAbandonAction);
 
-  const isModalPauseActive = modalsOpen && !pauseCapExhausted;
-  const isClockPaused = isReadyBeat || isReportPause || isModalPauseActive;
+  const pauseRequested = modalsOpen || isReportPause;
+  modalsOpenRef.current = modalsOpen;
+  pauseActiveRef.current = pauseRequested;
+  const isModalPauseActive = pauseRequested && !pauseCapExhausted;
+  const isClockPaused =
+    awaitingOverPaint || isReadyBeat || showScorecard || scorecardDomMounted || isModalPauseActive;
   const isLiveOver = Boolean(ready && gameState && phase !== 'home' && !gameState.isOverComplete);
   isLiveOverRef.current = isLiveOver;
 
@@ -530,6 +619,7 @@ export function App() {
         return;
       }
       if (isLiveOverRef.current) {
+        activatePauseSync();
         try {
           window.history.pushState({ sixerLive: true }, '');
         } catch {
@@ -541,7 +631,7 @@ export function App() {
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
+  }, [activatePauseSync]);
 
   useEffect(() => {
     if (phase === 'playing' || phase === 'reveal' || phase === 'complete') {
@@ -549,79 +639,118 @@ export function App() {
     }
   }, [phase, gameState?.currentBallIndex]);
 
-  // Enforce P0-3 per-ball modal pause cap (MAX_MODAL_PAUSE_MS = 8,000ms)
+  // Gate READY beat and clock strictly on Scorecard unmount + 2 painted frames
+  useEffect(() => {
+    if (!ready || phase !== 'playing' || !awaitingOverPaint) return;
+    if (showScorecard || scorecardDomMounted) return;
+
+    let cancelled = false;
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        if (cancelled) return;
+        awaitingOverPaintRef.current = false;
+        setAwaitingOverPaint(false);
+        if (readyBeatRef.current) {
+          if (pauseActiveRef.current) {
+            finishReadyBeatNow();
+          } else if (readyBeatTimeoutRef.current === null) {
+            const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const beatMs = reducedMotion ? REDUCED_READY_BEAT_MS : READY_BEAT_MS;
+            readyBeatTimeoutRef.current = window.setTimeout(() => {
+              readyBeatTimeoutRef.current = null;
+              finishReadyBeatNow();
+            }, beatMs);
+          }
+        } else {
+          lastFrameTimeRef.current = performance.now();
+          const ctx = pendingReadyContextRef.current;
+          if (ctx?.mode === 'DAILY_OVER' && ctx.dateKey && typeof ctx.ballIndex === 'number') {
+            saveDailyActiveClock(
+              ctx.dateKey,
+              ctx.ballIndex,
+              Date.now() + timerRemainingRef.current
+            );
+          }
+        }
+      });
+    });
+
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+    };
+  }, [ready, phase, awaitingOverPaint, showScorecard, scorecardDomMounted, finishReadyBeatNow]);
+
+  // Keep mute toggle synchronized across open tabs of the same browser profile
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onStorage = (event: StorageEvent) => {
+      if (event.storageArea !== window.localStorage) return;
+      if (!event.key || event.key === MUTE_STORAGE_KEY) {
+        setMuted(soundEngine.syncFromStorage());
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
+  // Keep persisted Daily & Endless progress/deadline accurate from Ball 1 onwards
+  useEffect(() => {
+    if (!ready || !gameState || phase !== 'playing' || gameState.isOverComplete) {
+      return;
+    }
+
+    const clockLive = !isReadyBeat && !awaitingOverPaint && !isModalPauseActive;
+    const deadlineMs = clockLive ? Date.now() + timerRemainingRef.current : 0;
+
+    if (gameState.mode === 'DAILY_OVER') {
+      if (clockLive) {
+        saveDailyActiveClock(gameState.dateKey, gameState.currentBallIndex, deadlineMs);
+      }
+    } else if (
+      !activeRoomCodeRef.current &&
+      !activeChallenge &&
+      gameState.results.length < 6
+    ) {
+      const nextSaved: PersistedEndlessOver = {
+        seed: gameState.seed,
+        difficulty: gameState.difficulty,
+        categoryFilter: gameState.categoryFilter,
+        results: gameState.results,
+        drsUsed: drsUsedInOver,
+        deadlineMs,
+        ballIndex: gameState.currentBallIndex,
+      };
+      saveEndlessProgress(nextSaved);
+      setSavedEndless(nextSaved);
+    }
+  }, [
+    ready,
+    gameState,
+    phase,
+    isReadyBeat,
+    awaitingOverPaint,
+    isModalPauseActive,
+    activeChallenge,
+    drsUsedInOver,
+  ]);
+
+  // Unified high-precision clock & pause-budget loop (sub-0.2s pause-budget precision)
   useEffect(() => {
     if (
       !ready ||
       !gameState ||
       phase !== 'playing' ||
       gameState.isOverComplete ||
-      !modalsOpen ||
-      pauseCapExhausted ||
       isReadyBeat ||
-      isReportPause
-    ) {
-      return;
-    }
-
-    let lastTs = performance.now();
-    const consumePauseBudget = () => {
-      const now = performance.now();
-      const delta = Math.max(0, now - lastTs);
-      lastTs = now;
-      const next = Math.max(0, pauseBudgetRemainingRef.current - delta);
-      pauseBudgetRemainingRef.current = next;
-      if (next <= 0) {
-        setPauseCapExhausted(true);
-      }
-    };
-
-    const intervalId = window.setInterval(consumePauseBudget, 250);
-    return () => {
-      consumePauseBudget();
-      window.clearInterval(intervalId);
-    };
-  }, [
-    ready,
-    gameState,
-    phase,
-    modalsOpen,
-    pauseCapExhausted,
-    isReadyBeat,
-    isReportPause,
-  ]);
-
-  useEffect(() => {
-    if (
-      !ready ||
-      !gameState ||
-      phase !== 'playing' ||
-      isClockPaused ||
-      gameState.isOverComplete
+      awaitingOverPaint ||
+      showScorecard ||
+      scorecardDomMounted
     ) {
       lastFrameTimeRef.current = null;
       return;
-    }
-
-    // Keep persisted deadline aligned when clock starts or resumes after a pause
-    const resumedDeadlineMs = Date.now() + timerRemainingRef.current;
-    if (gameState.mode === 'DAILY_OVER') {
-      saveDailyActiveClock(gameState.dateKey, gameState.currentBallIndex, resumedDeadlineMs);
-    } else if (
-      !activeRoomCodeRef.current &&
-      !activeChallenge &&
-      gameState.results.length > 0 &&
-      gameState.results.length < 6
-    ) {
-      saveEndlessProgress({
-        seed: gameState.seed,
-        difficulty: gameState.difficulty,
-        categoryFilter: gameState.categoryFilter,
-        results: gameState.results,
-        drsUsed: drsUsedInOver,
-        deadlineMs: resumedDeadlineMs,
-        ballIndex: gameState.currentBallIndex,
-      });
     }
 
     lastFrameTimeRef.current = performance.now();
@@ -632,7 +761,14 @@ export function App() {
       settlingBallRef.current = true;
       clearDailyActiveClock();
       setLastRejectedAttempt(null);
-      setReportSubmitted(false);
+      setReportStatus('idle');
+      setDrsOpen(false);
+      setIsReportPause(false);
+      setShowHelp(false);
+      setShowCareerStats(false);
+      setShowArchive(false);
+      setShowMultiplayer(false);
+      setPendingAbandonAction(null);
       soundEngine.playWicketRattle();
       const res = recordTimeout();
       const ballIndex = gameState.results.length;
@@ -660,7 +796,22 @@ export function App() {
       const delta = Math.max(0, now - prev);
       lastFrameTimeRef.current = now;
 
-      const nextMs = Math.max(0, timerRemainingRef.current - delta);
+      let clockDelta = delta;
+      if (pauseActiveRef.current && pauseBudgetRemainingRef.current > 0) {
+        const absorbed = Math.min(delta, pauseBudgetRemainingRef.current);
+        pauseBudgetRemainingRef.current -= absorbed;
+        clockDelta = delta - absorbed;
+        if (pauseBudgetRemainingRef.current <= 0 && !pauseCapExhaustedRef.current) {
+          pauseCapExhaustedRef.current = true;
+          setPauseCapExhausted(true);
+        }
+      }
+
+      if (clockDelta <= 0) {
+        return true;
+      }
+
+      const nextMs = Math.max(0, timerRemainingRef.current - clockDelta);
       timerRemainingRef.current = nextMs;
       setTimeRemainingMs(nextMs);
 
@@ -692,7 +843,7 @@ export function App() {
     document.addEventListener('visibilitychange', handleVisibility);
     const intervalId = window.setInterval(() => {
       advanceClock(performance.now());
-    }, 500);
+    }, 100);
     rafId = requestAnimationFrame(tick);
 
     return () => {
@@ -704,7 +855,10 @@ export function App() {
     ready,
     gameState,
     phase,
-    isClockPaused,
+    isReadyBeat,
+    awaitingOverPaint,
+    showScorecard,
+    scorecardDomMounted,
     activeChallenge,
     drsUsedInOver,
     drsActiveBallIdx,
@@ -719,6 +873,8 @@ export function App() {
 
   const handleSubmitAnswer = (overrideValue?: string) => {
     if (!ready || !gameState || phase !== 'playing' || settlingBallRef.current) return;
+    finishReadyBeatNow();
+    setDrsOpen(false);
 
     const textToSubmit = overrideValue !== undefined ? overrideValue : inputValue;
     if (overrideValue !== undefined) {
@@ -729,17 +885,18 @@ export function App() {
     if (res.status !== 'VALID') {
       soundEngine.playErrorBuzz();
       const canReport =
-        (res.status === 'NOT_FOUND' || res.status === 'WRONG_FOR_PROMPT') &&
+        res.status === 'WRONG_FOR_PROMPT' &&
         Boolean(textToSubmit.trim());
       if (canReport) {
         setLastRejectedAttempt({
           questionId: gameState.currentQuestionId,
           prompt: gameState.currentPrompt,
-          submittedText: textToSubmit.trim(),
+          submittedText: res.canonicalName || textToSubmit.trim(),
         });
-        setReportSubmitted(false);
+        setReportStatus('idle');
       } else {
         setLastRejectedAttempt(null);
+        setReportStatus('idle');
       }
       setFeedback({
         text: res.message,
@@ -753,7 +910,7 @@ export function App() {
     settlingBallRef.current = true;
     clearDailyActiveClock();
     setLastRejectedAttempt(null);
-    setReportSubmitted(false);
+    setReportStatus('idle');
     const runs = res.runs as Exclude<BallRuns, 0>;
     soundEngine.playBatThwack(runs);
     soundEngine.playCrowdSwell(runs);
@@ -788,10 +945,12 @@ export function App() {
 
   const handleLeaveBall = () => {
     if (!ready || !gameState || phase !== 'playing' || settlingBallRef.current) return;
+    finishReadyBeatNow();
+    setDrsOpen(false);
     settlingBallRef.current = true;
     clearDailyActiveClock();
     setLastRejectedAttempt(null);
-    setReportSubmitted(false);
+    setReportStatus('idle');
     soundEngine.playWicketRattle();
     const res = recordSkip();
     const resolvedResult: BallResult = {
@@ -820,7 +979,7 @@ export function App() {
     setActiveBallHint(null);
     setFeedback(null);
     setLastRejectedAttempt(null);
-    setReportSubmitted(false);
+    setReportStatus('idle');
     setInputValue('');
 
     if (!hasMore) {
@@ -876,9 +1035,9 @@ export function App() {
     ) => {
       const targetDiff = overrideDifficulty ?? selectedDifficulty;
       const targetCat = overrideCategory ?? selectedCategory;
-      setSelectedDifficulty(targetDiff);
-      setSelectedCategory(targetCat);
       if (!activeRoomCodeRef.current && !keepChallenge) {
+        setSelectedDifficulty(targetDiff);
+        setSelectedCategory(targetCat);
         saveUserPrefs({ difficulty: targetDiff, category: targetCat });
         clearEndlessProgress();
         setSavedEndless(null);
@@ -897,7 +1056,7 @@ export function App() {
       setLastRevealedResult(null);
       setFeedback(null);
       setLastRejectedAttempt(null);
-      setReportSubmitted(false);
+      setReportStatus('idle');
       setInputValue('');
       setStadiumEvent((prev) => ({ id: prev.id + 1, kind: 'idle' }));
       resetBallClock(DIFFICULTY_META[targetDiff].seconds * 1000, {
@@ -936,7 +1095,7 @@ export function App() {
 
   const handleResumeEndless = useCallback(() => {
     const saved = loadEndlessProgress();
-    if (!saved || saved.results.length === 0 || saved.results.length >= 6) {
+    if (!saved || saved.results.length >= 6) {
       clearEndlessProgress();
       setSavedEndless(null);
       return;
@@ -966,7 +1125,7 @@ export function App() {
     setLastRevealedResult(null);
     setFeedback(null);
     setLastRejectedAttempt(null);
-    setReportSubmitted(false);
+    setReportStatus('idle');
     setInputValue('');
     setStadiumEvent((prev) => ({ id: prev.id + 1, kind: 'idle' }));
 
@@ -1029,24 +1188,40 @@ export function App() {
 
   const handleSelectDifficulty = useCallback(
     (diff: DifficultyMode) => {
-      if (activeRoomCode || (phase !== 'home' && gameState && !gameState.isOverComplete)) return;
-      handlePlayEndless(diff, undefined, false, selectedCategory);
+      if (
+        activeRoomCode ||
+        (phase !== 'home' && gameState && !gameState.isOverComplete && gameState.results.length < 6)
+      ) {
+        return;
+      }
+      updateSelectedDifficulty(diff);
     },
-    [activeRoomCode, phase, gameState, selectedCategory, handlePlayEndless]
+    [activeRoomCode, phase, gameState, updateSelectedDifficulty]
   );
 
   const handleSelectCategory = useCallback(
     (cat: CategoryFilter) => {
-      if (activeRoomCode || (phase !== 'home' && gameState && !gameState.isOverComplete)) return;
-      handlePlayEndless(selectedDifficulty, undefined, false, cat);
+      if (
+        activeRoomCode ||
+        (phase !== 'home' && gameState && !gameState.isOverComplete && gameState.results.length < 6)
+      ) {
+        return;
+      }
+      updateSelectedCategory(cat);
     },
-    [activeRoomCode, phase, gameState, selectedDifficulty, handlePlayEndless]
+    [activeRoomCode, phase, gameState, updateSelectedCategory]
   );
 
   const enterDailyDate = useCallback(
     (targetDateKey?: string, skipAbandonCheck?: boolean) => {
       if (!ready || !gameState) return;
-      if (skipAbandonCheck !== true && phase !== 'home' && !gameState.isOverComplete) {
+      if (
+        skipAbandonCheck !== true &&
+        phase !== 'home' &&
+        !gameState.isOverComplete &&
+        gameState.results.length < 6
+      ) {
+        activatePauseSync();
         setShowArchive(false);
         setPendingAbandonAction({ type: 'daily_date', dateKey: targetDateKey });
         return;
@@ -1058,7 +1233,7 @@ export function App() {
       closeAllModals();
       setFeedback(null);
       setLastRejectedAttempt(null);
-      setReportSubmitted(false);
+      setReportStatus('idle');
       setInputValue('');
       setActiveBallHint(null);
       setLastRevealRarity(null);
@@ -1102,7 +1277,8 @@ export function App() {
     if (!gameState) return;
     if (targetMode === 'DAILY_OVER') {
       if (gameState.mode === 'DAILY_OVER' && !isArchiveDaily) return;
-      if (phase !== 'home' && !gameState.isOverComplete) {
+      if (phase !== 'home' && !gameState.isOverComplete && gameState.results.length < 6) {
+        activatePauseSync();
         setPendingAbandonAction({ type: 'mode', target: 'DAILY_OVER' });
         return;
       }
@@ -1110,6 +1286,7 @@ export function App() {
     } else {
       if (gameState.mode === 'ENDLESS_NETS') return;
       if (phase !== 'home' && !gameState.isOverComplete) {
+        activatePauseSync();
         setPendingAbandonAction({ type: 'mode', target: 'ENDLESS_NETS' });
         return;
       }
@@ -1118,8 +1295,20 @@ export function App() {
     }
   };
 
+  const handleDrsOpenChange = useCallback(
+    (open: boolean) => {
+      if (open) {
+        activatePauseSync();
+      }
+      setDrsOpen(open);
+    },
+    [activatePauseSync]
+  );
+
   const handleUseDrsHint = useCallback(() => {
     if (!ready || !gameState || phase !== 'playing' || drsUsedInOver) return;
+    setDrsOpen(false);
+    finishReadyBeatNow();
     markDrsUsedOnCurrentBall();
     setDrsActiveBallIdx(gameState.currentBallIndex);
     const hint = getDrsHint(gameState.currentBallIndex);
@@ -1130,7 +1319,6 @@ export function App() {
     } else if (
       !activeRoomCodeRef.current &&
       !activeChallenge &&
-      gameState.results.length > 0 &&
       gameState.results.length < 6
     ) {
       const nextSaved: PersistedEndlessOver = {
@@ -1149,10 +1337,14 @@ export function App() {
 
   const handleUseDrsFreeHit = useCallback(() => {
     if (!ready || !gameState || phase !== 'playing' || drsUsedInOver) return;
+    setDrsOpen(false);
     if (readyBeatTimeoutRef.current !== null) {
       window.clearTimeout(readyBeatTimeoutRef.current);
       readyBeatTimeoutRef.current = null;
-      setIsReadyBeat(false);
+    }
+    readyBeatRef.current = false;
+    setIsReadyBeat(false);
+    if (!awaitingOverPaintRef.current) {
       lastFrameTimeRef.current = performance.now();
     }
     markDrsUsedOnCurrentBall();
@@ -1168,7 +1360,6 @@ export function App() {
     } else if (
       !activeRoomCodeRef.current &&
       !activeChallenge &&
-      gameState.results.length > 0 &&
       gameState.results.length < 6
     ) {
       const nextSaved: PersistedEndlessOver = {
@@ -1195,7 +1386,7 @@ export function App() {
   }, [ready, gameState, phase, drsUsedInOver, activeChallenge, markDrsUsedOnCurrentBall]);
 
   const handleDisplayNameChange = useCallback((name: string) => {
-    const cleanInput = name.replace(/[<>]/g, '').slice(0, 18);
+    const cleanInput = sanitizeDisplayNameInput(name);
     setDisplayName(cleanInput);
     try {
       window.localStorage.setItem(DISPLAY_NAME_KEY, cleanInput);
@@ -1207,9 +1398,9 @@ export function App() {
   const connectToRoom = useCallback(
     (code: string, host: boolean) => {
       const cleanCode = normalizeRoomCode(code);
-      if (cleanCode.length !== 4) {
+      if (cleanCode.length !== ROOM_CODE_LENGTH) {
         setRoomStatus('error');
-        setRoomError('Enter a valid 4-character room code.');
+        setRoomError(`Enter a valid ${ROOM_CODE_LENGTH}-character room code.`);
         return;
       }
 
@@ -1229,6 +1420,10 @@ export function App() {
         playerId: roomPlayerId,
         displayName: sanitizeDisplayName(displayName),
         isHost: host,
+        onRoomCodeAssigned: (assignedCode) => {
+          activeRoomCodeRef.current = assignedCode;
+          setActiveRoomCode(assignedCode);
+        },
         onPlayersChange: setRoomPlayers,
         onStartMatch: ({ seed, difficulty, category }) => {
           roomMatchStartedRef.current = true;
@@ -1257,6 +1452,7 @@ export function App() {
           if (status === 'connected') {
             everConnected = true;
             setRoomError(null);
+            clearUrlQueryParams();
           }
           setRoomStatus(status);
         },
@@ -1280,9 +1476,9 @@ export function App() {
   const handleJoinRoom = useCallback(
     (code: string) => {
       const cleanCode = normalizeRoomCode(code);
-      if (cleanCode.length !== 4) {
+      if (cleanCode.length !== ROOM_CODE_LENGTH) {
         setRoomStatus('error');
-        setRoomError('Enter a valid 4-character room code.');
+        setRoomError(`Enter a valid ${ROOM_CODE_LENGTH}-character room code.`);
         return;
       }
       connectToRoom(cleanCode, false);
@@ -1298,8 +1494,8 @@ export function App() {
     }
     setRoomError(null);
     const matchSeed = Math.floor(Math.random() * 0xffffffff) >>> 0;
-    void roomControllerRef.current.sendStartMatch(matchSeed, selectedDifficulty, selectedCategory);
-  }, [roomPlayers.length, selectedDifficulty, selectedCategory]);
+    void roomControllerRef.current.sendStartMatch(matchSeed, partyDifficulty, partyCategory);
+  }, [roomPlayers.length, partyDifficulty, partyCategory]);
 
   const handleRematchRoomMatch = useCallback(() => {
     if (!roomControllerRef.current) return;
@@ -1314,10 +1510,10 @@ export function App() {
       gameState && Number.isFinite(gameState.seed)
         ? gameState.seed >>> 0
         : Math.floor(Math.random() * 0xffffffff) >>> 0;
-    const rematchDiff = gameState?.difficulty ?? selectedDifficulty;
-    const rematchCat = gameState?.categoryFilter ?? selectedCategory;
+    const rematchDiff = gameState?.difficulty ?? partyDifficulty;
+    const rematchCat = gameState?.categoryFilter ?? partyCategory;
     void roomControllerRef.current.sendStartMatch(rematchSeed, rematchDiff, rematchCat);
-  }, [roomPlayers.length, gameState, selectedDifficulty, selectedCategory]);
+  }, [roomPlayers.length, gameState, partyDifficulty, partyCategory]);
 
   const handleLeaveRoom = useCallback(() => {
     void roomControllerRef.current?.leave();
@@ -1333,17 +1529,25 @@ export function App() {
   }, []);
 
   const handleOpenMultiplayer = useCallback(() => {
-    if (phase !== 'home' && gameState && !gameState.isOverComplete) {
+    if (phase !== 'home' && gameState && !gameState.isOverComplete && gameState.results.length < 6) {
+      activatePauseSync();
       setPendingAbandonAction({ type: 'party' });
       return;
     }
     setRoomError(null);
     setShowMultiplayer(true);
-  }, [phase, gameState]);
+  }, [phase, gameState, activatePauseSync]);
 
   const handleGoHome = useCallback(
     (skipAbandonCheck?: boolean) => {
-      if (skipAbandonCheck !== true && phase !== 'home' && gameState && !gameState.isOverComplete) {
+      if (
+        skipAbandonCheck !== true &&
+        phase !== 'home' &&
+        gameState &&
+        !gameState.isOverComplete &&
+        gameState.results.length < 6
+      ) {
+        activatePauseSync();
         setPendingAbandonAction({ type: 'home' });
         return;
       }
@@ -1351,12 +1555,13 @@ export function App() {
       closeAllModals();
       setFeedback(null);
       setLastRejectedAttempt(null);
-      setReportSubmitted(false);
+      setReportStatus('idle');
       setInputValue('');
       setActiveBallHint(null);
       setStadiumEvent((prev) => ({ id: prev.id + 1, kind: 'idle' }));
       setSavedEndless(loadEndlessProgress());
       setPhase('home');
+      window.scrollTo({ top: 0, behavior: 'auto' });
     },
     [clearRevealTimer, closeAllModals, phase, gameState]
   );
@@ -1400,15 +1605,26 @@ export function App() {
   ]);
 
   const handleReportMissingAnswer = useCallback(() => {
-    if (!lastRejectedAttempt || reportSubmitted) return;
-    setReportSubmitted(true);
-    if (phase === 'playing' && !settlingBallRef.current) {
+    if (!lastRejectedAttempt || reportStatus !== 'idle') return;
+    setReportStatus('submitting');
+    const reqKey = `${lastRejectedAttempt.questionId}:${lastRejectedAttempt.submittedText}:${Date.now()}`;
+    reportRequestKeyRef.current = reqKey;
+    if (
+      phase === 'playing' &&
+      !settlingBallRef.current &&
+      !pauseCapExhaustedRef.current &&
+      pauseBudgetRemainingRef.current > 0
+    ) {
+      activatePauseSync();
       if (reportPauseTimeoutRef.current !== null) {
         window.clearTimeout(reportPauseTimeoutRef.current);
       }
       setIsReportPause(true);
       reportPauseTimeoutRef.current = window.setTimeout(() => {
         reportPauseTimeoutRef.current = null;
+        if (!modalsOpenRef.current) {
+          pauseActiveRef.current = false;
+        }
         setIsReportPause(false);
       }, REPORT_GRACE_MS);
     }
@@ -1417,8 +1633,11 @@ export function App() {
       submittedText: lastRejectedAttempt.submittedText,
       prompt: lastRejectedAttempt.prompt,
       deviceId: stats.deviceId,
+    }).then((res) => {
+      if (reportRequestKeyRef.current !== reqKey) return;
+      setReportStatus(res.syncedRemotely ? 'synced' : 'local-only');
     });
-  }, [lastRejectedAttempt, reportSubmitted, phase, stats.deviceId]);
+  }, [lastRejectedAttempt, reportStatus, phase, stats.deviceId, activatePauseSync]);
 
   const handleEnterDailyOver = useCallback(() => {
     enterDailyDate();
@@ -1464,7 +1683,7 @@ export function App() {
   }, [curatedDailyDates, todayDateKey, gameState?.results.length]);
 
   const savedEndlessSummary = useMemo(() => {
-    if (!savedEndless || savedEndless.results.length === 0 || savedEndless.results.length >= 6) {
+    if (!savedEndless || savedEndless.results.length >= 6) {
       return null;
     }
     return {
@@ -1520,6 +1739,7 @@ export function App() {
             }}
             onGoHome={() => handleGoHome()}
             onClose={() => setShowScorecard(false)}
+            onDomMountChange={setScorecardDomMounted}
           />
         )}
       </AnimatePresence>
@@ -1561,10 +1781,10 @@ export function App() {
             connectionError={roomError}
             players={roomPlayers}
             initialJoinCode={initialRoomCode}
-            selectedDifficulty={selectedDifficulty}
-            onSelectDifficulty={updateSelectedDifficulty}
-            selectedCategory={selectedCategory}
-            onSelectCategory={updateSelectedCategory}
+            selectedDifficulty={partyDifficulty}
+            onSelectDifficulty={setPartyDifficulty}
+            selectedCategory={partyCategory}
+            onSelectCategory={setPartyCategory}
             onCreateRoom={handleCreateRoom}
             onJoinRoom={handleJoinRoom}
             onStartMatch={handleStartRoomMatch}
@@ -1653,6 +1873,7 @@ export function App() {
           dailyCompleted={dailyCompleted || todayProgress.completed}
           dailyScore={dailyScore}
           dailyBallsPlayed={dailyBallsPlayed}
+          dailyStarted={todayProgress.started || dailyBallsPlayed > 0}
           archiveCompletedCount={archiveCompletedCount}
           stats={stats}
           selectedDifficulty={selectedDifficulty}
@@ -1709,7 +1930,10 @@ export function App() {
         isArchiveDaily={isArchiveDaily}
         dailyCompleted={dailyCompleted}
         onSelectMode={handleSelectMode}
-        onOpenArchive={() => setShowArchive(true)}
+        onOpenArchive={() => {
+          activatePauseSync();
+          setShowArchive(true);
+        }}
         results={gameState.results}
         currentBallIndex={gameState.currentBallIndex}
         timeRemainingMs={
@@ -1725,15 +1949,21 @@ export function App() {
         currentPlayerId={roomPlayerId}
         muted={muted}
         onToggleMute={handleToggleMute}
-        onOpenCareerStats={() => setShowCareerStats(true)}
+        onOpenCareerStats={() => {
+          activatePauseSync();
+          setShowCareerStats(true);
+        }}
         onOpenMultiplayer={handleOpenMultiplayer}
         onOpenHome={() => handleGoHome()}
-        onOpenHelp={() => setShowHelp(true)}
+        onOpenHelp={() => {
+          activatePauseSync();
+          setShowHelp(true);
+        }}
         onOpenScorecard={() => setShowScorecard(true)}
         isOverComplete={gameState.isOverComplete}
         isMatchLocked={!gameState.isOverComplete}
         isReadyBeat={isReadyBeat}
-        pauseWarning={modalsOpen && pauseCapExhausted}
+        pauseWarning={pauseRequested && pauseCapExhausted}
       />
 
       <main className="flex-1 min-h-0 w-full max-w-6xl mx-auto px-3 sm:px-6 py-1.5 sm:py-2 flex flex-col items-center justify-between gap-1 sm:gap-2">
@@ -1831,14 +2061,26 @@ export function App() {
             onPickAmbiguousCandidate={(name) => handleSubmitAnswer(name)}
             onLeaveBall={handleLeaveBall}
             disabled={phase !== 'playing'}
-            shouldAutofocus={phase === 'playing' && !modalsOpen}
+            shouldAutofocus={
+              phase === 'playing' &&
+              !modalsOpen &&
+              !showScorecard &&
+              !scorecardDomMounted
+            }
+            focusKey={`${gameState.currentBallIndex}-${gameState.currentQuestionId}`}
             drsAvailable={!drsUsedInOver}
+            drsOpen={drsOpen}
+            onDrsOpenChange={handleDrsOpenChange}
+            onFirstKeystroke={finishReadyBeatNow}
             activeHint={activeBallHint}
             usedEntities={usedEntities}
             onUseDrsHint={handleUseDrsHint}
             onUseDrsFreeHit={handleUseDrsFreeHit}
             canReportMissing={Boolean(lastRejectedAttempt)}
-            reportSubmitted={reportSubmitted}
+            reportStatus={reportStatus}
+            reportFallbackUrl={
+              lastRejectedAttempt ? buildMissingReportGitHubUrl(lastRejectedAttempt) : null
+            }
             onReportMissingAnswer={handleReportMissingAnswer}
             feedback={feedback}
           />

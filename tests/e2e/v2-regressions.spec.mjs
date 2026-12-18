@@ -186,15 +186,20 @@ test('v2 Clock pause cap, Report grace pause, Party abandon gate, Back guard, En
   await expect(page.getByText('Pause Cap')).toBeVisible({ timeout: 10_000 });
   await page.getByRole('button', { name: /Back to Crease/i }).click();
 
-  // Unknown entity rejection -> no false fuzzy match -> Report button & grace pause
+  // Unknown entity rejection -> no false fuzzy match and NO Report button (NOT_FOUND)
   const input = page.getByLabel('Cricket trivia answer');
   await input.fill('Xyzq Wraman NotReal');
   await page.getByRole('button', { name: /Play Shot/i }).click();
   await expect(page.getByText(/Not in our scorebook/i)).toBeVisible();
+  await expect(page.getByRole('button', { name: /Think this counts\? Report/i })).toHaveCount(0);
+
+  // Valid global entity missing from Grounds prompt -> DOES offer Report and accurately says local-only offline
+  await input.fill('Virat Kohli');
+  await page.getByRole('button', { name: /Play Shot/i }).click();
   const reportBtn = page.getByRole('button', { name: /Think this counts\? Report/i });
   await expect(reportBtn).toBeVisible();
   await reportBtn.click();
-  await expect(page.getByRole('button', { name: /Reported ✓/i })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Saved locally only — not sent/i })).toBeVisible();
 
   // Leave ball 1 -> advance to Ball 2 -> reload -> verify Preferences + Endless Resume (P1-7 / P0-4)
   await page.getByRole('button', { name: /Leave/i }).click();
@@ -247,15 +252,15 @@ test('v2 DRS focus return, Free Hit clock reset, Scorecard share preview, Seed r
     timeout: 20_000,
   });
 
-  // Short/empty Party Room code stays inline with validation error & never opens phantom lobby (P1-5)
+  // Short/empty Party Room code stays inline with validation error & never opens phantom lobby (P1-5 / Phase 2 6-char)
   const joinInput = page.getByLabel('Join room code');
-  await joinInput.fill('ZZ');
+  await joinInput.fill('ZZZZ');
   await page.getByRole('button', { name: /^Join$/i }).click();
-  await expect(page.getByRole('alert')).toContainText('4-character room code');
+  await expect(page.getByRole('alert')).toContainText('6-character room code');
   await expect(page.getByText('Waiting for host')).toHaveCount(0);
 
-  // Valid 4-char unknown code never opens phantom lobby (handles both local & Supabase CI modes)
-  await joinInput.fill('ZZZZ');
+  // Valid 6-char unknown code never opens phantom lobby (handles both local & Supabase CI modes)
+  await joinInput.fill('ZZZZZZ');
   await page.getByRole('button', { name: /^Join$/i }).click();
   await expect(page.getByRole('dialog', { name: 'Live Party Room' })).toBeVisible();
   await expect(page.getByText('Waiting for host')).toHaveCount(0);
@@ -269,9 +274,9 @@ test('v2 DRS focus return, Free Hit clock reset, Scorecard share preview, Seed r
   await page.getByRole('button', { name: 'Close multiplayer lobby' }).click();
   await expect(page.getByRole('dialog', { name: 'Live Party Room' })).toHaveCount(0);
 
-  // Verify HTML characters in display name get stripped/sanitized before storage
+  // Verify HTML markup in display name strips cleanly (<b>Tester</b> -> Tester)
   await page.evaluate(() => {
-    window.localStorage.setItem('sixer_display_name', '<img src=x onerror=1>');
+    window.localStorage.setItem('sixer_display_name', '<b>Tester</b>');
   });
 
   // Start Endless Test Match (15s) to reach <=5s urgency quickly, test DRS Free Hit reset & input focus
@@ -385,4 +390,37 @@ test('v2 Mobile 390x844 full verification: zero scroll, >=44px tap targets, clea
   await expect(page.getByRole('button', { name: /Preview Share Text/i })).toBeVisible();
   expect(consoleErrors).toEqual([]);
   await context.close();
+});
+
+test('Phase 2 restore validation: forged 99/36 Daily localStorage payload is rejected cleanly', async ({
+  page,
+}) => {
+  const todayLocal = formatLocalDate(new Date());
+  await page.addInitScript((dateKey) => {
+    window.localStorage.setItem(
+      `sixer_daily_v2_${dateKey}`,
+      JSON.stringify({
+        dateKey,
+        completed: true,
+        results: [
+          {
+            ballIndex: 0,
+            questionId: 'q_forged_hack',
+            runs: 99,
+            entityId: 'forged_entity',
+            canonicalName: 'Fake Star',
+            reason: 'answered',
+          },
+        ],
+      })
+    );
+  }, todayLocal);
+
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: /Play Daily Over/i })).toBeEnabled({
+    timeout: 20_000,
+  });
+  await page.getByRole('button', { name: /Play Daily Over/i }).click();
+  await expect(page.getByText('0/36')).toBeVisible();
+  await expect(page.getByText('99/36')).toHaveCount(0);
 });

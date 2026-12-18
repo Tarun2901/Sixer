@@ -166,10 +166,10 @@ export interface RarityStats {
 }
 
 export interface DailyLeaderboardRow {
-  deviceId: string;
   displayName: string;
   totalRuns: number;
   sixesCount: number;
+  isMe: boolean;
 }
 
 export interface DailyLeaderboardData {
@@ -211,6 +211,7 @@ export interface MatchHistoryEntry {
   categoryFilter: CategoryFilter;
   dateKey?: string;
   abandoned?: boolean;
+  ballsPlayed?: number;
   localDateKey?: string;
 }
 

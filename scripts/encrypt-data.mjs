@@ -1,9 +1,11 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const MAGIC = Buffer.from('SXR1', 'ascii');
+const FORMAT_VERSION = 0x02;
+const FLAG_GZIP = 0x01;
 
 function rotl32(v, n) {
   return ((v << n) | (v >>> (32 - n))) >>> 0;
@@ -141,6 +143,18 @@ inline constexpr std::array<uint8_t, 32> kMaskedKey = {
 
 function main() {
   const rootDir = process.cwd();
+  const headerOnly = process.argv.includes('--header-only');
+  if (headerOnly) {
+    if (!process.env.SIXER_DATA_KEY && !existsSync(resolve(rootDir, '.data-key'))) {
+      console.error('Error: --header-only requires SIXER_DATA_KEY or .data-key.');
+      process.exit(1);
+    }
+    const key = loadOrCreateKey(rootDir);
+    writeObfuscatedKeyHeader(rootDir, key);
+    console.log('Generated cpp/include/data_key.generated.hpp from key (--header-only).');
+    return;
+  }
+
   const dataSrcDir = resolve(rootDir, 'data-src');
   const entitiesPath = resolve(dataSrcDir, 'entities.json');
   const questionsPath = resolve(dataSrcDir, 'questions.json');
@@ -151,19 +165,51 @@ function main() {
     process.exit(1);
   }
 
-  const entities = JSON.parse(readFileSync(entitiesPath, 'utf8'));
-  const questions = JSON.parse(readFileSync(questionsPath, 'utf8'));
+  const entities = JSON.parse(readFileSync(entitiesPath, 'utf8')).map((e) => {
+    const packed = {
+      id: e.id,
+      canonicalName: e.canonicalName,
+      type: e.type,
+      aliases: e.aliases || [],
+    };
+    if (e.city) packed.city = e.city;
+    return packed;
+  });
+  const questions = JSON.parse(readFileSync(questionsPath, 'utf8')).map((q) => ({
+    id: q.id,
+    prompt: q.prompt,
+    category: q.category,
+    difficulty: q.difficulty,
+    answers: q.answers,
+  }));
   const dailyOvers = JSON.parse(readFileSync(dailyOversPath, 'utf8'));
 
   const payload = JSON.stringify({ entities, questions, dailyOvers });
   const plaintext = Buffer.from(payload, 'utf8');
+  const compressed = gzipSync(plaintext, { level: 9 });
 
   const key = loadOrCreateKey(rootDir);
   writeObfuscatedKeyHeader(rootDir, key);
 
+  const keyId = createHash('sha256')
+    .update(Buffer.concat([Buffer.from('SIXER_KEY_ID|', 'ascii'), key]))
+    .digest()
+    .subarray(0, 8);
+
   const nonce = randomBytes(12);
-  const ciphertext = chacha20Xor(key, nonce, plaintext, 1);
-  const blob = Buffer.concat([MAGIC, nonce, ciphertext]);
+  const header = Buffer.allocUnsafe(25);
+  header.write('SXR', 0, 'ascii');
+  header[3] = FORMAT_VERSION;
+  keyId.copy(header, 4);
+  header[12] = FLAG_GZIP;
+  nonce.copy(header, 13);
+
+  const macKey = chacha20Block(key, 0, nonce).subarray(0, 32);
+  const ciphertext = chacha20Xor(key, nonce, compressed, 1);
+  const integrityTag = createHmac('sha256', macKey)
+    .update(Buffer.concat([header, ciphertext]))
+    .digest();
+  const blob = Buffer.concat([header, integrityTag, ciphertext]);
 
   const outDir = resolve(rootDir, 'public/data');
   mkdirSync(outDir, { recursive: true });
@@ -171,7 +217,7 @@ function main() {
   writeFileSync(outPath, blob);
 
   console.log(
-    `Packed encrypted dataset: ${outPath} (${blob.length} bytes, plaintext ${plaintext.length} bytes, header SXR1)`
+    `Packed obfuscated dataset: ${outPath} (${blob.length} bytes, gzipped ${compressed.length} bytes, plaintext ${plaintext.length} bytes, header SXR2 + HMAC-SHA256)`
   );
 }
 

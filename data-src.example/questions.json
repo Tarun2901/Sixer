@@ -1,9 +1,12 @@
 [
   {
     "id": "q_example_milestone",
-    "prompt": "Name a fictional cricket player from the SIXER example schema.",
+    "prompt": "Name a notable fictional cricket player from the SIXER example schema.",
     "category": "Players",
     "difficulty": "medium",
+    "classification": "open-curated",
+    "source": "SIXER Example Schema Specification",
+    "verifiedThrough": "2026-12",
     "answers": {
       "example_player": {
         "runs": 6,

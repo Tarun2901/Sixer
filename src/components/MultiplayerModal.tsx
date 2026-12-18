@@ -10,7 +10,13 @@ import {
   Radio,
   Users,
 } from 'lucide-react';
-import { buildRoomInviteUrl, normalizeRoomCode } from '../engine/shareLinks';
+import {
+  ROOM_CODE_LENGTH,
+  buildRoomInviteUrl,
+  normalizeRoomCode,
+  sanitizeDisplayName,
+  sanitizeDisplayNameInput,
+} from '../engine/shareLinks';
 import { ModalShell } from './ui/ModalShell';
 import { CATEGORY_OPTIONS, DIFFICULTY_META, type CategoryFilter, type DifficultyMode, type MultiplayerPlayer } from '../types';
 
@@ -34,10 +40,6 @@ interface MultiplayerModalProps {
   onLeaveRoom: () => void;
   onClose: () => void;
   roomSeed?: number | null;
-}
-
-function sanitizeLocalName(raw: string): string {
-  return raw.replace(/[<>]/g, '');
 }
 
 export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
@@ -65,17 +67,18 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
   const [localError, setLocalError] = useState<string | null>(null);
   const [copiedInvite, setCopiedInvite] = useState(false);
 
-  const safeDisplayName = sanitizeLocalName(displayName);
+  const safeDisplayInput = sanitizeDisplayNameInput(displayName);
+  const cleanDisplayName = sanitizeDisplayName(displayName);
   const activeError = localError || connectionError;
 
   const handleJoinClick = () => {
     const cleanCode = normalizeRoomCode(joinCode);
-    if (!safeDisplayName.trim()) {
+    if (!safeDisplayInput.trim()) {
       setLocalError('Enter your display name before joining a room.');
       return;
     }
-    if (cleanCode.length !== 4) {
-      setLocalError('Enter a 4-character room code.');
+    if (cleanCode.length !== ROOM_CODE_LENGTH) {
+      setLocalError(`Enter a ${ROOM_CODE_LENGTH}-character room code.`);
       return;
     }
     setLocalError(null);
@@ -164,10 +167,10 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
               id="sixer-display-name"
               type="text"
               maxLength={18}
-              value={safeDisplayName}
+              value={safeDisplayInput}
               onChange={(e) => {
                 setLocalError(null);
-                onDisplayNameChange(sanitizeLocalName(e.target.value));
+                onDisplayNameChange(sanitizeDisplayNameInput(e.target.value));
               }}
               placeholder="Enter name (e.g. KohliFan99)"
               className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl broadcast-inset text-sm text-[#F3F1EC] placeholder:text-[#8292A6] focus:outline-none focus:border-[#22C55E]/70"
@@ -181,20 +184,20 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
                   HOST NEW ROOM
                 </div>
                 <p className="text-xs text-[#9CA8B8] mt-1">
-                  Pick match speed and invite up to 5 friends with a 4-character code.
+                  Pick match speed and invite up to 5 friends with a 6-character code.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => {
-                  if (!safeDisplayName.trim()) {
+                  if (!cleanDisplayName.trim()) {
                     setLocalError('Enter your display name before hosting a room.');
                     return;
                   }
                   setLocalError(null);
                   onCreateRoom();
                 }}
-                disabled={!safeDisplayName.trim()}
+                disabled={!safeDisplayInput.trim()}
                 className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl font-display font-bold uppercase tracking-wider text-sm bg-[#22C55E] hover:bg-[#16A34A] text-[#090C10] disabled:opacity-45 cursor-pointer transition active:scale-[0.985]"
               >
                 <Plus className="w-4 h-4" />
@@ -215,13 +218,13 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
                 </div>
                 <input
                   type="text"
-                  maxLength={4}
+                  maxLength={ROOM_CODE_LENGTH}
                   value={joinCode}
                   onChange={(e) => {
                     setLocalError(null);
                     setJoinCode(normalizeRoomCode(e.target.value));
                   }}
-                  placeholder="CODE (e.g. X7K2)"
+                  placeholder="CODE (e.g. X7K2P9)"
                   aria-label="Room code"
                   className="mt-2 w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#090C10] border border-white/12 font-mono-tabular uppercase tracking-widest text-sm text-center text-[#F3F1EC] placeholder:text-[#8292A6] focus:outline-none focus:border-[#8B5CF6]/70"
                 />
@@ -305,7 +308,7 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
                 >
                   <div className="flex items-center gap-2 font-medium text-[#F3F1EC]">
                     {player.isHost && <Crown className="w-3.5 h-3.5 text-[#F59E0B]" />}
-                    <span>{sanitizeLocalName(player.displayName)}</span>
+                    <span>{sanitizeDisplayName(player.displayName)}</span>
                   </div>
                   <span className="font-mono-tabular text-[#9CA8B8]">
                     {player.balls.length > 0

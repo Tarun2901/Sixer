@@ -24,6 +24,10 @@ class GameEngine {
   void startEndlessNetsFiltered(uint32_t randomSeed,
                                 const std::string& difficulty,
                                 const std::string& categoryFilter);
+  bool restoreEndlessOver(uint32_t randomSeed,
+                          const std::string& difficulty,
+                          const std::string& categoryFilter,
+                          const std::string& savedResultsJson);
 
   SubmissionResult submitAnswer(const std::string& rawInput);
   SubmissionResult recordTimeout();
@@ -56,6 +60,11 @@ class GameEngine {
   };
 
   void rebuildIndexes();
+  std::vector<std::string> resolveDailyQuestionIds(int year,
+                                                   int month,
+                                                   int day,
+                                                   int lookbackDepth) const;
+  bool restoreBallsFromJson(const std::string& savedResultsJson);
   bool applyParsedState(std::vector<CricketEntity>&& entities,
                         std::vector<CricketQuestion>&& questions,
                         std::unordered_map<std::string, std::vector<std::string>>&& dailyOvers);
@@ -102,6 +111,7 @@ class GameEngine {
   std::unordered_map<std::string, std::vector<std::string>> dailyOvers_;
 
   std::unordered_map<std::string, std::vector<std::string>> exactMap_;
+  std::unordered_map<std::string, std::vector<std::string>> variantExactMap_;
   std::unordered_map<std::string, std::string> uniqueSurnameMap_;
   std::unordered_map<std::string, std::vector<std::string>> ambiguousSurnameMap_;
   BKTree bkTree_;

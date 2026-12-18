@@ -3,6 +3,7 @@
     "id": "example_player",
     "canonicalName": "Example Batter",
     "type": "player",
-    "aliases": ["Example", "Demo Batter"]
+    "aliases": ["Example", "Demo Batter"],
+    "attributes": { "country": "Exampleland" }
   }
 ]

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Award,
   Check,
@@ -17,8 +17,8 @@ import {
   Trophy,
   Users,
 } from 'lucide-react';
-import { downloadScorecardPng } from '../engine/scorecardImage';
-import { buildChallengeUrl } from '../engine/shareLinks';
+import { downloadScorecardPng, generateScorecardPngBlob } from '../engine/scorecardImage';
+import { buildChallengeUrl, sanitizeDisplayName } from '../engine/shareLinks';
 import { ModalShell } from './ui/ModalShell';
 import {
   DIFFICULTY_META,
@@ -31,10 +31,6 @@ import {
   type MultiplayerPlayer,
   type PlayerStats,
 } from '../types';
-
-function sanitizeDisplayNameLocal(name: string): string {
-  return name.replace(/[<>]/g, '');
-}
 
 interface ScorecardModalProps {
   gameState: GameStateSnapshot;
@@ -55,6 +51,7 @@ interface ScorecardModalProps {
   onGoHome: () => void;
   onClose: () => void;
   onReplaySeed?: (seed: number, diff: DifficultyMode, cat: CategoryFilter) => void;
+  onDomMountChange?: (mounted: boolean) => void;
 }
 
 const RANK_BADGE_STYLES: Record<string, string> = {
@@ -85,13 +82,49 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
   onGoHome,
   onClose,
   onReplaySeed,
+  onDomMountChange,
 }) => {
   const [expandedBall, setExpandedBall] = useState<number | null>(null);
   const [showSharePreview, setShowSharePreview] = useState(false);
+  const [pngPreviewUrl, setPngPreviewUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [copiedChallenge, setCopiedChallenge] = useState(false);
   const [savedPng, setSavedPng] = useState(false);
   const [savingPng, setSavingPng] = useState(false);
+
+  useEffect(() => {
+    onDomMountChange?.(true);
+    return () => onDomMountChange?.(false);
+  }, [onDomMountChange]);
+
+  useEffect(() => {
+    if (!showSharePreview) {
+      setPngPreviewUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return null;
+      });
+      return;
+    }
+
+    let cancelled = false;
+    let generatedUrl: string | null = null;
+    void generateScorecardPngBlob(gameState, stats, {
+      isArchiveDaily,
+      includeAnswers: false,
+    }).then((blob) => {
+      if (cancelled || !blob) return;
+      generatedUrl = URL.createObjectURL(blob);
+      setPngPreviewUrl((prev) => {
+        if (prev && prev !== generatedUrl) URL.revokeObjectURL(prev);
+        return generatedUrl;
+      });
+    });
+
+    return () => {
+      cancelled = true;
+      if (generatedUrl) URL.revokeObjectURL(generatedUrl);
+    };
+  }, [showSharePreview, gameState, stats, isArchiveDaily]);
 
   const {
     mode,
@@ -208,8 +241,11 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
     }
   };
 
-  const eyebrowLabel =
-    mode === 'DAILY_OVER'
+  const eyebrowLabel = activeRoomCode
+    ? `Party Match • Room ${activeRoomCode} (${DIFFICULTY_META[difficulty].label}${
+        categoryFilter !== 'all' ? ` • ${categoryFilter}` : ''
+      }) • Innings Summary`
+    : mode === 'DAILY_OVER'
       ? isArchiveDaily
         ? `Daily Over #${overNumber} (Archive • Practice) • Innings Summary`
         : `Daily Over #${overNumber} • Innings Summary`
@@ -385,7 +421,7 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
           >
             <span className="inline-flex items-center gap-2">
               <Share2 className="w-3.5 h-3.5 text-[#A78BFA]" />
-              <span>Preview Share Text</span>
+              <span>Preview Share Text &amp; Card PNG</span>
             </span>
             {showSharePreview ? (
               <ChevronUp className="w-4 h-4 text-[#8292A6]" />
@@ -399,6 +435,18 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
               <pre className="text-[11px] font-mono-tabular text-[#F3F1EC] whitespace-pre-wrap break-words rounded-lg bg-[#090C10] border border-white/10 p-3">
                 {shareText}
               </pre>
+              {pngPreviewUrl && (
+                <div className="space-y-1">
+                  <div className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#9CA8B8]">
+                    Spoiler-Free PNG Preview (answer names hidden)
+                  </div>
+                  <img
+                    src={pngPreviewUrl}
+                    alt="Spoiler-free scorecard PNG preview"
+                    className="w-full rounded-lg border border-white/10"
+                  />
+                </div>
+              )}
               {challengeUrl && (
                 <div className="space-y-1">
                   <div className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#FCD34D]">
@@ -418,13 +466,18 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
           )}
         </div>
 
-        {/* Today's Global Percentile & Daily Top 10 */}
+        {/* Today's Community Friendly-Trust Daily Standings */}
         {mode === 'DAILY_OVER' && !isArchiveDaily && (leaderboardLoading || dailyLeaderboard) && (
           <div className="rounded-xl broadcast-inset border border-[#22C55E]/30 p-3.5 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-display font-bold uppercase tracking-wider text-[#86EFAC]">
-                <Globe className="w-4 h-4 text-[#22C55E]" />
-                <span>Today&apos;s Global Daily Standings</span>
+              <div>
+                <div className="flex items-center gap-1.5 text-xs font-display font-bold uppercase tracking-wider text-[#86EFAC]">
+                  <Globe className="w-4 h-4 text-[#22C55E]" />
+                  <span>Community Daily Standings (Friendly Trust)</span>
+                </div>
+                <p className="text-[10px] text-[#8292A6] mt-0.5">
+                  Honor-system daily board &bull; scores validated within bounds per device
+                </p>
               </div>
               {leaderboardLoading ? (
                 <span className="text-[11px] font-mono-tabular text-[#9CA8B8]">Syncing...</span>
@@ -438,10 +491,10 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
             {dailyLeaderboard && dailyLeaderboard.leaderboard.length > 0 && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                 {dailyLeaderboard.leaderboard.map((row, idx) => {
-                  const isYou = row.deviceId === stats.deviceId;
+                  const isYou = row.isMe;
                   return (
                     <div
-                      key={`${row.deviceId}-${idx}`}
+                      key={`${row.displayName}-${idx}`}
                       className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg border text-[11px] ${
                         isYou
                           ? 'bg-[#22C55E]/12 border-[#22C55E]/45 text-[#F3F1EC]'
@@ -453,7 +506,7 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
                           #{idx + 1}
                         </span>
                         <span className="truncate font-medium">
-                          {sanitizeDisplayNameLocal(row.displayName)} {isYou ? '(You)' : ''}
+                          {sanitizeDisplayName(row.displayName)} {isYou ? '(You)' : ''}
                         </span>
                       </div>
                       <span className="font-mono-tabular font-bold text-[#F3F1EC] shrink-0">
@@ -531,7 +584,7 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
                         #{rankIdx + 1}
                       </span>
                       <span className="font-semibold">
-                        {sanitizeDisplayNameLocal(player.displayName)} {isSelf ? '(You)' : ''}
+                        {sanitizeDisplayName(player.displayName)} {isSelf ? '(You)' : ''}
                       </span>
                     </div>
                     <div className="font-mono-tabular">
@@ -550,7 +603,7 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
           {sortedPodium.length > 0 ? ' & squad picks' : ''}
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-2 pb-2">
           {results.map((r, idx) => {
             const isExpanded = expandedBall === idx;
             const gems = sixRunGemsByBall[idx] ?? [];
@@ -636,7 +689,7 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
                               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#161D27] border border-white/10 text-[11px] text-[#F3F1EC]"
                             >
                               <span className="text-[#9CA8B8]">
-                                {sanitizeDisplayNameLocal(player.displayName)}:
+                                {sanitizeDisplayName(player.displayName)}:
                               </span>
                               <span className="font-semibold">
                                 {ball.canonicalName ||

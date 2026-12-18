@@ -14,7 +14,7 @@ namespace {
 bool initEncryptedFromUint8Array(sixer::GameEngine& engine, const val& bytes) {
   if (bytes.isUndefined() || bytes.isNull()) return false;
   const unsigned len = bytes["byteLength"].as<unsigned>();
-  if (len < 16) return false;
+  if (len < sixer::kPackedMinBlobBytes) return false;
 
   std::string blob(len, '\0');
   val memoryView(typed_memory_view(len, reinterpret_cast<const uint8_t*>(blob.data())));
@@ -96,6 +96,7 @@ EMSCRIPTEN_BINDINGS(sixer_engine) {
       .function("restoreDailyOver", &sixer::GameEngine::restoreDailyOver)
       .function("startEndlessNets", &sixer::GameEngine::startEndlessNets)
       .function("startEndlessNetsFiltered", &sixer::GameEngine::startEndlessNetsFiltered)
+      .function("restoreEndlessOver", &sixer::GameEngine::restoreEndlessOver)
       .function("submitAnswer", &sixer::GameEngine::submitAnswer)
       .function("recordTimeout", &sixer::GameEngine::recordTimeout)
       .function("recordSkip", &sixer::GameEngine::recordSkip)

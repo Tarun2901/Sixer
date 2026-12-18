@@ -118,12 +118,16 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ onClose }) => {
           </div>
           <div>
             <strong className="text-[#F3F1EC]">Clock &amp; Pause Policy:</strong> Controls lock once
-            an over starts. The ball timer pauses during the{' '}
-            <strong className="text-[#F3F1EC]">READY</strong> intro, when an open dialog uses up to{' '}
-            <strong className="text-[#F3F1EC]">8s</strong> total pause budget per ball (then
-            resumes with a live <strong className="text-[#FCD34D]">Pause Cap</strong> notice), and
-            pauses <strong className="text-[#F3F1EC]">+2.5s</strong> when reporting a missing answer;
-            the clock keeps running on tab switches.
+            an over starts, and a new over&apos;s clock never starts until any open scorecard closes and
+            the ball screen renders. Each ball opens in an off-clock{' '}
+            <strong className="text-[#F3F1EC]">READY</strong> intro (prompt visible and input
+            focused); the countdown begins after <strong className="text-[#F3F1EC]">0.9s</strong> or
+            on your first keystroke, whichever comes first. All open dialogs, DRS menus, and
+            missing-answer reports (<strong className="text-[#F3F1EC]">+2.5s</strong> grace window)
+            share one single <strong className="text-[#F3F1EC]">8s</strong> total pause budget per
+            ball (then the clock resumes with a live{' '}
+            <strong className="text-[#FCD34D]">Pause Cap</strong> notice). Switching tabs keeps the
+            clock running.
           </div>
           <div>
             <strong className="text-[#F3F1EC]">Daily Reset, Streak &amp; Party Rooms:</strong>{' '}

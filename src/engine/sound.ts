@@ -1,6 +1,6 @@
 import type { BallRuns } from '../types';
 
-const MUTE_STORAGE_KEY = 'sixer_muted_v1';
+export const MUTE_STORAGE_KEY = 'sixer_muted_v1';
 
 class SoundEngine {
   private ctx: AudioContext | null = null;
@@ -20,6 +20,11 @@ class SoundEngine {
   }
 
   public isMuted(): boolean {
+    return this.muted;
+  }
+
+  public syncFromStorage(): boolean {
+    this.muted = this.readMutedPref();
     return this.muted;
   }
 

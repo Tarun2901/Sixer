@@ -22,7 +22,7 @@ test.describe('SIXER v3 Production Smoke Suite', () => {
     page.on('pageerror', (err) => pageErrors.push(String(err)));
     page.on('response', (res) => {
       const url = res.url();
-      if (url.endsWith('/data/sixer.dat')) datStatus = res.status();
+      if (/\/data\/sixer(\.[0-9a-f]+)?\.dat$/.test(url)) datStatus = res.status();
       if (url.includes('sixer_engine') && url.endsWith('.wasm')) wasmStatus = res.status();
     });
 
@@ -46,14 +46,18 @@ test.describe('SIXER v3 Production Smoke Suite', () => {
 
     await expect(page.getByText(/Practice Archive/i)).toBeVisible();
 
-    // Pointer #3: Wrong answer retains input focus & allows report, then "Sharma" surfaces AMBIGUOUS quick-pick pills
+    // Pointer #3: Unknown string gives NOT_FOUND without Report; WRONG_FOR_PROMPT offers Report; "Sharma" surfaces AMBIGUOUS quick-pick pills
     const input = page.getByLabel('Cricket trivia answer');
     await input.fill('Zzz Wrong Cricketer');
     await page.getByRole('button', { name: /Play Shot/i }).click();
     await expect(page.getByText(/Not in our scorebook yet/i)).toBeVisible();
+    await expect(page.getByRole('button', { name: /Think this counts\? Report/i })).toHaveCount(0);
+
+    await input.fill('Wankhede Stadium');
+    await page.getByRole('button', { name: /Play Shot/i }).click();
     await expect(page.getByRole('button', { name: /Think this counts\? Report/i })).toBeVisible();
     await page.getByRole('button', { name: /Think this counts\? Report/i }).click();
-    await expect(page.getByRole('button', { name: /Reported/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Saved locally only — not sent/i })).toBeVisible();
 
     // P1-5: Typing full replacement text sequentially after feedback stays intact (no remount stall)
     await input.click();

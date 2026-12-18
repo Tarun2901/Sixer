@@ -1,6 +1,116 @@
--- SIXER v3: Community Answer Rarity + Daily Leaderboard Schema & RPCs
+-- SIXER v3: Community Answer Rarity, Daily Leaderboard (Friendly Trust) & Reports Schema
 -- Run this script in your Supabase SQL Editor (Dashboard -> SQL Editor -> New query).
--- Safe to re-run against an existing v2 deployment (uses IF NOT EXISTS / CREATE OR REPLACE).
+-- Safe to re-run against an existing deployment (drops old public select policies & replaces RPCs).
+
+-- ---------------------------------------------------------------------------
+-- Shared Helpers & Rate Limiting
+-- ---------------------------------------------------------------------------
+
+create or replace function public.sanitize_display_name(raw_name text)
+returns text
+language sql
+immutable
+as $$
+  select coalesce(
+    nullif(
+      left(
+        btrim(
+          regexp_replace(
+            regexp_replace(
+              regexp_replace(coalesce(raw_name, ''), '<[^>]*>', '', 'g'),
+              '[<>[:cntrl:]]', '', 'g'
+            ),
+            '\s+', ' ', 'g'
+          )
+        ),
+        18
+      ),
+      ''
+    ),
+    'Batter'
+  );
+$$;
+
+create or replace function public.parse_valid_date_key(p_date_key text)
+returns date
+language plpgsql
+immutable
+as $$
+declare
+  v_date date;
+begin
+  if p_date_key is null or p_date_key !~ '^\d{4}-\d{2}-\d{2}$' then
+    return null;
+  end if;
+  v_date := to_date(p_date_key, 'YYYY-MM-DD');
+  if to_char(v_date, 'YYYY-MM-DD') <> p_date_key then
+    return null;
+  end if;
+  return v_date;
+exception
+  when others then
+    return null;
+end;
+$$;
+
+create table if not exists public.rpc_rate_limits (
+  scope text not null,
+  bucket_key text not null,
+  window_start timestamptz not null default now(),
+  hit_count integer not null default 0,
+  primary key (scope, bucket_key)
+);
+
+alter table public.rpc_rate_limits enable row level security;
+revoke all on table public.rpc_rate_limits from anon, authenticated;
+
+create or replace function public.consume_rate_limit(
+  p_scope text,
+  p_bucket text,
+  p_window interval,
+  p_max_hits integer
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_now timestamptz := now();
+  v_count integer;
+begin
+  if p_scope is null or p_bucket is null or length(p_bucket) = 0 then
+    return false;
+  end if;
+
+  -- Opportunistic retention cleanup for stale rate-limit windows
+  delete from public.rpc_rate_limits
+  where window_start < (v_now - interval '2 days');
+
+  insert into public.rpc_rate_limits (scope, bucket_key, window_start, hit_count)
+  values (p_scope, p_bucket, v_now, 1)
+  on conflict (scope, bucket_key)
+  do update set
+    hit_count = case
+      when public.rpc_rate_limits.window_start + p_window <= v_now then 1
+      else public.rpc_rate_limits.hit_count + 1
+    end,
+    window_start = case
+      when public.rpc_rate_limits.window_start + p_window <= v_now then v_now
+      else public.rpc_rate_limits.window_start
+    end
+  returning hit_count into v_count;
+
+  return v_count <= p_max_hits;
+end;
+$$;
+
+revoke all on function public.consume_rate_limit(text, text, interval, integer) from public;
+revoke all on function public.consume_rate_limit(text, text, interval, integer) from anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Answer Picks & Rarity Telemetry
+-- ---------------------------------------------------------------------------
 
 create table if not exists public.answer_picks (
   question_id text not null,
@@ -10,13 +120,8 @@ create table if not exists public.answer_picks (
 );
 
 alter table public.answer_picks enable row level security;
-
 drop policy if exists "Allow public read of answer picks" on public.answer_picks;
-create policy "Allow public read of answer picks"
-  on public.answer_picks
-  for select
-  to anon, authenticated
-  using (true);
+revoke all on table public.answer_picks from anon, authenticated;
 
 create or replace function public.record_answer_pick(
   p_question_id text,
@@ -28,17 +133,18 @@ security definer
 set search_path = public
 as $$
 declare
+  v_qid text := trim(coalesce(p_question_id, ''));
+  v_eid text := trim(coalesce(p_entity_id, ''));
   v_pick_count bigint;
   v_total_picks bigint;
   v_percentage numeric;
 begin
-  if p_question_id is null or length(trim(p_question_id)) = 0
-     or p_entity_id is null or length(trim(p_entity_id)) = 0 then
+  if v_qid !~ '^[a-z0-9_]{3,80}$' or v_eid !~ '^[a-z0-9_]{2,80}$' then
     return jsonb_build_object('percentage', 0, 'total_picks', 0);
   end if;
 
   insert into public.answer_picks (question_id, entity_id, pick_count)
-  values (p_question_id, p_entity_id, 1)
+  values (v_qid, v_eid, 1)
   on conflict (question_id, entity_id)
   do update set pick_count = public.answer_picks.pick_count + 1
   returning pick_count into v_pick_count;
@@ -46,7 +152,7 @@ begin
   select coalesce(sum(pick_count), 0)
   into v_total_picks
   from public.answer_picks
-  where question_id = p_question_id;
+  where question_id = v_qid;
 
   v_percentage := round(
     (v_pick_count::numeric * 100.0) / greatest(v_total_picks, 1)::numeric,
@@ -64,7 +170,7 @@ revoke all on function public.record_answer_pick(text, text) from public;
 grant execute on function public.record_answer_pick(text, text) to anon, authenticated;
 
 -- ---------------------------------------------------------------------------
--- Daily Over Global Leaderboard & Percentile Rank
+-- Daily Over Leaderboard (Friendly Trust, Validated Bounds, No Raw device_id)
 -- ---------------------------------------------------------------------------
 
 create table if not exists public.daily_scores (
@@ -81,13 +187,8 @@ create index if not exists idx_daily_scores_board
   on public.daily_scores (date_key, total_runs desc, sixes_count desc, created_at asc);
 
 alter table public.daily_scores enable row level security;
-
 drop policy if exists "Allow public read of daily scores" on public.daily_scores;
-create policy "Allow public read of daily scores"
-  on public.daily_scores
-  for select
-  to anon, authenticated
-  using (true);
+revoke all on table public.daily_scores from anon, authenticated;
 
 create or replace function public.get_daily_leaderboard(
   p_date_key text,
@@ -99,6 +200,8 @@ security definer
 set search_path = public
 as $$
 declare
+  v_valid_date date := public.parse_valid_date_key(p_date_key);
+  v_device_id text := trim(coalesce(p_device_id, ''));
   v_total_players bigint;
   v_user_runs integer;
   v_user_sixes integer;
@@ -107,7 +210,7 @@ declare
   v_percentile numeric;
   v_board jsonb;
 begin
-  if p_date_key is null or p_date_key !~ '^\d{4}-\d{2}-\d{2}$' then
+  if v_valid_date is null then
     return jsonb_build_object(
       'total_players', 0,
       'rank', null,
@@ -116,16 +219,20 @@ begin
     );
   end if;
 
+  if v_device_id !~ '^[A-Za-z0-9_-]{8,64}$' then
+    v_device_id := null;
+  end if;
+
   select count(*)
   into v_total_players
   from public.daily_scores
   where date_key = p_date_key;
 
-  if p_device_id is not null and length(trim(p_device_id)) > 0 then
+  if v_device_id is not null then
     select ds.total_runs, ds.sixes_count
     into v_user_runs, v_user_sixes
     from public.daily_scores ds
-    where ds.date_key = p_date_key and ds.device_id = trim(p_device_id);
+    where ds.date_key = p_date_key and ds.device_id = v_device_id;
   end if;
 
   if v_user_runs is not null and v_total_players > 0 then
@@ -156,10 +263,10 @@ begin
   select coalesce(
     jsonb_agg(
       jsonb_build_object(
-        'device_id', t.device_id,
-        'display_name', t.display_name,
+        'display_name', public.sanitize_display_name(t.display_name),
         'total_runs', t.total_runs,
-        'sixes_count', t.sixes_count
+        'sixes_count', t.sixes_count,
+        'is_me', (v_device_id is not null and t.device_id = v_device_id)
       )
       order by t.total_runs desc, t.sixes_count desc, t.created_at asc
     ),
@@ -196,24 +303,53 @@ security definer
 set search_path = public
 as $$
 declare
+  v_valid_date date := public.parse_valid_date_key(p_date_key);
+  v_device_id text := trim(coalesce(p_device_id, ''));
   v_clean_name text;
-  v_runs integer;
-  v_sixes integer;
+  v_inserted boolean := false;
 begin
-  if p_date_key is null or p_date_key !~ '^\d{4}-\d{2}-\d{2}$'
-     or p_device_id is null or length(trim(p_device_id)) < 4 then
-    return public.get_daily_leaderboard(p_date_key, null);
+  -- Enforce today ±1 calendar date window (accommodates all UTC-12..UTC+14 timezones)
+  if v_valid_date is null
+     or v_valid_date < (current_date - 1)
+     or v_valid_date > (current_date + 1) then
+    return jsonb_build_object(
+      'accepted', false,
+      'reason', 'date_out_of_window',
+      'total_players', 0,
+      'rank', null,
+      'percentile', null,
+      'leaderboard', '[]'::jsonb
+    );
   end if;
 
-  v_clean_name := coalesce(nullif(left(trim(p_display_name), 18), ''), 'Batter');
-  v_runs := greatest(0, least(36, coalesce(p_total_runs, 0)));
-  v_sixes := greatest(0, least(6, coalesce(p_sixes_count, 0)));
+  if v_device_id !~ '^[A-Za-z0-9_-]{8,64}$' then
+    return public.get_daily_leaderboard(p_date_key, null) || jsonb_build_object('accepted', false, 'reason', 'invalid_device');
+  end if;
+
+  -- Enforce strict mathematical invariants: 0..36 runs, 0..6 sixes, 6S <= R <= 24 + 2S
+  if p_total_runs is null or p_sixes_count is null
+     or p_total_runs < 0 or p_total_runs > 36
+     or p_sixes_count < 0 or p_sixes_count > 6
+     or p_total_runs < (p_sixes_count * 6)
+     or p_total_runs > (24 + 2 * p_sixes_count) then
+    return public.get_daily_leaderboard(p_date_key, v_device_id) || jsonb_build_object('accepted', false, 'reason', 'invalid_score_bounds');
+  end if;
+
+  -- Enforce per-device rate limit
+  if not public.consume_rate_limit('daily_score', v_device_id, interval '1 hour', 6) then
+    return public.get_daily_leaderboard(p_date_key, v_device_id) || jsonb_build_object('accepted', false, 'reason', 'rate_limited');
+  end if;
+
+  v_clean_name := public.sanitize_display_name(p_display_name);
 
   insert into public.daily_scores (date_key, device_id, display_name, total_runs, sixes_count)
-  values (p_date_key, trim(p_device_id), v_clean_name, v_runs, v_sixes)
+  values (p_date_key, v_device_id, v_clean_name, p_total_runs, p_sixes_count)
   on conflict (date_key, device_id) do nothing;
 
-  return public.get_daily_leaderboard(p_date_key, trim(p_device_id));
+  v_inserted := found;
+
+  return public.get_daily_leaderboard(p_date_key, v_device_id)
+    || jsonb_build_object('accepted', v_inserted);
 end;
 $$;
 
@@ -223,7 +359,10 @@ grant execute on function public.get_daily_leaderboard(text, text) to anon, auth
 revoke all on function public.record_daily_score(text, text, text, integer, integer) from public;
 grant execute on function public.record_daily_score(text, text, text, integer, integer) to anon, authenticated;
 
--- 6. Missing answer reports table (P0-1 audit feedback pipeline)
+-- ---------------------------------------------------------------------------
+-- Missing Answer Reports (Validated & Rate-Limited)
+-- ---------------------------------------------------------------------------
+
 create table if not exists public.missing_answer_reports (
   id bigint generated always as identity primary key,
   question_id text not null,
@@ -233,8 +372,10 @@ create table if not exists public.missing_answer_reports (
   created_at timestamptz not null default now()
 );
 
-alter table public.missing_answer_reports enable row level security;
+create index if not exists idx_missing_reports_created
+  on public.missing_answer_reports (created_at desc);
 
+alter table public.missing_answer_reports enable row level security;
 revoke all on table public.missing_answer_reports from anon, authenticated;
 
 create or replace function public.report_missing_answer(
@@ -249,19 +390,27 @@ security definer
 set search_path = public
 as $$
 declare
-  v_qid text;
-  v_text text;
-  v_prompt text;
-  v_device text;
+  v_qid text := left(trim(coalesce(p_question_id, '')), 80);
+  v_text text := left(trim(regexp_replace(coalesce(p_submitted_text, ''), '[[:cntrl:]]', '', 'g')), 160);
+  v_prompt text := left(trim(regexp_replace(coalesce(p_prompt, ''), '[[:cntrl:]]', '', 'g')), 260);
+  v_device text := left(trim(coalesce(p_device_id, '')), 64);
   v_id bigint;
 begin
-  v_qid := left(trim(coalesce(p_question_id, '')), 120);
-  v_text := left(trim(coalesce(p_submitted_text, '')), 160);
-  v_prompt := left(trim(coalesce(p_prompt, '')), 260);
-  v_device := left(trim(coalesce(p_device_id, '')), 80);
-
-  if length(v_qid) = 0 or length(v_text) = 0 then
+  if v_qid !~ '^[a-z0-9_]{3,80}$' or length(v_text) = 0 then
     return jsonb_build_object('ok', false, 'error', 'invalid_payload');
+  end if;
+
+  if length(v_device) > 0 and v_device !~ '^[A-Za-z0-9_-]{8,64}$' then
+    return jsonb_build_object('ok', false, 'error', 'invalid_device');
+  end if;
+
+  if not public.consume_rate_limit(
+    'report_missing',
+    coalesce(nullif(v_device, ''), 'anon'),
+    interval '10 minutes',
+    15
+  ) then
+    return jsonb_build_object('ok', false, 'error', 'rate_limited');
   end if;
 
   insert into public.missing_answer_reports (question_id, prompt, submitted_text, device_id)

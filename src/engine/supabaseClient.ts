@@ -1,19 +1,36 @@
-import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
+import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import type {
   CategoryFilter,
   DailyLeaderboardData,
   DailyLeaderboardRow,
   DifficultyMode,
+  MultiplayerBallScore,
   MultiplayerPlayer,
   RarityStats,
 } from '../types';
-import { normalizeCategoryFilter, normalizeRoomCode } from './shareLinks';
+import {
+  ROOM_CODE_LENGTH,
+  normalizeCategoryFilter,
+  normalizeRoomCode,
+  sanitizeDisplayName,
+} from './shareLinks';
+
+export { sanitizeDisplayName };
 
 const RAW_SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL ?? '').trim();
 const SUPABASE_URL = RAW_SUPABASE_URL.replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, '');
 const SUPABASE_ANON_KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY ?? '').trim();
 
+export const MAX_PARTY_PLAYERS = 6;
+const MAX_HOST_COLLISION_RETRIES = 5;
+const VALID_DEVICE_OR_PLAYER_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
+const VALID_ID_TOKEN_RE = /^[a-z0-9_]{2,80}$/;
+const VALID_BALL_RUNS = new Set([0, 1, 2, 3, 4, 6]);
+const VALID_BALL_REASONS = new Set(['answered', 'timeout', 'skipped']);
+const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 32 chars (exact divisor of 256 -> zero modulo bias)
+
 let cachedClient: SupabaseClient | null | undefined;
+let clientPromise: Promise<SupabaseClient | null> | null = null;
 
 export function isSupabaseConfigured(): boolean {
   return Boolean(
@@ -24,45 +41,57 @@ export function isSupabaseConfigured(): boolean {
   );
 }
 
-export function getSupabaseClient(): SupabaseClient | null {
+export async function getSupabaseClientAsync(): Promise<SupabaseClient | null> {
   if (cachedClient !== undefined) return cachedClient;
   if (!isSupabaseConfigured()) {
     cachedClient = null;
     return null;
   }
 
-  try {
-    cachedClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false,
-        detectSessionInUrl: false,
-      },
-      realtime: {
-        params: {
-          eventsPerSecond: 10,
-        },
-      },
-    });
-  } catch {
-    cachedClient = null;
+  if (!clientPromise) {
+    clientPromise = import('@supabase/supabase-js')
+      .then(({ createClient }) => {
+        cachedClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+          auth: {
+            persistSession: false,
+            autoRefreshToken: false,
+            detectSessionInUrl: false,
+          },
+          realtime: {
+            params: {
+              eventsPerSecond: 10,
+            },
+          },
+        });
+        return cachedClient;
+      })
+      .catch(() => {
+        cachedClient = null;
+        return null;
+      });
   }
 
-  return cachedClient;
+  return clientPromise;
+}
+
+export function getSupabaseClient(): SupabaseClient | null {
+  return cachedClient ?? null;
 }
 
 export async function recordAnswerPick(
   questionId: string,
   entityId: string
 ): Promise<RarityStats | null> {
-  if (!questionId || !entityId) return null;
-  const client = getSupabaseClient();
+  const cleanQid = questionId.trim();
+  const cleanEid = entityId.trim();
+  if (!VALID_ID_TOKEN_RE.test(cleanQid) || !VALID_ID_TOKEN_RE.test(cleanEid)) return null;
+  const client = await getSupabaseClientAsync();
   if (!client) return null;
 
   try {
     const { data, error } = await client.rpc('record_answer_pick', {
-      p_question_id: questionId,
-      p_entity_id: entityId,
+      p_question_id: cleanQid,
+      p_entity_id: cleanEid,
     });
 
     if (error || !data || typeof data !== 'object') return null;
@@ -101,17 +130,81 @@ export interface MissingAnswerReportRecord {
   questionId: string;
   prompt: string;
   submittedText: string;
+  normalizedText: string;
+  count?: number;
   createdAt: string;
   synced: boolean;
 }
 
+export function normalizeReportText(raw: string): string {
+  return String(raw || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function buildMissingReportGitHubUrl(params: {
+  questionId: string;
+  prompt: string;
+  submittedText: string;
+}): string {
+  const title = `[Pool Report] ${params.questionId}: ${params.submittedText}`.slice(0, 120);
+  const body = [
+    `Question ID: \`${params.questionId}\``,
+    `Prompt: ${params.prompt}`,
+    `Submitted Entity: ${params.submittedText}`,
+    '',
+    'Source / reference link (ESPNcricinfo / ICC / Wikipedia): ',
+  ].join('\n');
+  return `https://github.com/Tarun2901/Sixer/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+}
+
+function getLocalMissingReport(
+  questionId: string,
+  normalizedText: string
+): MissingAnswerReportRecord | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(LOCAL_MISSING_REPORTS_KEY);
+    const list: MissingAnswerReportRecord[] = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(list)) return null;
+    return (
+      list.find(
+        (item) =>
+          item?.questionId === questionId &&
+          normalizeReportText(item?.normalizedText || item?.submittedText || '') === normalizedText
+      ) ?? null
+    );
+  } catch {
+    return null;
+  }
+}
+
 function saveLocalMissingReport(entry: MissingAnswerReportRecord): void {
+  if (typeof window === 'undefined') return;
   try {
     const raw = window.localStorage.getItem(LOCAL_MISSING_REPORTS_KEY);
     const list: MissingAnswerReportRecord[] = raw ? JSON.parse(raw) : [];
     const safeList = Array.isArray(list) ? list : [];
-    safeList.unshift(entry);
-    window.localStorage.setItem(LOCAL_MISSING_REPORTS_KEY, JSON.stringify(safeList.slice(0, 50)));
+    const idx = safeList.findIndex(
+      (item) =>
+        item?.questionId === entry.questionId &&
+        normalizeReportText(item?.normalizedText || item?.submittedText || '') === entry.normalizedText
+    );
+    if (idx >= 0) {
+      const prev = safeList[idx];
+      safeList[idx] = {
+        ...entry,
+        count: Number(prev?.count || 1) + 1,
+        synced: Boolean(entry.synced || prev?.synced),
+      };
+    } else {
+      safeList.unshift({ ...entry, count: 1 });
+    }
+    window.localStorage.setItem(LOCAL_MISSING_REPORTS_KEY, JSON.stringify(safeList.slice(0, 80)));
   } catch {
     // Ignore storage quota/private browsing restrictions.
   }
@@ -122,22 +215,40 @@ export async function reportMissingAnswer(options: {
   submittedText: string;
   prompt?: string;
   deviceId?: string;
-}): Promise<{ recorded: boolean; syncedRemotely: boolean }> {
+}): Promise<{ recorded: boolean; syncedRemotely: boolean; deduplicated: boolean }> {
   const questionId = options.questionId.trim();
-  const submittedText = options.submittedText.trim();
-  if (!questionId || !submittedText) {
-    return { recorded: false, syncedRemotely: false };
+  const submittedText = options.submittedText.trim().slice(0, 160);
+  const normalizedText = normalizeReportText(submittedText);
+  const deviceId = (options.deviceId ?? '').trim();
+  if (!VALID_ID_TOKEN_RE.test(questionId) || !submittedText || !normalizedText) {
+    return { recorded: false, syncedRemotely: false, deduplicated: false };
+  }
+  if (deviceId && !VALID_DEVICE_OR_PLAYER_ID_RE.test(deviceId)) {
+    return { recorded: false, syncedRemotely: false, deduplicated: false };
+  }
+
+  const existingLocal = getLocalMissingReport(questionId, normalizedText);
+  if (existingLocal?.synced) {
+    saveLocalMissingReport({
+      questionId,
+      prompt: (options.prompt ?? '').trim(),
+      submittedText,
+      normalizedText,
+      createdAt: new Date().toISOString(),
+      synced: true,
+    });
+    return { recorded: true, syncedRemotely: true, deduplicated: true };
   }
 
   let syncedRemotely = false;
-  const client = getSupabaseClient();
+  const client = await getSupabaseClientAsync();
   if (client) {
     try {
       const { data, error } = await client.rpc('report_missing_answer', {
         p_question_id: questionId,
         p_submitted_text: submittedText,
-        p_prompt: (options.prompt ?? '').trim(),
-        p_device_id: (options.deviceId ?? '').trim(),
+        p_prompt: (options.prompt ?? '').trim().slice(0, 260),
+        p_device_id: deviceId,
       });
       if (!error && data && typeof data === 'object' && (data as { ok?: boolean }).ok) {
         syncedRemotely = true;
@@ -151,15 +262,91 @@ export async function reportMissingAnswer(options: {
     questionId,
     prompt: (options.prompt ?? '').trim(),
     submittedText,
+    normalizedText,
     createdAt: new Date().toISOString(),
     synced: syncedRemotely,
   });
 
-  return { recorded: true, syncedRemotely };
+  return { recorded: true, syncedRemotely, deduplicated: Boolean(existingLocal) };
 }
 
-export function sanitizeDisplayName(raw: string): string {
-  return raw.replace(/[<>]/g, '').trim().slice(0, 18) || 'Batter';
+function isValidCalendarDateKey(dateKey: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return false;
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const probe = new Date(Date.UTC(y, m - 1, d));
+  return (
+    probe.getUTCFullYear() === y &&
+    probe.getUTCMonth() + 1 === m &&
+    probe.getUTCDate() === d
+  );
+}
+
+export function isDateKeyWithinWindow(
+  dateKey: string,
+  nowMs: number = Date.now()
+): boolean {
+  if (!isValidCalendarDateKey(dateKey)) return false;
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const targetUtcMid = Date.UTC(y, m - 1, d);
+  const now = new Date(nowMs);
+  const todayUtcMid = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  // Match SQL current_date ± 1 day window covering all UTC-12..UTC+14 client timezones
+  const diffDays = Math.abs(targetUtcMid - todayUtcMid) / 86_400_000;
+  return diffDays <= 1.01;
+}
+
+export function validateDailyScoreSubmission(
+  options: {
+    dateKey: string;
+    deviceId: string;
+    displayName: string;
+    totalRuns: number;
+    sixesCount: number;
+  },
+  nowMs: number = Date.now()
+):
+  | {
+      valid: true;
+      dateKey: string;
+      deviceId: string;
+      displayName: string;
+      totalRuns: number;
+      sixesCount: number;
+    }
+  | { valid: false; reason: string } {
+  const dateKey = (options.dateKey ?? '').trim();
+  const deviceId = (options.deviceId ?? '').trim();
+  if (!isValidCalendarDateKey(dateKey)) {
+    return { valid: false, reason: 'invalid_date_format' };
+  }
+  if (!isDateKeyWithinWindow(dateKey, nowMs)) {
+    return { valid: false, reason: 'date_out_of_window' };
+  }
+  if (!VALID_DEVICE_OR_PLAYER_ID_RE.test(deviceId)) {
+    return { valid: false, reason: 'invalid_device_id' };
+  }
+
+  const runs = options.totalRuns;
+  const sixes = options.sixesCount;
+  if (!Number.isInteger(runs) || !Number.isInteger(sixes)) {
+    return { valid: false, reason: 'non_integer_score' };
+  }
+  if (runs < 0 || runs > 36 || sixes < 0 || sixes > 6) {
+    return { valid: false, reason: 'score_out_of_range' };
+  }
+  // Sixes + remaining max-4 balls invariant: 6*S <= R <= 24 + 2*S
+  if (runs < sixes * 6 || runs > 24 + 2 * sixes) {
+    return { valid: false, reason: 'inconsistent_runs_sixes' };
+  }
+
+  return {
+    valid: true,
+    dateKey,
+    deviceId,
+    displayName: sanitizeDisplayName(options.displayName),
+    totalRuns: runs,
+    sixesCount: sixes,
+  };
 }
 
 function normalizeLeaderboardPayload(data: unknown): DailyLeaderboardData | null {
@@ -173,18 +360,19 @@ function normalizeLeaderboardPayload(data: unknown): DailyLeaderboardData | null
   const rawList = Array.isArray(rec.leaderboard) ? rec.leaderboard : [];
 
   const leaderboard: DailyLeaderboardRow[] = [];
-  for (const item of rawList) {
+  for (const item of rawList.slice(0, 10)) {
     if (!item || typeof item !== 'object') continue;
     const row = item as Record<string, unknown>;
     const runs = Number(row.total_runs);
     const sixes = Number(row.sixes_count);
-    if (!Number.isFinite(runs)) continue;
+    if (!Number.isInteger(runs) || runs < 0 || runs > 36) continue;
+    const safeSixes = Number.isInteger(sixes) && sixes >= 0 && sixes <= 6 ? sixes : 0;
+    if (runs < safeSixes * 6 || runs > 24 + 2 * safeSixes) continue;
     leaderboard.push({
-      deviceId: typeof row.device_id === 'string' ? row.device_id : '',
-      displayName:
-        typeof row.display_name === 'string' ? sanitizeDisplayName(row.display_name) : 'Batter',
-      totalRuns: Math.max(0, Math.min(36, Math.round(runs))),
-      sixesCount: Number.isFinite(sixes) ? Math.max(0, Math.min(6, Math.round(sixes))) : 0,
+      displayName: sanitizeDisplayName(row.display_name),
+      totalRuns: runs,
+      sixesCount: safeSixes,
+      isMe: Boolean(row.is_me),
     });
   }
 
@@ -206,16 +394,19 @@ export async function recordDailyScore(options: {
   totalRuns: number;
   sixesCount: number;
 }): Promise<DailyLeaderboardData | null> {
-  const client = getSupabaseClient();
-  if (!client || !options.dateKey || !options.deviceId) return null;
+  const checked = validateDailyScoreSubmission(options);
+  if (!checked.valid) return null;
+
+  const client = await getSupabaseClientAsync();
+  if (!client) return null;
 
   try {
     const { data, error } = await client.rpc('record_daily_score', {
-      p_date_key: options.dateKey,
-      p_device_id: options.deviceId,
-      p_display_name: sanitizeDisplayName(options.displayName),
-      p_total_runs: Math.max(0, Math.min(36, Math.round(options.totalRuns))),
-      p_sixes_count: Math.max(0, Math.min(6, Math.round(options.sixesCount))),
+      p_date_key: checked.dateKey,
+      p_device_id: checked.deviceId,
+      p_display_name: checked.displayName,
+      p_total_runs: checked.totalRuns,
+      p_sixes_count: checked.sixesCount,
     });
     if (error) return null;
     return normalizeLeaderboardPayload(data);
@@ -228,13 +419,18 @@ export async function getDailyLeaderboard(
   dateKey: string,
   deviceId?: string
 ): Promise<DailyLeaderboardData | null> {
-  const client = getSupabaseClient();
-  if (!client || !dateKey) return null;
+  const client = await getSupabaseClientAsync();
+  if (!client || !isValidCalendarDateKey(dateKey)) return null;
+
+  const cleanDevice =
+    typeof deviceId === 'string' && VALID_DEVICE_OR_PLAYER_ID_RE.test(deviceId.trim())
+      ? deviceId.trim()
+      : null;
 
   try {
     const { data, error } = await client.rpc('get_daily_leaderboard', {
       p_date_key: dateKey,
-      p_device_id: deviceId ?? null,
+      p_device_id: cleanDevice,
     });
     if (error) return null;
     return normalizeLeaderboardPayload(data);
@@ -243,17 +439,23 @@ export async function getDailyLeaderboard(
   }
 }
 
-export function generateRoomCode(): string {
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export function generateRoomCode(
+  randomBytesProvider: (buf: Uint8Array<ArrayBuffer>) => Uint8Array<ArrayBuffer> = (buf) => {
+    globalThis.crypto.getRandomValues(buf);
+    return buf;
+  }
+): string {
+  const bytes = randomBytesProvider(new Uint8Array(new ArrayBuffer(ROOM_CODE_LENGTH)));
   let code = '';
-  for (let i = 0; i < 4; i += 1) {
-    code += alphabet[Math.floor(Math.random() * alphabet.length)];
+  for (let i = 0; i < ROOM_CODE_LENGTH; i += 1) {
+    code += ROOM_ALPHABET[bytes[i] % ROOM_ALPHABET.length];
   }
   return code;
 }
 
 export interface RoomStartMatchPayload {
   type: 'START_MATCH';
+  senderId: string;
   seed: number;
   difficulty: DifficultyMode;
   category?: CategoryFilter;
@@ -270,7 +472,7 @@ export interface RoomBallResultPayload {
   reason?: string;
 }
 
-interface PresenceMeta {
+export interface PresenceMeta {
   playerId: string;
   displayName: string;
   isHost: boolean;
@@ -290,6 +492,206 @@ export interface RoomController {
   leave: () => Promise<void>;
 }
 
+/**
+ * Stateful Party Room validation layer (pure TS, host-authoritative on receipt).
+ *
+ * Security model note: SIXER operates without user accounts or Supabase Auth JWTs
+ * (Friendly-Trust architecture), so channel-level Supabase Realtime `private: true`
+ * RLS (`realtime.messages` policies on `auth.uid()`) cannot enforce per-sender identity
+ * at the broker. Instead, every client validates presence rosters, locked host ownership,
+ * 6-player logic caps, and strict ball/score invariants locally on every frame.
+ */
+export class PartyRoomStateTracker {
+  private readonly knownScores = new Map<string, MultiplayerBallScore[]>();
+  private readonly admittedPlayerIds = new Set<string>();
+  private lockedHostId: string | null = null;
+  private matchStarted = false;
+
+  getHostId(): string | null {
+    return this.lockedHostId;
+  }
+
+  hasMatchStarted(): boolean {
+    return this.matchStarted;
+  }
+
+  isPlayerAdmitted(playerId: string): boolean {
+    return this.admittedPlayerIds.has(playerId);
+  }
+
+  reconcilePresence(
+    presenceState: Record<string, Array<Partial<PresenceMeta>>>
+  ): {
+    players: MultiplayerPlayer[];
+    hasHost: boolean;
+    rejectedOverflowIds: string[];
+  } {
+    const candidates: Array<{
+      playerId: string;
+      displayName: string;
+      claimsHost: boolean;
+      joinedAt: string;
+    }> = [];
+
+    for (const metas of Object.values(presenceState)) {
+      if (!Array.isArray(metas) || metas.length === 0) continue;
+      const latest = metas[0];
+      if (!latest || typeof latest !== 'object') continue;
+
+      const rawId = typeof latest.playerId === 'string' ? latest.playerId.trim() : '';
+      if (!VALID_DEVICE_OR_PLAYER_ID_RE.test(rawId)) continue;
+
+      const joinedAt =
+        typeof latest.joinedAt === 'string' && latest.joinedAt.length <= 40
+          ? latest.joinedAt
+          : '';
+
+      candidates.push({
+        playerId: rawId,
+        displayName: sanitizeDisplayName(latest.displayName),
+        claimsHost: Boolean(latest.isHost),
+        joinedAt,
+      });
+    }
+
+    // Deterministic admission order before applying the 6-player cap
+    candidates.sort((a, b) => {
+      const timeCmp = a.joinedAt.localeCompare(b.joinedAt);
+      return timeCmp !== 0 ? timeCmp : a.playerId.localeCompare(b.playerId);
+    });
+
+    const admitted = candidates.slice(0, MAX_PARTY_PLAYERS);
+    const rejectedOverflowIds = candidates.slice(MAX_PARTY_PLAYERS).map((c) => c.playerId);
+
+    // Lock host identity once to the original verified host; ignore second-host claims
+    if (this.lockedHostId === null) {
+      const firstHost = admitted.find((c) => c.claimsHost);
+      if (firstHost) {
+        this.lockedHostId = firstHost.playerId;
+      }
+    }
+
+    this.admittedPlayerIds.clear();
+    for (const member of admitted) {
+      this.admittedPlayerIds.add(member.playerId);
+    }
+
+    // Prune score state for departed or overflowed players
+    for (const trackedId of Array.from(this.knownScores.keys())) {
+      if (!this.admittedPlayerIds.has(trackedId)) {
+        this.knownScores.delete(trackedId);
+      }
+    }
+
+    const players: MultiplayerPlayer[] = admitted.map((member) => ({
+      playerId: member.playerId,
+      displayName: member.displayName,
+      isHost: this.lockedHostId !== null && member.playerId === this.lockedHostId,
+      joinedAt: member.joinedAt,
+      balls: this.knownScores.get(member.playerId) ?? [],
+    }));
+
+    const hasHost =
+      this.lockedHostId !== null && this.admittedPlayerIds.has(this.lockedHostId);
+
+    return { players, hasHost, rejectedOverflowIds };
+  }
+
+  acceptStartMatch(rawPayload: unknown): RoomStartMatchPayload | null {
+    if (!rawPayload || typeof rawPayload !== 'object') return null;
+    const msg = rawPayload as Record<string, unknown>;
+    if (msg.type !== 'START_MATCH') return null;
+    if (typeof msg.seed !== 'number' || !Number.isFinite(msg.seed)) return null;
+
+    const senderId = typeof msg.senderId === 'string' ? msg.senderId.trim() : '';
+    if (!VALID_DEVICE_OR_PLAYER_ID_RE.test(senderId)) return null;
+
+    // Ignore START_MATCH unless sender is the admitted locked host
+    if (
+      this.lockedHostId === null ||
+      senderId !== this.lockedHostId ||
+      !this.admittedPlayerIds.has(senderId)
+    ) {
+      return null;
+    }
+
+    const difficulty: DifficultyMode =
+      msg.difficulty === 'easy' || msg.difficulty === 'hard' || msg.difficulty === 'medium'
+        ? msg.difficulty
+        : 'medium';
+    const category = normalizeCategoryFilter(msg.category);
+
+    this.matchStarted = true;
+    this.knownScores.clear();
+
+    return {
+      type: 'START_MATCH',
+      senderId,
+      seed: msg.seed >>> 0,
+      difficulty,
+      category,
+    };
+  }
+
+  acceptBallResult(rawPayload: unknown): RoomBallResultPayload | null {
+    if (!rawPayload || typeof rawPayload !== 'object') return null;
+    const msg = rawPayload as Record<string, unknown>;
+    if (msg.type !== 'BALL_RESULT') return null;
+
+    const playerId = typeof msg.playerId === 'string' ? msg.playerId.trim() : '';
+    if (!VALID_DEVICE_OR_PLAYER_ID_RE.test(playerId)) return null;
+    // Ignore broadcasts from unknown or non-present/overflow players
+    if (!this.admittedPlayerIds.has(playerId)) return null;
+
+    const ballIndex = msg.ballIndex;
+    const runs = msg.runs;
+    if (!Number.isInteger(ballIndex) || (ballIndex as number) < 0 || (ballIndex as number) > 5) {
+      return null;
+    }
+    if (!Number.isInteger(runs) || !VALID_BALL_RUNS.has(runs as number)) {
+      return null;
+    }
+
+    const rawTier = typeof msg.tierLabel === 'string' ? msg.tierLabel : '';
+    const tierLabel = rawTier.replace(/[<>]/g, '').trim().slice(0, 32);
+
+    const rawCanonical = typeof msg.canonicalName === 'string' ? msg.canonicalName : undefined;
+    const canonicalName =
+      rawCanonical !== undefined
+        ? rawCanonical.replace(/[<>]/g, '').trim().slice(0, 64)
+        : undefined;
+
+    const rawReason = typeof msg.reason === 'string' ? msg.reason.trim().slice(0, 16) : undefined;
+    const reason = rawReason && VALID_BALL_REASONS.has(rawReason) ? rawReason : undefined;
+
+    const displayName = sanitizeDisplayName(msg.displayName);
+    const existing = this.knownScores.get(playerId) ?? [];
+    const filtered = existing.filter((b) => b.ballIndex !== ballIndex);
+    if (filtered.length >= 6) return null;
+
+    filtered.push({
+      ballIndex: ballIndex as number,
+      runs: runs as number,
+      tierLabel,
+      canonicalName,
+      reason,
+    });
+    filtered.sort((a, b) => a.ballIndex - b.ballIndex);
+    this.knownScores.set(playerId, filtered.slice(0, 6));
+
+    return {
+      type: 'BALL_RESULT',
+      playerId,
+      displayName,
+      ballIndex: ballIndex as number,
+      runs: runs as number,
+      tierLabel,
+      canonicalName,
+      reason,
+    };
+  }
+}
+
 export function connectMultiplayerRoom(options: {
   roomCode: string;
   playerId: string;
@@ -299,9 +701,9 @@ export function connectMultiplayerRoom(options: {
   onStartMatch: (payload: RoomStartMatchPayload) => void;
   onBallResult: (payload: RoomBallResultPayload) => void;
   onStatusChange: (status: 'connecting' | 'connected' | 'error', errorMessage?: string) => void;
+  onRoomCodeAssigned?: (code: string) => void;
 }): RoomController | null {
-  const client = getSupabaseClient();
-  if (!client) {
+  if (!isSupabaseConfigured()) {
     options.onStatusChange(
       'error',
       'Supabase environment variables are not configured for live multiplayer.'
@@ -309,32 +711,29 @@ export function connectMultiplayerRoom(options: {
     return null;
   }
 
-  const code = normalizeRoomCode(options.roomCode);
-  if (!code || code.length !== 4) {
-    options.onStatusChange('error', 'Enter a valid 4-character room code.');
+  const initialCode = normalizeRoomCode(options.roomCode);
+  if (!initialCode || initialCode.length !== ROOM_CODE_LENGTH) {
+    options.onStatusChange('error', `Enter a valid ${ROOM_CODE_LENGTH}-character room code.`);
+    return null;
+  }
+  if (!VALID_DEVICE_OR_PLAYER_ID_RE.test(options.playerId)) {
+    options.onStatusChange('error', 'Invalid player session ID.');
     return null;
   }
 
   const cleanDisplayName = sanitizeDisplayName(options.displayName);
-  const channelName = `sixer:room:${code}`;
   options.onStatusChange('connecting');
 
-  const knownScores = new Map<string, MultiplayerPlayer['balls']>();
-
-  const channel: RealtimeChannel = client.channel(channelName, {
-    config: {
-      broadcast: { self: false },
-      presence: { key: options.playerId },
-    },
-  });
-
+  let activeCode = initialCode;
+  let activeChannel: RealtimeChannel | null = null;
+  let clientRef: SupabaseClient | null = null;
+  let tracker = new PartyRoomStateTracker();
   let closed = false;
-  let subscribed = false;
   let notifiedConnected = false;
   let seenHost = options.isHost;
-  let matchStarted = false;
   let connectTimeoutId: number | null = null;
   let hostVerifyTimeoutId: number | null = null;
+  let collisionCheckTimeoutId: number | null = null;
 
   const cleanupTimers = () => {
     if (connectTimeoutId !== null) {
@@ -345,6 +744,19 @@ export function connectMultiplayerRoom(options: {
       window.clearTimeout(hostVerifyTimeoutId);
       hostVerifyTimeoutId = null;
     }
+    if (collisionCheckTimeoutId !== null) {
+      window.clearTimeout(collisionCheckTimeoutId);
+      collisionCheckTimeoutId = null;
+    }
+  };
+
+  const teardownChannel = (ch: RealtimeChannel | null) => {
+    if (!ch) return;
+    void ch.untrack().catch(() => {});
+    void ch.unsubscribe().catch(() => {});
+    if (clientRef) {
+      void clientRef.removeChannel(ch).catch(() => {});
+    }
   };
 
   const failAndClose = (message: string) => {
@@ -352,187 +764,208 @@ export function connectMultiplayerRoom(options: {
     closed = true;
     cleanupTimers();
     options.onStatusChange('error', message);
-    void channel.unsubscribe().catch(() => {});
-    void client.removeChannel(channel).catch(() => {});
+    teardownChannel(activeChannel);
+    activeChannel = null;
   };
 
   const syncPresencePlayers = () => {
-    if (closed) return;
-    const state = channel.presenceState<PresenceMeta>();
-    const list: MultiplayerPlayer[] = [];
-    for (const metas of Object.values(state)) {
-      const latest = metas[0];
-      if (!latest) continue;
-      list.push({
-        playerId: latest.playerId,
-        displayName: sanitizeDisplayName(
-          typeof latest.displayName === 'string' ? latest.displayName : ''
-        ),
-        isHost: Boolean(latest.isHost),
-        joinedAt: latest.joinedAt,
-        balls: knownScores.get(latest.playerId) ?? [],
-      });
+    if (closed || !activeChannel) return;
+    const state = activeChannel.presenceState<Partial<PresenceMeta>>();
+    const { players, hasHost, rejectedOverflowIds } = tracker.reconcilePresence(state);
+
+    if (rejectedOverflowIds.includes(options.playerId)) {
+      failAndClose(`Room "${activeCode}" is full (max ${MAX_PARTY_PLAYERS} players).`);
+      return;
     }
-    list.sort((a, b) => a.joinedAt.localeCompare(b.joinedAt));
-    const hasHostNow = list.some((p) => p.isHost);
-    options.onPlayersChange(list.slice(0, 6));
+
+    options.onPlayersChange(players);
 
     if (!options.isHost) {
-      if (hasHostNow) {
+      if (hasHost) {
         seenHost = true;
         if (hostVerifyTimeoutId !== null) {
           window.clearTimeout(hostVerifyTimeoutId);
           hostVerifyTimeoutId = null;
         }
-        if (subscribed && !notifiedConnected) {
+        if (!notifiedConnected) {
           notifiedConnected = true;
           options.onStatusChange('connected');
         }
-      } else if (seenHost && !matchStarted) {
+      } else if (seenHost && !tracker.hasMatchStarted()) {
         failAndClose('Host closed the room.');
       }
     }
   };
 
-  channel
-    .on('presence', { event: 'sync' }, () => {
-      syncPresencePlayers();
-    })
-    .on('broadcast', { event: 'START_MATCH' }, ({ payload }) => {
-      const msg = payload as Partial<RoomStartMatchPayload> | null;
-      if (!msg || msg.type !== 'START_MATCH' || typeof msg.seed !== 'number') return;
-      matchStarted = true;
-      if (hostVerifyTimeoutId !== null) {
-        window.clearTimeout(hostVerifyTimeoutId);
-        hostVerifyTimeoutId = null;
-      }
-      const difficulty: DifficultyMode =
-        msg.difficulty === 'easy' || msg.difficulty === 'hard' || msg.difficulty === 'medium'
-          ? msg.difficulty
-          : 'medium';
-      const category = normalizeCategoryFilter(msg.category);
-      knownScores.clear();
-      syncPresencePlayers();
-      options.onStartMatch({
-        type: 'START_MATCH',
-        seed: msg.seed >>> 0,
-        difficulty,
-        category,
-      });
-    })
-    .on('broadcast', { event: 'BALL_RESULT' }, ({ payload }) => {
-      const msg = payload as Partial<RoomBallResultPayload> | null;
-      if (
-        !msg ||
-        msg.type !== 'BALL_RESULT' ||
-        typeof msg.playerId !== 'string' ||
-        typeof msg.ballIndex !== 'number' ||
-        typeof msg.runs !== 'number'
-      ) {
-        return;
-      }
-      const existing = knownScores.get(msg.playerId) ?? [];
-      const filtered = existing.filter((b) => b.ballIndex !== msg.ballIndex);
-      filtered.push({
-        ballIndex: msg.ballIndex,
-        runs: msg.runs,
-        tierLabel: typeof msg.tierLabel === 'string' ? msg.tierLabel : '',
-        canonicalName: typeof msg.canonicalName === 'string' ? msg.canonicalName : undefined,
-        reason: typeof msg.reason === 'string' ? msg.reason : undefined,
-      });
-      filtered.sort((a, b) => a.ballIndex - b.ballIndex);
-      knownScores.set(msg.playerId, filtered);
-      options.onBallResult({
-        type: 'BALL_RESULT',
-        playerId: msg.playerId,
-        displayName:
-          typeof msg.displayName === 'string' ? sanitizeDisplayName(msg.displayName) : 'Player',
-        ballIndex: msg.ballIndex,
-        runs: msg.runs,
-        tierLabel: typeof msg.tierLabel === 'string' ? msg.tierLabel : '',
-        canonicalName: typeof msg.canonicalName === 'string' ? msg.canonicalName : undefined,
-        reason: typeof msg.reason === 'string' ? msg.reason : undefined,
-      });
-      syncPresencePlayers();
-    });
-
-  connectTimeoutId = window.setTimeout(() => {
-    connectTimeoutId = null;
-    if (!subscribed && !closed) {
-      failAndClose('Connection timed out — check your network and try again.');
-    }
-  }, 8000);
-
-  channel.subscribe(async (status) => {
+  const attachAttempt = (code: string, attempt: number, client: SupabaseClient) => {
     if (closed) return;
-    if (status === 'SUBSCRIBED') {
-      if (connectTimeoutId !== null) {
-        window.clearTimeout(connectTimeoutId);
-        connectTimeoutId = null;
-      }
-      subscribed = true;
-      try {
-        await channel.track({
-          playerId: options.playerId,
-          displayName: cleanDisplayName,
-          isHost: options.isHost,
-          joinedAt: new Date().toISOString(),
-        });
-        if (closed) return;
+    activeCode = code;
+    tracker = new PartyRoomStateTracker();
+    let subscribed = false;
+    let collisionResolved = false;
 
-        if (options.isHost) {
-          notifiedConnected = true;
-          options.onStatusChange('connected');
-        } else {
-          syncPresencePlayers();
-          if (!seenHost && !closed && hostVerifyTimeoutId === null) {
-            hostVerifyTimeoutId = window.setTimeout(() => {
-              hostVerifyTimeoutId = null;
-              if (closed || seenHost) return;
-              const state = channel.presenceState<PresenceMeta>();
-              const hasHost = Object.values(state).some((metas) => Boolean(metas[0]?.isHost));
-              if (hasHost) {
-                seenHost = true;
-                if (!notifiedConnected) {
-                  notifiedConnected = true;
-                  options.onStatusChange('connected');
-                }
-                return;
-              }
-              failAndClose(`Room "${code}" not found or host is offline.`);
-            }, 2800);
+    const channel = client.channel(`sixer:room:${code}`, {
+      config: {
+        broadcast: { self: false },
+        presence: { key: options.playerId },
+      },
+    });
+    activeChannel = channel;
+
+    const trackSelf = async () => {
+      if (closed || activeChannel !== channel) return;
+      await channel.track({
+        playerId: options.playerId,
+        displayName: cleanDisplayName,
+        isHost: options.isHost,
+        joinedAt: new Date().toISOString(),
+      });
+    };
+
+    channel
+      .on('presence', { event: 'sync' }, () => {
+        if (closed || activeChannel !== channel) return;
+        if (options.isHost && !collisionResolved) {
+          // Resolve host collision before tracking if existing occupants already sync
+          const existingKeys = Object.keys(channel.presenceState()).filter(
+            (k) => k !== options.playerId
+          );
+          if (existingKeys.length > 0 && attempt < MAX_HOST_COLLISION_RETRIES) {
+            collisionResolved = true;
+            cleanupTimers();
+            teardownChannel(channel);
+            const nextCode = generateRoomCode();
+            options.onRoomCodeAssigned?.(nextCode);
+            attachAttempt(nextCode, attempt + 1, client);
+            return;
           }
         }
-      } catch {
-        failAndClose('Unable to join room presence.');
+        syncPresencePlayers();
+      })
+      .on('broadcast', { event: 'START_MATCH' }, ({ payload }) => {
+        if (closed || activeChannel !== channel) return;
+        const accepted = tracker.acceptStartMatch(payload);
+        if (!accepted) return;
+        if (hostVerifyTimeoutId !== null) {
+          window.clearTimeout(hostVerifyTimeoutId);
+          hostVerifyTimeoutId = null;
+        }
+        syncPresencePlayers();
+        options.onStartMatch(accepted);
+      })
+      .on('broadcast', { event: 'BALL_RESULT' }, ({ payload }) => {
+        if (closed || activeChannel !== channel) return;
+        const accepted = tracker.acceptBallResult(payload);
+        if (!accepted) return;
+        options.onBallResult(accepted);
+        syncPresencePlayers();
+      });
+
+    cleanupTimers();
+    connectTimeoutId = window.setTimeout(() => {
+      connectTimeoutId = null;
+      if (!subscribed && !closed && activeChannel === channel) {
+        failAndClose('Connection timed out — check your network and try again.');
       }
-    } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-      failAndClose('Realtime connection interrupted.');
+    }, 8000);
+
+    channel.subscribe(async (status) => {
+      if (closed || activeChannel !== channel) return;
+      if (status === 'SUBSCRIBED') {
+        if (connectTimeoutId !== null) {
+          window.clearTimeout(connectTimeoutId);
+          connectTimeoutId = null;
+        }
+        subscribed = true;
+
+        try {
+          if (options.isHost) {
+            // Brief pre-track presence collision check; regenerate code if channel is occupied
+            collisionCheckTimeoutId = window.setTimeout(async () => {
+              collisionCheckTimeoutId = null;
+              if (closed || activeChannel !== channel || collisionResolved) return;
+              const existingKeys = Object.keys(channel.presenceState()).filter(
+                (k) => k !== options.playerId
+              );
+              if (existingKeys.length > 0) {
+                if (attempt < MAX_HOST_COLLISION_RETRIES) {
+                  collisionResolved = true;
+                  teardownChannel(channel);
+                  const nextCode = generateRoomCode();
+                  options.onRoomCodeAssigned?.(nextCode);
+                  attachAttempt(nextCode, attempt + 1, client);
+                  return;
+                }
+                failAndClose('Could not allocate an empty room — please try again.');
+                return;
+              }
+              collisionResolved = true;
+              await trackSelf();
+              if (closed || activeChannel !== channel) return;
+              syncPresencePlayers();
+              notifiedConnected = true;
+              options.onStatusChange('connected');
+            }, 250);
+          } else {
+            await trackSelf();
+            if (closed || activeChannel !== channel) return;
+            syncPresencePlayers();
+            if (!seenHost && !closed && hostVerifyTimeoutId === null) {
+              hostVerifyTimeoutId = window.setTimeout(() => {
+                hostVerifyTimeoutId = null;
+                if (closed || seenHost || activeChannel !== channel) return;
+                syncPresencePlayers();
+                if (!seenHost && !closed) {
+                  failAndClose(`Room "${code}" not found or host is offline.`);
+                }
+              }, 2800);
+            }
+          }
+        } catch {
+          failAndClose('Unable to join room presence.');
+        }
+      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+        failAndClose('Realtime connection interrupted.');
+      }
+    });
+  };
+
+  void getSupabaseClientAsync().then((loadedClient) => {
+    if (closed) return;
+    if (!loadedClient) {
+      failAndClose('Supabase client failed to initialize.');
+      return;
     }
+    clientRef = loadedClient;
+    attachAttempt(initialCode, 0, loadedClient);
   });
 
   return {
-    roomCode: code,
+    get roomCode() {
+      return activeCode;
+    },
     sendStartMatch: async (
       seed: number,
       difficulty: DifficultyMode,
       category: CategoryFilter = 'all'
     ) => {
-      matchStarted = true;
-      const payload: RoomStartMatchPayload = {
+      if (!activeChannel || closed) return;
+      const startPayload: RoomStartMatchPayload = {
         type: 'START_MATCH',
+        senderId: options.playerId,
         seed: seed >>> 0,
         difficulty,
         category,
       };
-      knownScores.clear();
+      const localAccepted = tracker.acceptStartMatch(startPayload);
+      if (!localAccepted) return;
       syncPresencePlayers();
-      await channel.send({
+      await activeChannel.send({
         type: 'broadcast',
         event: 'START_MATCH',
-        payload,
+        payload: localAccepted,
       });
-      options.onStartMatch(payload);
+      options.onStartMatch(localAccepted);
     },
     sendBallResult: async (
       ballIndex: number,
@@ -541,13 +974,8 @@ export function connectMultiplayerRoom(options: {
       canonicalName?: string,
       reason?: string
     ) => {
-      const existing = knownScores.get(options.playerId) ?? [];
-      const filtered = existing.filter((b) => b.ballIndex !== ballIndex);
-      filtered.push({ ballIndex, runs, tierLabel, canonicalName, reason });
-      filtered.sort((a, b) => a.ballIndex - b.ballIndex);
-      knownScores.set(options.playerId, filtered);
-
-      const payload: RoomBallResultPayload = {
+      if (!activeChannel || closed) return;
+      const rawPayload: RoomBallResultPayload = {
         type: 'BALL_RESULT',
         playerId: options.playerId,
         displayName: cleanDisplayName,
@@ -557,23 +985,21 @@ export function connectMultiplayerRoom(options: {
         canonicalName,
         reason,
       };
-      options.onBallResult(payload);
+      const validated = tracker.acceptBallResult(rawPayload);
+      if (!validated) return;
+      options.onBallResult(validated);
       syncPresencePlayers();
-      await channel.send({
+      await activeChannel.send({
         type: 'broadcast',
         event: 'BALL_RESULT',
-        payload,
+        payload: validated,
       });
     },
     leave: async () => {
       closed = true;
       cleanupTimers();
-      try {
-        await channel.untrack();
-        await client.removeChannel(channel);
-      } catch {
-        // Ignore teardown errors
-      }
+      teardownChannel(activeChannel);
+      activeChannel = null;
     },
   };
 }

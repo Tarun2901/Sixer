@@ -23,13 +23,13 @@ A timed reverse-trivia cricket game: 6 balls per over, where obvious household n
 - **Daily Global Leaderboard & Broadcast PNG Scorecards:** Compare today's Daily Over against global players (`Better than X%` percentile + Top 10 board via Supabase RPC) and download a `1200×675` PNG scorecard from the innings summary.
 - **Party Mode Rematch & Squad Answer Reveal:** No-login 2–6 player Supabase Realtime rooms (`?room=CODE`) keep picks spoiler-free mid-over, reveal everyone's named answers per ball on the final Scorecard, and support one-click Host Rematches.
 - **6-Run Vault & Career Match Log:** Collect unlocked `Out of the Park` (`+6`) deep cuts in your **6-Run Vault** and review your last 20 overs in the **Career Scorecard**, backed by an installable PWA with network-first `.dat` updates (`public/sw.js`).
-- **Core Game Mechanics:** Date-keyed daily lineup (`data-src/daily_overs.json`) with deterministic C++20 PRNG fallback, 1 tactical **DRS Review** per over (**Third Umpire Hint** or **Free Hit +10s**), and live `Picked by X% of players` answer rarity stats.
+- **Core Game Mechanics:** Date-keyed daily lineup (`data-src/daily_overs.json`) with deterministic C++20 PRNG fallback + 7-day rolling lookback exclusion, and 1 tactical **DRS Review** per over (**Third Umpire Hint** or **Free Hit +10s**, capped at 4 runs).
 
 ## Architecture
 
-- **C++20 / WebAssembly Core (`cpp/`):** Owns all game state, curated Daily Over / PRNG over selection (`SplitMix64` / `FNV-1a`), difficulty- and category-scoped matching, BK-Tree fuzzy resolution (Lowrance–Wagner Damerau–Levenshtein), spoiler-safe `AMBIGUOUS` candidate lists, DRS hints, and in-Wasm ChaCha20 decryption of `public/data/sixer.dat`. Compiled via Emscripten (`embind`) to committed `src/wasm/sixer_engine.js` and `src/wasm/sixer_engine.wasm`.
+- **C++20 / WebAssembly Core (`cpp/`):** Owns all game state, curated Daily Over / PRNG over selection (`SplitMix64` / `FNV-1a`), difficulty- and category-scoped matching, BK-Tree fuzzy resolution (Lowrance–Wagner Damerau–Levenshtein), index-time name/venue variants, spoiler-safe `AMBIGUOUS` candidate lists, DRS hints, and in-Wasm ChaCha20 + HMAC-SHA256 + GZIP unpacking of `public/data/sixer.dat`. Compiled via Emscripten (`embind`) to committed `src/wasm/sixer_engine.js` and `src/wasm/sixer_engine.wasm`.
 - **Thin Presentation Layer (`src/`):** React 19, TypeScript, Tailwind CSS v4, Framer Motion, Web Audio API synthesis (`sound.ts`), interactive 2.5D HTML5 Canvas + SVG stadium (`StadiumCanvas.tsx`), offscreen Canvas PNG scorecard exporter (`scorecardImage.ts`), and optional `@supabase/supabase-js` realtime/RPC layer.
-- **Encrypted Cricket Data (`data-src/` → `public/data/sixer.dat`):** Plaintext `entities.json`, `questions.json` (200+ questions), and `daily_overs.json` live locally in gitignored `data-src/` (see `data-src.example/` for schema) and are validated and ChaCha20-encrypted into committed `public/data/sixer.dat` via `npm run pack:data` so plaintext answers never appear in Git or browser JS bundles.
+- **Anti-Spoiler Obfuscated Cricket Data (`data-src/` → `public/data/sixer.dat`):** Plaintext `entities.json`, `questions.json` (215 verified questions), and `daily_overs.json` live locally in gitignored `data-src/` (see `data-src.example/` for schema) and are validated, gzipped, authenticated (`HMAC-SHA256`), and obfuscated (`SXR2` ChaCha20) into committed `public/data/sixer.dat` via `npm run pack:data`. This serves as transport compression and anti-spoiler obfuscation so casual source/network inspection does not reveal answers—not client-side DRM against memory inspection.
 
 ## GitHub Pages + Optional Supabase Setup
 
@@ -45,10 +45,10 @@ A timed reverse-trivia cricket game: 6 balls per over, where obvious household n
 # Install frontend dependencies
 npm install
 
-# Validate local data-src/ JSON schema and pack encrypted public/data/sixer.dat
+# Validate local data-src/ JSON schema, subset rules, manifest & pack public/data/sixer.dat
 npm run pack:data
 
-# Validate cricket JSON schema alone (skips gracefully in CI when data-src/ is absent)
+# Validate dataset integrity & committed docs/pool-manifest.json checksums (runs in CI when data-src/ is absent)
 npm run validate:data
 
 # Compile and run native C++20 engine unit tests (requires g++ or clang++)

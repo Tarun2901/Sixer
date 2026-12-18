@@ -13,6 +13,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { CricketBallMark } from './HomeScreen';
+import { sanitizeDisplayName } from '../engine/shareLinks';
 import {
   CATEGORY_OPTIONS,
   DIFFICULTY_META,
@@ -217,7 +218,11 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
                   }`}
                   title={
                     result
-                      ? `Ball ${idx + 1}: ${result.runs === 0 ? 'Wicket' : `${result.runs} runs`}`
+                      ? `Ball ${idx + 1}: ${
+                          result.runs === 0
+                            ? 'Wicket'
+                            : `${result.runs} ${result.runs === 1 ? 'run' : 'runs'}`
+                        }`
                       : `Ball ${idx + 1}`
                   }
                 >
@@ -256,27 +261,31 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
                 className={`relative overflow-hidden flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border font-mono-tabular text-sm font-bold transition-colors ${
                   isReadyBeat
                     ? 'bg-[#8B5CF6]/18 border-[#8B5CF6]/55 text-[#DDD6FE]'
-                    : isUrgent
-                      ? 'animate-clock-urgency bg-[#E11D48]/15 border-[#E11D48]/70 text-[#FDA4AF]'
-                      : isWarning
-                        ? 'bg-[#F59E0B]/12 border-[#F59E0B]/45 text-[#FCD34D]'
-                        : 'broadcast-inset text-[#4ADE80]'
-                } ${freeHitPulse && !isReadyBeat ? 'animate-free-hit-sweep' : ''}`}
+                    : isOverComplete
+                      ? 'broadcast-inset text-[#9CA8B8]'
+                      : isUrgent || secondsLeft <= 0
+                        ? 'animate-clock-urgency bg-[#E11D48]/15 border-[#E11D48]/70 text-[#FDA4AF]'
+                        : isWarning
+                          ? 'bg-[#F59E0B]/12 border-[#F59E0B]/45 text-[#FCD34D]'
+                          : 'broadcast-inset text-[#4ADE80]'
+                } ${freeHitPulse && !isReadyBeat && !isOverComplete ? 'animate-free-hit-sweep' : ''}`}
                 aria-label="Shot clock timer"
               >
                 <Flame
                   className={`w-3.5 h-3.5 ${
                     isReadyBeat
                       ? 'text-[#C4B5FD]'
-                      : isUrgent
-                        ? 'text-[#FB7185]'
-                        : 'text-current opacity-80'
+                      : isOverComplete
+                        ? 'text-[#8292A6]'
+                        : isUrgent || secondsLeft <= 0
+                          ? 'text-[#FB7185]'
+                          : 'text-current opacity-80'
                   }`}
                 />
                 <span>{isReadyBeat ? 'READY' : `${secondsLeft.toFixed(1)}s`}</span>
               </div>
 
-              {pauseWarning && (
+              {pauseWarning && !isOverComplete && (
                 <span
                   className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-mono-tabular font-semibold uppercase tracking-wide bg-[#F59E0B]/15 border border-[#F59E0B]/45 text-[#FCD34D]"
                   title="Ball pause budget used — clock is running"
@@ -368,12 +377,13 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
                     <button
                       key={diffKey}
                       type="button"
+                      aria-pressed={active}
                       disabled={locked}
                       onClick={() => onSelectDifficulty(diffKey)}
                       title={
                         isMatchLocked
                           ? 'Pace locked during live over — finish over to switch'
-                          : meta.description
+                          : `${meta.description} (applies to next Endless over)`
                       }
                       className={`px-2 sm:px-2.5 py-1 rounded-lg text-[11px] font-medium border transition whitespace-nowrap ${
                         active
@@ -410,12 +420,13 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
                     <button
                       key={opt.id}
                       type="button"
+                      aria-pressed={active}
                       disabled={locked}
                       onClick={() => onSelectCategory(opt.id)}
                       title={
                         isMatchLocked
                           ? 'Pack locked during live over — finish over to switch'
-                          : opt.label
+                          : `${opt.label} (applies to next Endless over)`
                       }
                       className={`px-2 py-0.5 rounded-md text-[11px] font-medium border transition whitespace-nowrap ${
                         active
@@ -492,7 +503,7 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
                 >
                   <span className="font-mono-tabular text-[#8292A6]">#{idx + 1}</span>
                   <span className="font-medium truncate max-w-[90px]">
-                    {p.displayName.replace(/[<>]/g, '')}
+                    {sanitizeDisplayName(p.displayName)}
                   </span>
                   <span className="font-mono-tabular font-bold text-[#F3F1EC]">{score}</span>
                   <span className="font-mono-tabular text-[10px] text-[#8292A6]">

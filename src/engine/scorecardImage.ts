@@ -38,7 +38,7 @@ function drawRoundedRect(
 export async function generateScorecardPngBlob(
   gameState: GameStateSnapshot,
   stats: PlayerStats,
-  options?: { isArchiveDaily?: boolean; percentileText?: string | null }
+  options?: { isArchiveDaily?: boolean; percentileText?: string | null; includeAnswers?: boolean }
 ): Promise<Blob | null> {
   const width = 1200;
   const height = 675;
@@ -129,7 +129,14 @@ export async function generateScorecardPngBlob(
     ctx.font = '700 40px "JetBrains Mono", monospace';
     ctx.fillText(runs === 0 ? 'W' : `+${runs}${res?.usedDrs ? '*' : ''}`, x + 16, pipY + 76);
 
-    const pickLabel = res?.canonicalName || 'Clean Bowled';
+    const includeAnswers = options?.includeAnswers === true;
+    const pickLabel = res
+      ? includeAnswers
+        ? res.canonicalName || 'Clean Bowled'
+        : res.runs > 0
+          ? res.tierLabel
+          : 'Clean Bowled'
+      : '—';
     ctx.fillStyle = '#F3F1EC';
     ctx.font = '500 13px "Plus Jakarta Sans", system-ui, sans-serif';
     const clipped = pickLabel.length > 17 ? `${pickLabel.slice(0, 16)}…` : pickLabel;
@@ -190,8 +197,11 @@ export async function generateScorecardPngBlob(
 
   ctx.fillStyle = '#F3F1EC';
   ctx.font = '600 20px "Plus Jakarta Sans", system-ui, sans-serif';
+  const includeAnswers = options?.includeAnswers === true;
   const highlightText = bestShot
-    ? `${bestShot.canonicalName} (+${bestShot.runs} • ${bestShot.tierLabel}) — ${bestShot.prompt}`
+    ? includeAnswers
+      ? `${bestShot.canonicalName} (+${bestShot.runs} • ${bestShot.tierLabel}) — ${bestShot.prompt}`
+      : `+${bestShot.runs} • ${bestShot.tierLabel} — ${bestShot.prompt}`
     : gameState.rankSubtitle;
   const maxHighlight = highlightText.length > 86 ? `${highlightText.slice(0, 85)}…` : highlightText;
   ctx.fillText(maxHighlight, 108, 538);
@@ -209,7 +219,7 @@ export async function generateScorecardPngBlob(
 export async function downloadScorecardPng(
   gameState: GameStateSnapshot,
   stats: PlayerStats,
-  options?: { isArchiveDaily?: boolean; percentileText?: string | null }
+  options?: { isArchiveDaily?: boolean; percentileText?: string | null; includeAnswers?: boolean }
 ): Promise<boolean> {
   const blob = await generateScorecardPngBlob(gameState, stats, options);
   if (!blob) return false;

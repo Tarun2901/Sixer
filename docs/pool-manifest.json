@@ -1,0 +1,3456 @@
+{
+  "version": 1,
+  "generatedThrough": "2026-12",
+  "entityCount": 938,
+  "questionCount": 215,
+  "closedCount": 54,
+  "openCount": 161,
+  "dailyOverCount": 60,
+  "encryptedBlobPath": "public/data/sixer.dat",
+  "encryptedBytes": 146695,
+  "encryptedSha256": "88d7647420129d6cbb72f9d448383d27a8029de54f20c0607057ca8f94da4ede",
+  "auditDocPath": "docs/POOL_AUDIT.md",
+  "auditDocSha256": "6c529fc4687b0eab7d07f14570fa278f05e82a5e774892136ff72aeed74eb4ac",
+  "questions": [
+    {
+      "id": "q_100_in_100th_test",
+      "category": "Records & Tournaments",
+      "difficulty": "hard",
+      "classification": "closed-complete",
+      "poolSize": 11,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 2,
+        "6": 3
+      },
+      "contentHash": "24506d3c2f31e9dbb9692eeab5533f6a10dde5e97324b9ea1f6ac627c0356beb"
+    },
+    {
+      "id": "q_100_t20i_wickets",
+      "category": "Players",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 16,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 4,
+        "6": 4
+      },
+      "contentHash": "0ea402b2a7c5353b1c891eb82012f7a365659cf35d3d38640af53eb1eda32017"
+    },
+    {
+      "id": "q_100_test_catches",
+      "category": "Players",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 16,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 4,
+        "4": 4,
+        "6": 3
+      },
+      "contentHash": "1efbf9fc73af0f6db2bc7915f63320b6a3e3dad38b25989d5fec29403ac93860"
+    },
+    {
+      "id": "q_100_tests",
+      "category": "Players",
+      "difficulty": "easy",
+      "classification": "closed-complete",
+      "poolSize": 84,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 4,
+        "2": 19,
+        "3": 30,
+        "4": 20,
+        "6": 11
+      },
+      "contentHash": "d162aa987bc106433de6114827f9ab978ed54f3233b63e266b48ef835557c4e0"
+    },
+    {
+      "id": "q_1000_odi_runs_year",
+      "category": "Records & Tournaments",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 13,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 2
+      },
+      "contentHash": "84814853f8d5f9fe4f039d1f3737c212c3b21fe6d890c525d795eb840d1b7d0b"
+    },
+    {
+      "id": "q_1000_test_runs_year",
+      "category": "Records & Tournaments",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 13,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 2
+      },
+      "contentHash": "cc43d72725a347a1c25c6be2838df372d7ec98d738e5f60a81e31eab69bdbf10"
+    },
+    {
+      "id": "q_115_plus_ipl",
+      "category": "Records & Tournaments",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 21,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 5,
+        "4": 5,
+        "6": 6
+      },
+      "contentHash": "3786d94c7921f469373e427b06cb839db3b249db7ad218016ca2f35f8162518b"
+    },
+    {
+      "id": "q_15_test_five_fors",
+      "category": "Records & Tournaments",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 18,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 4,
+        "4": 4,
+        "6": 4
+      },
+      "contentHash": "996a8099da0e4b81ada46fb0e6d1e40a6a70b5fa1b1e34c68d0e03f2eddc9fa8"
+    },
+    {
+      "id": "q_150_in_world_cup",
+      "category": "Records & Tournaments",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 18,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 4,
+        "4": 4,
+        "6": 4
+      },
+      "contentHash": "af0871d9e4a7507ce03dd6445f57fb655436b5e769db5668a5a012b58badeabe"
+    },
+    {
+      "id": "q_150_ipl_sixes",
+      "category": "Records & Tournaments",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 17,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 4,
+        "4": 3,
+        "6": 4
+      },
+      "contentHash": "5e0e6be94a7d29a01b44c5618d870573501e9ab7e05c9cc421f6305631dfb6c1"
+    },
+    {
+      "id": "q_175_plus_odi",
+      "category": "Records & Tournaments",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 39,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 5,
+        "3": 11,
+        "4": 10,
+        "6": 10
+      },
+      "contentHash": "16103284c950b2b97b27d2e6240e0c791b2786ac5f176955c84b2a249f5a8ab8"
+    },
+    {
+      "id": "q_180_test_wk_dismissals",
+      "category": "Records & Tournaments",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 16,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 4,
+        "6": 4
+      },
+      "contentHash": "e8cc072603fc19f45beeb4ec3020a23aa894447360f85bd328a9c29cd6d3c744"
+    },
+    {
+      "id": "q_1800s_test_grounds",
+      "category": "Grounds",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 10,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 2,
+        "6": 2
+      },
+      "contentHash": "45a72b84ff7f1edb04866ad0065d47e929980292c30ce35a62ec4f91655b9158"
+    },
+    {
+      "id": "q_1992_wc_teams",
+      "category": "Teams",
+      "difficulty": "medium",
+      "classification": "closed-complete",
+      "poolSize": 9,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 1,
+        "6": 2
+      },
+      "contentHash": "6d50ee1c014f5444587034cca0696201f902b9e4131c57688e3e9c6766a2f2da"
+    },
+    {
+      "id": "q_1999_odi_wc_venues",
+      "category": "Grounds",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 12,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 2,
+        "4": 2,
+        "6": 3
+      },
+      "contentHash": "e3ae05e346c0ab4eb9c8a0ac925cefdc0bf437fdd78ae521fdba1c260f92fc1e"
+    },
+    {
+      "id": "q_20_odi_hundreds",
+      "category": "Players",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 16,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 4,
+        "4": 3,
+        "6": 3
+      },
+      "contentHash": "a9e96be41824f875024536d68954fa3fc61f885508b6132ef8f6f6fefbf0dfda"
+    },
+    {
+      "id": "q_2007_t20_wc_teams",
+      "category": "Teams",
+      "difficulty": "medium",
+      "classification": "closed-complete",
+      "poolSize": 12,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 2,
+        "4": 2,
+        "6": 3
+      },
+      "contentHash": "f960cf755a67706f51b3ab3b79b2a461fa3ab0668e860d9025d0f2c6a06b962f"
+    },
+    {
+      "id": "q_2011_odi_wc_teams",
+      "category": "Teams",
+      "difficulty": "medium",
+      "classification": "closed-complete",
+      "poolSize": 14,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 2,
+        "6": 4
+      },
+      "contentHash": "79b632265f3e2e39265b48daef82908cf7867d4ae9b2d3cfcd1929cadca58f89"
+    },
+    {
+      "id": "q_2011_odi_wc_venues",
+      "category": "Grounds",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 13,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 2
+      },
+      "contentHash": "df404a909093909a4a45b3df0a39082c82bba67a8002716bcc05648e517c6929"
+    },
+    {
+      "id": "q_2015_odi_wc_teams",
+      "category": "Teams",
+      "difficulty": "medium",
+      "classification": "closed-complete",
+      "poolSize": 14,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 3
+      },
+      "contentHash": "696eb694f8148e1bc2cde242081bb264ce05a7d88354b8e282d743d15835b975"
+    },
+    {
+      "id": "q_2019_odi_wc_venues",
+      "category": "Grounds",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 11,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 2,
+        "4": 2,
+        "6": 2
+      },
+      "contentHash": "54e6b8d5ec90888dd08311a0d8c3bb14a63b52c803d29364a35a05c66bb63ae4"
+    },
+    {
+      "id": "q_2023_odi_wc_teams",
+      "category": "Teams",
+      "difficulty": "easy",
+      "classification": "closed-complete",
+      "poolSize": 10,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 2,
+        "4": 1,
+        "6": 2
+      },
+      "contentHash": "a547e5d1292aab049e7a8ce089fa4c1000fa19bcf881e189f3452e91fd58a15e"
+    },
+    {
+      "id": "q_2023_odi_wc_venues",
+      "category": "Grounds",
+      "difficulty": "easy",
+      "classification": "closed-complete",
+      "poolSize": 10,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 2,
+        "6": 2
+      },
+      "contentHash": "3c632cf9b59a70234da9862f878d3224c87a06d97839ccc50101690b326d1a1c"
+    },
+    {
+      "id": "q_2024_t20_wc_venues",
+      "category": "Grounds",
+      "difficulty": "medium",
+      "classification": "closed-complete",
+      "poolSize": 9,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 1,
+        "6": 2
+      },
+      "contentHash": "0cb221681f93a21223106bb768e8b1f208ebdb653eb63b64827d27ca0d8d1721"
+    },
+    {
+      "id": "q_3_plus_ipl_teams",
+      "category": "Players",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 29,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 6,
+        "3": 9,
+        "4": 6,
+        "6": 5
+      },
+      "contentHash": "259d60651a6415284b794d3687573341680c5660f8e3ce4063def35f88ea34bb"
+    },
+    {
+      "id": "q_30_test_hundreds",
+      "category": "Players",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 17,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 4,
+        "3": 4,
+        "4": 4,
+        "6": 2
+      },
+      "contentHash": "3d4586bd9177314297c420d0116b10e5224843927a9c5483a3609054d4d65aff"
+    },
+    {
+      "id": "q_300_odi_matches",
+      "category": "Records & Tournaments",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 18,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 4,
+        "4": 4,
+        "6": 4
+      },
+      "contentHash": "cbfa8dfc8ee08fd948c471daae1f8b59bbb7e683a77e9f304d17658e4e445467"
+    },
+    {
+      "id": "q_300_odi_wickets",
+      "category": "Players",
+      "difficulty": "medium",
+      "classification": "closed-complete",
+      "poolSize": 14,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 4,
+        "4": 3,
+        "6": 2
+      },
+      "contentHash": "8becb8726dbdd0e921329e96dd13baa6c674fc8e468bb34e6af4b79af7dcaa10"
+    },
+    {
+      "id": "q_3000_t20i_runs",
+      "category": "Players",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 16,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 3,
+        "4": 4,
+        "6": 3
+      },
+      "contentHash": "578d07f2bcdb5c78795f7e30d52941860fda042200a0ae15d990b143b24baaa7"
+    },
+    {
+      "id": "q_400_test_runs_match",
+      "category": "Records & Tournaments",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 14,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 3
+      },
+      "contentHash": "dd6d4792c74aafaaf5c7d6ab22e8d933def863dbaedb871cbcaaf2d146075cd6"
+    },
+    {
+      "id": "q_400_test_runs_series_600",
+      "category": "Records & Tournaments",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 16,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 4,
+        "6": 4
+      },
+      "contentHash": "e4158fa9516f99e5f9ef640d874c9e5f1cf44dcfe934ae7373dcc7f7c0301be5"
+    },
+    {
+      "id": "q_400_test_wickets",
+      "category": "Players",
+      "difficulty": "easy",
+      "classification": "closed-complete",
+      "poolSize": 18,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 5,
+        "3": 4,
+        "4": 4,
+        "6": 2
+      },
+      "contentHash": "d2f91b3bf8f8200c01c1540a90d96de7e39541ff3ab20e720fa06b87d8b50cdd"
+    },
+    {
+      "id": "q_4000_runs_200_wickets_intl",
+      "category": "Records & Tournaments",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 16,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 3,
+        "4": 4,
+        "6": 3
+      },
+      "contentHash": "cf963c572d4bc333ddb2fc27180315ddc1661816a0423bba887fe65a84ca1d47"
+    },
+    {
+      "id": "q_440_intl_matches",
+      "category": "Records & Tournaments",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 18,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 4,
+        "4": 4,
+        "6": 4
+      },
+      "contentHash": "d140d9b986ce71135406d7be0d5604d07305baa6ec9d2a61283ff2981dfb9056"
+    },
+    {
+      "id": "q_45_intl_centuries",
+      "category": "Records & Tournaments",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 14,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 4,
+        "4": 2,
+        "6": 2
+      },
+      "contentHash": "a7a8ee350ee75b4952faaded1828ec48f3fce26ccc7179f785881397c5f389b4"
+    },
+    {
+      "id": "q_500_run_wc_editions",
+      "category": "Records & Tournaments",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 17,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 4,
+        "4": 3,
+        "6": 4
+      },
+      "contentHash": "bdf7ef8d91eb28e2ce56cda20fb2ee54c83961a700fc92fd39f7a47f90d662c6"
+    },
+    {
+      "id": "q_500_test_wickets",
+      "category": "Players",
+      "difficulty": "easy",
+      "classification": "closed-complete",
+      "poolSize": 9,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 1,
+        "6": 2
+      },
+      "contentHash": "a8f0a77d5b37bc1efc8f9866c6d5b814cec47decff33ca6b9a9747f7128f40d8"
+    },
+    {
+      "id": "q_5000_odi_runs_100_wickets",
+      "category": "Records & Tournaments",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 16,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 4,
+        "6": 4
+      },
+      "contentHash": "fdbe3dc272a380d273bf10c51b0ad879d11aeb78427a4490d19c4c9b17d145b6"
+    },
+    {
+      "id": "q_5000_t20_runs",
+      "category": "Players",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 17,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 4,
+        "3": 4,
+        "4": 3,
+        "6": 3
+      },
+      "contentHash": "722b1391b52d7519b60c8b4a11916f97c7fe1e3e386a0fe130fa3aa149f8fc7b"
+    },
+    {
+      "id": "q_all_formats_centurions",
+      "category": "Players",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 17,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 3,
+        "4": 4,
+        "6": 4
+      },
+      "contentHash": "31315539d9e6e6a26b49fd745314e67c0bd7ae617b75e034a804f071cb37bf59"
+    },
+    {
+      "id": "q_all_rounders_300w_3000r",
+      "category": "Players",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 17,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 3,
+        "4": 4,
+        "6": 4
+      },
+      "contentHash": "6f069bc4c916db1192246000958b68e584f9abb8a26c0cf4a3b1fd77e92a6cb6"
+    },
+    {
+      "id": "q_ashes_centurions",
+      "category": "Records & Tournaments",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 17,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 4,
+        "4": 4,
+        "6": 3
+      },
+      "contentHash": "02d8cad6a63e849545b0ced6baf7f22eb61540b1b2a017851c8c4da574481f86"
+    },
+    {
+      "id": "q_ashes_player_series",
+      "category": "Players",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 15,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 4
+      },
+      "contentHash": "5bbe7e10de1551e27801af07ced129cc00f573db47b2d46de081223fc01667b4"
+    },
+    {
+      "id": "q_ashes_venues",
+      "category": "Grounds",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 15,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 4,
+        "3": 4,
+        "4": 2,
+        "6": 2
+      },
+      "contentHash": "99dd96d37f257ac84bff2b0a5bfcca0b412b82f72fa65b797c65a8d3911b1a95"
+    },
+    {
+      "id": "q_asia_cup_teams",
+      "category": "Teams",
+      "difficulty": "easy",
+      "classification": "closed-complete",
+      "poolSize": 9,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 2,
+        "3": 1,
+        "4": 2,
+        "6": 2
+      },
+      "contentHash": "03b1659b5a5edbd20ba2eb32d4e241a940cad1b1829481a3206e06001d8b6c38"
+    },
+    {
+      "id": "q_associate_europe_americas",
+      "category": "Teams",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 11,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 2,
+        "3": 1,
+        "4": 2,
+        "6": 4
+      },
+      "contentHash": "4e4e5bd8f836645cf9070271eaff9c32d9f5b5423ead39abeb51b4e8d447583a"
+    },
+    {
+      "id": "q_associate_nations",
+      "category": "Teams",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 24,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 4,
+        "4": 5,
+        "6": 9
+      },
+      "contentHash": "1829e1026fa22d31d634bbece84a0e060f18e2f2ab76f8a894c8f2da5011817f"
+    },
+    {
+      "id": "q_associate_teams_odi_wc",
+      "category": "Teams",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 13,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 2,
+        "3": 3,
+        "4": 3,
+        "6": 3
+      },
+      "contentHash": "603f7badbc7e868d3fae8cfd4fdea0d6700805afcd71d01cdd7ca4d8d28d56dd"
+    },
+    {
+      "id": "q_associate_wc_players",
+      "category": "Players",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 14,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 3
+      },
+      "contentHash": "a23003fc9eabe62bc322a4fbbe467bea8033d008b27b37931b8b90244bb2dc8f"
+    },
+    {
+      "id": "q_aus_men_coaches",
+      "category": "Coaches",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 8,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 1,
+        "3": 1,
+        "4": 2,
+        "6": 2
+      },
+      "contentHash": "f99258a51c848b4af3241e1db2b28701e4753176164ba5e76a1ad366e4a06441"
+    },
+    {
+      "id": "q_aus_nz_grounds",
+      "category": "Grounds",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 20,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 8
+      },
+      "contentHash": "a21b4d5102b1a3e452e9a1e7ad587b3b3f506aa7052c22bdaf5adab611a8d96f"
+    },
+    {
+      "id": "q_aus_sa_wi_grounds",
+      "category": "Grounds",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 26,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 4,
+        "3": 5,
+        "4": 5,
+        "6": 9
+      },
+      "contentHash": "7f22f9cd62aa611dbf7837bd24fc904f5b5c2d8db0d763a0f65d35dabc4d884a"
+    },
+    {
+      "id": "q_aus_test_captains",
+      "category": "Players",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 29,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 4,
+        "4": 4,
+        "6": 15
+      },
+      "contentHash": "d695bb982ba74df8ed8ba0cee8abe042fb5cc246a1058cd93618de3de320517a"
+    },
+    {
+      "id": "q_aus_wc_2023_squad",
+      "category": "Players",
+      "difficulty": "easy",
+      "classification": "closed-complete",
+      "poolSize": 15,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 3
+      },
+      "contentHash": "44aa16cdc9502b82ca3075a46c17293a6d3492f11a4b0a6aaccfcd36894f0453"
+    },
+    {
+      "id": "q_aus_wc_winners",
+      "category": "Records & Tournaments",
+      "difficulty": "medium",
+      "classification": "closed-complete",
+      "poolSize": 64,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 4,
+        "2": 11,
+        "3": 12,
+        "4": 18,
+        "6": 19
+      },
+      "contentHash": "5232211d241052c265908bb775682a09458100df26cd8a6c689b6972a827ca85"
+    },
+    {
+      "id": "q_aus_womens_legends",
+      "category": "Players",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 16,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 3,
+        "4": 4,
+        "6": 3
+      },
+      "contentHash": "7cc792fda36fce53676f7e3a1ef9482c276ab81eda82eb53142490a3072122ac"
+    },
+    {
+      "id": "q_bbl_captains",
+      "category": "Players",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 15,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 4
+      },
+      "contentHash": "f37ab34ddb3e9d9bcc458d6f15ceeee34e6eb811b9c9fb482bbb4bde36d1a2ec"
+    },
+    {
+      "id": "q_bbl_champions",
+      "category": "Teams",
+      "difficulty": "hard",
+      "classification": "closed-complete",
+      "poolSize": 7,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 1,
+        "3": 1,
+        "4": 1,
+        "6": 2
+      },
+      "contentHash": "ae60904a9176d1bd8c78bc5657bb6de19a4b7ca987caefbb6862adaaff034bb7"
+    },
+    {
+      "id": "q_bbl_home_grounds",
+      "category": "Grounds",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 10,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 2,
+        "4": 1,
+        "6": 2
+      },
+      "contentHash": "0f403f8a832d8bea357fa39fc4b2996d0db75ee53781f9c01ce1185bd243c410"
+    },
+    {
+      "id": "q_bbl_teams",
+      "category": "Teams",
+      "difficulty": "easy",
+      "classification": "closed-complete",
+      "poolSize": 8,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 2,
+        "3": 1,
+        "4": 1,
+        "6": 2
+      },
+      "contentHash": "d2f10a25da8fd5077298eb4cb04904643b246fce6212343ef5e1c68aac69d9f3"
+    },
+    {
+      "id": "q_border_gavaskar_5_wicket_hauls",
+      "category": "Records & Tournaments",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 21,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 4,
+        "4": 5,
+        "6": 6
+      },
+      "contentHash": "62cb46eccdae6e7bf3700227c73efb57cfb9122497db96cf9ed1ee5a6d1fc172"
+    },
+    {
+      "id": "q_border_gavaskar_centurions",
+      "category": "Records & Tournaments",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 28,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 5,
+        "3": 8,
+        "4": 6,
+        "6": 6
+      },
+      "contentHash": "2276e935764c0b381bc85f699ec236143e5c732a33bbc2659a737a75822ede69"
+    },
+    {
+      "id": "q_brothers_in_cricket",
+      "category": "Players",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 19,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 3,
+        "4": 4,
+        "6": 6
+      },
+      "contentHash": "fef5026b9a64c275fd66ea49cdac45bcd4dcfb5e37d3b9f81fe5ac4a0de7beab"
+    },
+    {
+      "id": "q_capital_city_grounds",
+      "category": "Grounds",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 16,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 3,
+        "4": 4,
+        "6": 3
+      },
+      "contentHash": "a31ef1a0725e70378ec25df6775cdf142e128334ebea44502030fb830c445923"
+    },
+    {
+      "id": "q_captains_who_coached_ipl",
+      "category": "Coaches",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 14,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 2,
+        "6": 4
+      },
+      "contentHash": "3765577bf662e720ce91f676b24430711cca8903a42af92ba94f4bc5f9fbaef1"
+    },
+    {
+      "id": "q_carried_bat_test",
+      "category": "Records & Tournaments",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 14,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 2,
+        "4": 3,
+        "6": 4
+      },
+      "contentHash": "c80f77302981f8aa0a5c64a91836df3146935cdaa2987b5eea234cf659f4c08a"
+    },
+    {
+      "id": "q_century_and_5for_same_test",
+      "category": "Records & Tournaments",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 14,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 2,
+        "4": 3,
+        "6": 4
+      },
+      "contentHash": "cd31d9320a05b20dee7f81e12d3ec16ce706df4b10e83d0651aefbe61e9466f9"
+    },
+    {
+      "id": "q_champions_trophy_centurions",
+      "category": "Records & Tournaments",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 29,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 5,
+        "3": 7,
+        "4": 6,
+        "6": 8
+      },
+      "contentHash": "a91a97895a923edd2be70f1547b1806bec3a05ee0ec9018fff6ba59e8f2bbfbf"
+    },
+    {
+      "id": "q_champions_trophy_winners",
+      "category": "Records & Tournaments",
+      "difficulty": "easy",
+      "classification": "closed-complete",
+      "poolSize": 7,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 1,
+        "3": 1,
+        "4": 1,
+        "6": 2
+      },
+      "contentHash": "20dddb4ff56a962e79380285621adc96eb44c420be780f5783f1ebaab637dc81"
+    },
+    {
+      "id": "q_coach_100_intl_matches",
+      "category": "Coaches",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 20,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 4,
+        "4": 4,
+        "6": 6
+      },
+      "contentHash": "3b6112f0445b9df4a597423d3ede33fc136494c7a3e170b6a12b71c03ae18165"
+    },
+    {
+      "id": "q_county_cricket_grounds",
+      "category": "Grounds",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 15,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 4
+      },
+      "contentHash": "5dfcb1847506c841a642e00c9dee524c909b336d3935acb81299fb866fd85818"
+    },
+    {
+      "id": "q_csk_players",
+      "category": "Players",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 27,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 5,
+        "3": 7,
+        "4": 6,
+        "6": 6
+      },
+      "contentHash": "1e1bf1dc4a7393e939ac3b579fbc92af430cce0a3c16a7b8f8a74ba3b9591611"
+    },
+    {
+      "id": "q_ct_wtc_winning_captains",
+      "category": "Records & Tournaments",
+      "difficulty": "hard",
+      "classification": "closed-complete",
+      "poolSize": 12,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 3,
+        "4": 1,
+        "6": 2
+      },
+      "contentHash": "2a6a242d252220c8b197e7dbfbf97daf261a0294c2708635ce8dd3901b6dddfc"
+    },
+    {
+      "id": "q_dc_players",
+      "category": "Players",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 15,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 3
+      },
+      "contentHash": "d28d902bf57649ac9fdcfdbe337325ec4ed47433156e9ac1ffeda4e769148bd8"
+    },
+    {
+      "id": "q_eng_men_coaches",
+      "category": "Coaches",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 9,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 1,
+        "6": 2
+      },
+      "contentHash": "303b90754f09bfbfc17fbadd62cb6e1aecaa7a6bdb269b09adc4889c23d983b4"
+    },
+    {
+      "id": "q_eng_test_captains",
+      "category": "Players",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 16,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 4
+      },
+      "contentHash": "388767a5d0bd5ca85ff70421ed70232fa30db1d9afcbf513977bace1e05bf97d"
+    },
+    {
+      "id": "q_eng_wales_grounds",
+      "category": "Grounds",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 16,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 2,
+        "6": 8
+      },
+      "contentHash": "dfbf25c18227466304a14e7abf910afde1455267e4d0702b573bd94c17f49998"
+    },
+    {
+      "id": "q_eng_womens_legends",
+      "category": "Players",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 13,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 2,
+        "6": 3
+      },
+      "contentHash": "7988b285028f958410ff9a4c10e440708cace23f53a61d8f3fbce7d3cd82e654"
+    },
+    {
+      "id": "q_fast_bowlers_90mph",
+      "category": "Players",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 18,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 4,
+        "3": 4,
+        "4": 4,
+        "6": 3
+      },
+      "contentHash": "3a1487b26c61b5a445e4dfd8287a3663c06b95e2b2000a34a5b92f5d5a45e65e"
+    },
+    {
+      "id": "q_fast_bowlers_test_300",
+      "category": "Players",
+      "difficulty": "easy",
+      "classification": "closed-complete",
+      "poolSize": 32,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 8,
+        "3": 10,
+        "4": 7,
+        "6": 4
+      },
+      "contentHash": "2a7a341ead41581d12c9945c1b8616c00a54fdd0de396c8aae9a16576010c60e"
+    },
+    {
+      "id": "q_fastest_odi_hundreds",
+      "category": "Records & Tournaments",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 12,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 2,
+        "4": 3,
+        "6": 2
+      },
+      "contentHash": "1d738ef40fc6b86dea2d7b0a82508271766d4b022451ee35226dfac091487743"
+    },
+    {
+      "id": "q_fastest_test_centuries",
+      "category": "Records & Tournaments",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 13,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 2
+      },
+      "contentHash": "458dbff9a9770ff214d8a2929b8a316aa5aba35afab1a1789c684f1910a3332e"
+    },
+    {
+      "id": "q_full_member_teams",
+      "category": "Teams",
+      "difficulty": "easy",
+      "classification": "closed-complete",
+      "poolSize": 12,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 2,
+        "4": 2,
+        "6": 2
+      },
+      "contentHash": "426e9c794f6323ced968fb420c0286485d652d879141fc533162557f846e3d3a"
+    },
+    {
+      "id": "q_hundred_teams",
+      "category": "Teams",
+      "difficulty": "medium",
+      "classification": "closed-complete",
+      "poolSize": 8,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 2,
+        "3": 1,
+        "4": 1,
+        "6": 2
+      },
+      "contentHash": "ff83316bdea137a1a83cda9824773267b9cf2fbe605fc8d7630932a31fd009d3"
+    },
+    {
+      "id": "q_icc_cricketer_of_year",
+      "category": "Records & Tournaments",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 17,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 4,
+        "4": 4,
+        "6": 4
+      },
+      "contentHash": "70958e0f3d319b53c8c001a6e0233111d8d94b1e2a2e85408e1fae1561dbb59d"
+    },
+    {
+      "id": "q_icc_hall_of_fame",
+      "category": "Records & Tournaments",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 18,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 4,
+        "4": 4,
+        "6": 4
+      },
+      "contentHash": "cb00b3d9063e890cc2f4f1dfaf7067c7e6278adc06ad8ba27c354558176bd42d"
+    },
+    {
+      "id": "q_india_men_coaches",
+      "category": "Coaches",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 17,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 2,
+        "3": 3,
+        "4": 5,
+        "6": 4
+      },
+      "contentHash": "e78a56a0b1b5297dbd23ab986cb9faeff6f5f406621df997896b36a3b150eb0d"
+    },
+    {
+      "id": "q_india_test_venues",
+      "category": "Grounds",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 25,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 4,
+        "3": 3,
+        "4": 9,
+        "6": 7
+      },
+      "contentHash": "575ed5fb8e3418e97fda544f37255877133ff2fd295144823bf307291bf7211f"
+    },
+    {
+      "id": "q_indian_21c_test_venues",
+      "category": "Grounds",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 14,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 3
+      },
+      "contentHash": "cd8be2c634f79a7abddde7aae2f3cc1801a660fd98c43e8a69ea052d04b9e8b4"
+    },
+    {
+      "id": "q_indian_odi_t20_grounds",
+      "category": "Grounds",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 29,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 6,
+        "3": 8,
+        "4": 6,
+        "6": 6
+      },
+      "contentHash": "4dff4588a29417d1120ab296a16981242dd5042b08899097a45c17146f6da0ce"
+    },
+    {
+      "id": "q_indian_openers",
+      "category": "Players",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 18,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 3,
+        "4": 4,
+        "6": 5
+      },
+      "contentHash": "6b63e21ed2415e9583af40cafb6393866b13ff578e8d487d0eddfb3b9289b3c6"
+    },
+    {
+      "id": "q_indian_t20wc_2007",
+      "category": "Players",
+      "difficulty": "easy",
+      "classification": "closed-complete",
+      "poolSize": 15,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 4,
+        "6": 3
+      },
+      "contentHash": "71c75a73c11616690efe1bbc92bfcf51a7a44c11d1fb1e19e81526e72835bc17"
+    },
+    {
+      "id": "q_indian_t20wc_2024",
+      "category": "Players",
+      "difficulty": "easy",
+      "classification": "closed-complete",
+      "poolSize": 15,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 4,
+        "4": 2,
+        "6": 3
+      },
+      "contentHash": "b0a21e19d4abc8d9d166fa62a24ece29b1df7dcdbd2e6a197d31656473618192"
+    },
+    {
+      "id": "q_indian_test_captains",
+      "category": "Players",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 38,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 6,
+        "3": 6,
+        "4": 7,
+        "6": 16
+      },
+      "contentHash": "2d792ca1cb9c76cb2ca63790f811645dbb81e1d9415853fd1fffb20af279caf7"
+    },
+    {
+      "id": "q_indian_wc_squad_2011",
+      "category": "Players",
+      "difficulty": "easy",
+      "classification": "closed-complete",
+      "poolSize": 15,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 4,
+        "3": 3,
+        "4": 3,
+        "6": 2
+      },
+      "contentHash": "19e2a48f9130ba1d9f77924bda768fcd26c124be648d4388549aa69122b2df07"
+    },
+    {
+      "id": "q_indian_womens_stars",
+      "category": "Players",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 16,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 3,
+        "4": 4,
+        "6": 3
+      },
+      "contentHash": "e80e02619ec8d39da102bec361002ee97c2fb0d2cb0cde6373b29ad72ce550c0"
+    },
+    {
+      "id": "q_intl_coaches",
+      "category": "Coaches",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 35,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 4,
+        "3": 6,
+        "4": 12,
+        "6": 11
+      },
+      "contentHash": "1d036c11e0d329f7bace2c806ecf09504b7d446da25f3e824e7009413b42641f"
+    },
+    {
+      "id": "q_ipl_4000_runs",
+      "category": "Players",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 16,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 4,
+        "4": 4,
+        "6": 2
+      },
+      "contentHash": "78ca0a1cb3447884470c1d9274b7deaaa50705fb92a9c80739dfcf7e947f9eaa"
+    },
+    {
+      "id": "q_ipl_600_run_seasons",
+      "category": "Records & Tournaments",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 15,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 3
+      },
+      "contentHash": "3c6539cea7039819c252764e4b63cf95ecaa40123ed3859365db7b51b0c2dcdd"
+    },
+    {
+      "id": "q_ipl_captains",
+      "category": "Players",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 17,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 4,
+        "3": 4,
+        "4": 3,
+        "6": 3
+      },
+      "contentHash": "4c96891cefe476f5c6f22cf9d3ac1ae21dee11f68654058ed95776d08520900e"
+    },
+    {
+      "id": "q_ipl_champions_teams",
+      "category": "Records & Tournaments",
+      "difficulty": "easy",
+      "classification": "closed-complete",
+      "poolSize": 8,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 1,
+        "3": 1,
+        "4": 1,
+        "6": 2
+      },
+      "contentHash": "f1d0a5f902cad7a4560fb7c1a783c2f08c6d3ca388c55b2f3a6fc52c0ec635bd"
+    },
+    {
+      "id": "q_ipl_early_centurions",
+      "category": "Players",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 12,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 2,
+        "4": 3,
+        "6": 2
+      },
+      "contentHash": "97032d29d7a944b32e58ef2f9dfd56c281afb69924993a5eaae3132de8bed7e6"
+    },
+    {
+      "id": "q_ipl_final_losing_captains",
+      "category": "Records & Tournaments",
+      "difficulty": "hard",
+      "classification": "closed-complete",
+      "poolSize": 14,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 4,
+        "3": 3,
+        "4": 3,
+        "6": 2
+      },
+      "contentHash": "6ee6eb28e28a560e6089bc5c0979b4b1d95a4fdfa50977017a2bf676a1ac88a6"
+    },
+    {
+      "id": "q_ipl_final_motm",
+      "category": "Records & Tournaments",
+      "difficulty": "easy",
+      "classification": "closed-complete",
+      "poolSize": 18,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 3,
+        "4": 4,
+        "6": 5
+      },
+      "contentHash": "e06cdc009adec64225beb1b52a8fad0c909ec47a2a04b8471cbbfb77553bbf87"
+    },
+    {
+      "id": "q_ipl_final_venues",
+      "category": "Grounds",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 9,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 1,
+        "6": 2
+      },
+      "contentHash": "e8030faf6d41df3c8169334e42ed456c83611f450bd78d5c96895f35ab360287"
+    },
+    {
+      "id": "q_ipl_finalists",
+      "category": "Records & Tournaments",
+      "difficulty": "easy",
+      "classification": "closed-complete",
+      "poolSize": 11,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 2,
+        "3": 2,
+        "4": 2,
+        "6": 2
+      },
+      "contentHash": "641525b1fb0588a56ac2dc090619b35c8ac93c190c6133d16ea6fc3cef34fda1"
+    },
+    {
+      "id": "q_ipl_five_wicket_hauls",
+      "category": "Records & Tournaments",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 16,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 4,
+        "6": 4
+      },
+      "contentHash": "84df3779a8d575013de78816f0ff959158600787d3e9a44d806aec115b6c342d"
+    },
+    {
+      "id": "q_ipl_franchises",
+      "category": "Teams",
+      "difficulty": "easy",
+      "classification": "closed-complete",
+      "poolSize": 15,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 4,
+        "3": 4,
+        "4": 2,
+        "6": 2
+      },
+      "contentHash": "0b3d13eb86a92552d0b715f80274caeba7e46e7c2c8047bdd277e12ecb75408b"
+    },
+    {
+      "id": "q_ipl_hat_trick",
+      "category": "Records & Tournaments",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 19,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 4,
+        "4": 4,
+        "6": 5
+      },
+      "contentHash": "ee38dd337ae3b9ebc2e82a0ba9d450e76ff31c5701a7e3a5e22f847086a6dd6e"
+    },
+    {
+      "id": "q_ipl_head_coaches",
+      "category": "Coaches",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 26,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 5,
+        "4": 7,
+        "6": 8
+      },
+      "contentHash": "28bbcaff413a3a1c7043615724a425e8f66a3e2d681083438626aebd28530889"
+    },
+    {
+      "id": "q_ipl_home_grounds",
+      "category": "Grounds",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 22,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 3,
+        "4": 6,
+        "6": 7
+      },
+      "contentHash": "eb307ea343b7cac2b4beaf2b61d7b15422f6146814937883b38dff10752dc399"
+    },
+    {
+      "id": "q_ipl_multiple_centuries",
+      "category": "Records & Tournaments",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 18,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 4,
+        "4": 4,
+        "6": 4
+      },
+      "contentHash": "cd63c6389ad0c0e22729ddb6355fb4a1febda9a57824c6c60ac89384fdc01674"
+    },
+    {
+      "id": "q_ipl_mvp_winners",
+      "category": "Players",
+      "difficulty": "hard",
+      "classification": "closed-complete",
+      "poolSize": 15,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 4,
+        "3": 3,
+        "4": 4,
+        "6": 2
+      },
+      "contentHash": "2f627de5ccdacd578338c3a1b780770452a2b37e988ba3010bc29ff2672428eb"
+    },
+    {
+      "id": "q_ipl_orange_cap",
+      "category": "Records & Tournaments",
+      "difficulty": "easy",
+      "classification": "closed-complete",
+      "poolSize": 15,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 4,
+        "4": 3,
+        "6": 2
+      },
+      "contentHash": "ea721bea60eb8ef7dda6c0addb2dc2e5b25d57000308de527832ced2b7ce2e21"
+    },
+    {
+      "id": "q_ipl_purple_cap",
+      "category": "Records & Tournaments",
+      "difficulty": "easy",
+      "classification": "closed-complete",
+      "poolSize": 15,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 4,
+        "6": 3
+      },
+      "contentHash": "fd861bed18f31d1197801e47e67b9c99486cf10ce3d7e3a2b0b4ada82400d96d"
+    },
+    {
+      "id": "q_ipl_spinners",
+      "category": "Players",
+      "difficulty": "easy",
+      "classification": "closed-complete",
+      "poolSize": 30,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 6,
+        "4": 13,
+        "6": 5
+      },
+      "contentHash": "cb2f78decdb851d60bdbe4615fea109590dcd50b3d8020e202881a9caebf36d0"
+    },
+    {
+      "id": "q_ipl_teams_never_won",
+      "category": "Teams",
+      "difficulty": "medium",
+      "classification": "closed-complete",
+      "poolSize": 7,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 1,
+        "3": 1,
+        "4": 1,
+        "6": 2
+      },
+      "contentHash": "d42ea00a232de70983a81e9f7d4668f94b2341233159fb6af177a594fd67a986"
+    },
+    {
+      "id": "q_ipl_teams_with_trophy_or_city",
+      "category": "Teams",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 9,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 2,
+        "3": 1,
+        "4": 1,
+        "6": 2
+      },
+      "contentHash": "80ef278bfcdf4c83c42f317f8c6a28d50b6a786e49dcb6d5b0fa68d68c568fc3"
+    },
+    {
+      "id": "q_ipl_title_winning_coaches",
+      "category": "Coaches",
+      "difficulty": "hard",
+      "classification": "closed-complete",
+      "poolSize": 11,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 2,
+        "4": 2,
+        "6": 2
+      },
+      "contentHash": "ccdb0fe4ed63b76683fe07385098a19dd0aef4e89d14486e016a2793c7fe24d4"
+    },
+    {
+      "id": "q_ireland_zim_na_grounds",
+      "category": "Grounds",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 9,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 1,
+        "6": 2
+      },
+      "contentHash": "83d64a129ad23134f70cb02d7483278f7c0f76e536804703465aa0707097661c"
+    },
+    {
+      "id": "q_kkr_players",
+      "category": "Players",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 27,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 5,
+        "3": 6,
+        "4": 6,
+        "6": 7
+      },
+      "contentHash": "427f11dd0df980e76607f1fd8dd004b97ae2a1a4a28dfa9fb32f742b9e6b979d"
+    },
+    {
+      "id": "q_knighted_cricketers",
+      "category": "Players",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 16,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 5
+      },
+      "contentHash": "20f7dd9049f5885d43d78fc4760fac62eced676d6258978021cb789fd91d7ff2"
+    },
+    {
+      "id": "q_left_arm_fast_bowlers",
+      "category": "Players",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 17,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 3,
+        "4": 4,
+        "6": 4
+      },
+      "contentHash": "29b46e3c0b4b76b79a129f5a4b464d47e72b2d83b1eb36f11383eab34b250a49"
+    },
+    {
+      "id": "q_left_arm_orthodox",
+      "category": "Players",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 18,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 3,
+        "4": 4,
+        "6": 5
+      },
+      "contentHash": "0bf7c7e3a1beeba526f900f3130baf8fb1b5d4e8996c0e5a35dadbc7d50261a2"
+    },
+    {
+      "id": "q_left_arm_wrist_spin",
+      "category": "Players",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 15,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 1,
+        "3": 2,
+        "4": 4,
+        "6": 6
+      },
+      "contentHash": "c369ae10a0cf735a0b0b0b87fd057c260827ee64539de85bf203b6c2ca1da7f4"
+    },
+    {
+      "id": "q_left_handed_openers",
+      "category": "Players",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 18,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 4,
+        "3": 4,
+        "4": 3,
+        "6": 4
+      },
+      "contentHash": "ebd8b7c07385c66644621410bf38598c6789e4ed79f527a0b5ccb86237d14b27"
+    },
+    {
+      "id": "q_leg_spinners",
+      "category": "Players",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 21,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 4,
+        "4": 5,
+        "6": 6
+      },
+      "contentHash": "a881509345f2ed60451a78526b88732677f3ffec25df09049700599f2d3069a8"
+    },
+    {
+      "id": "q_lords_honours_board",
+      "category": "Records & Tournaments",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 17,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 4,
+        "4": 4,
+        "6": 4
+      },
+      "contentHash": "9e4387ff4dd58763f1dcdddd0dcd07fd2473bd74ed681ab2f4050b8662d3da76"
+    },
+    {
+      "id": "q_mcg_boxing_day_honours",
+      "category": "Records & Tournaments",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 16,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 4,
+        "4": 3,
+        "6": 4
+      },
+      "contentHash": "21beba61795f16ac510b323e4ee28e6e800e52a81acf34dd0c1d6c20960572f3"
+    },
+    {
+      "id": "q_mens_t20_wc_2024_teams",
+      "category": "Teams",
+      "difficulty": "easy",
+      "classification": "closed-complete",
+      "poolSize": 20,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 4,
+        "3": 5,
+        "4": 4,
+        "6": 4
+      },
+      "contentHash": "8ce9f93766aab69aa5924dc674cfb4fbc349b39524b10f01233c6dcb1212899e"
+    },
+    {
+      "id": "q_mi_players",
+      "category": "Players",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 17,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 4,
+        "3": 4,
+        "4": 3,
+        "6": 3
+      },
+      "contentHash": "e98d5fd7549e47b2bb62cb5f850c368021fbf618b999da2a0ff2975148d9e294"
+    },
+    {
+      "id": "q_modern_wicketkeepers",
+      "category": "Players",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 15,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 3
+      },
+      "contentHash": "d3842c85e6cb22a2d596ad69670457b7445fa05efa560c6fe4d066ad1368d6ae"
+    },
+    {
+      "id": "q_multi_national_head_coaches",
+      "category": "Coaches",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 15,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 4,
+        "6": 5
+      },
+      "contentHash": "b26ef41f6c97ba9a9c4c62a36c0f5bcbfd763c7d8c25c58f5d2761c3060e7663"
+    },
+    {
+      "id": "q_neutral_test_venues",
+      "category": "Grounds",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 10,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 2,
+        "6": 2
+      },
+      "contentHash": "834ba10b323cf04b76a3486272247b1592642f67a31c09f59e4da677d28409ad"
+    },
+    {
+      "id": "q_no1_test_batters",
+      "category": "Players",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 16,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 3,
+        "4": 4,
+        "6": 3
+      },
+      "contentHash": "b9e87da32d6b52c67f40ea38354d1e05c979d5560a9f60b8817f03358f0133c9"
+    },
+    {
+      "id": "q_no1_test_bowlers",
+      "category": "Players",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 15,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 3
+      },
+      "contentHash": "22a4247226ee454e2f5e892ee0dce4b36bb685fbac91630b230e2a3efab63ff0"
+    },
+    {
+      "id": "q_non_big3_300_test_wickets",
+      "category": "Players",
+      "difficulty": "hard",
+      "classification": "closed-complete",
+      "poolSize": 21,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 4,
+        "3": 4,
+        "4": 5,
+        "6": 6
+      },
+      "contentHash": "6f22c36d91b13747aead67796c540e696a6e7dcc17a47c36ec59992528e6006b"
+    },
+    {
+      "id": "q_non_test_2024_t20_wc",
+      "category": "Teams",
+      "difficulty": "hard",
+      "classification": "closed-complete",
+      "poolSize": 9,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 2,
+        "3": 1,
+        "4": 2,
+        "6": 2
+      },
+      "contentHash": "b8d3a83bf07385bac7f05398108f2d2267160dc97438e9fa2efb34c51c44c3b5"
+    },
+    {
+      "id": "q_nz_sl_pak_ban_grounds",
+      "category": "Grounds",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 22,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 4,
+        "3": 4,
+        "4": 5,
+        "6": 6
+      },
+      "contentHash": "f3bd0e3c73a2aa59272a60a14d874b6e4442fa2e3fc09d868825a76a2b212e11"
+    },
+    {
+      "id": "q_nz_test_captains",
+      "category": "Players",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 12,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 2,
+        "4": 2,
+        "6": 3
+      },
+      "contentHash": "b8a734a88236244b189d941682633ae7bec1d5af54f69cf299dcd6926d576f62"
+    },
+    {
+      "id": "q_odi_10k",
+      "category": "Players",
+      "difficulty": "easy",
+      "classification": "closed-complete",
+      "poolSize": 15,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 4,
+        "3": 4,
+        "4": 2,
+        "6": 2
+      },
+      "contentHash": "9a758d744f37692772dd7911b31a3c4f878170131a34e0b32699fd7fd78e5014"
+    },
+    {
+      "id": "q_odi_200",
+      "category": "Records & Tournaments",
+      "difficulty": "easy",
+      "classification": "closed-complete",
+      "poolSize": 13,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 2,
+        "3": 4,
+        "4": 2,
+        "6": 3
+      },
+      "contentHash": "cc3fbae674aa808e44e1d86afeb5cc8f5c43791abc65269ddeda56488f9360df"
+    },
+    {
+      "id": "q_odi_400_plus_grounds",
+      "category": "Grounds",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 17,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 5,
+        "6": 4
+      },
+      "contentHash": "7eacc8c25815d9e04870985d772f19014135ec5b8b49468fbe45488f238822a9"
+    },
+    {
+      "id": "q_odi_6_wicket_hauls",
+      "category": "Records & Tournaments",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 15,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 4,
+        "6": 3
+      },
+      "contentHash": "23b1b4185e4bf31bac014027ffafa3e2b893b6287d4799b4e6dd30089051db72"
+    },
+    {
+      "id": "q_odi_double_century_grounds",
+      "category": "Grounds",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 13,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 2,
+        "4": 3,
+        "6": 3
+      },
+      "contentHash": "dec8b822e71fc6def7fec4fa7d7c23d471e8438766c2fe72fa8e496bffe12475"
+    },
+    {
+      "id": "q_odi_hat_tricks",
+      "category": "Records & Tournaments",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 16,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 4,
+        "6": 4
+      },
+      "contentHash": "e06269b46bcd244ae0b23a413a3bc41fa18f5bef342bc8c7fde5c4b237078e73"
+    },
+    {
+      "id": "q_odi_wc_centuries_3_plus",
+      "category": "Records & Tournaments",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 18,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 4,
+        "4": 4,
+        "6": 4
+      },
+      "contentHash": "2cb33852425a3e4e3a1a9462a5e79137c9e6bec35ae4ce30b3c93b8729f85962"
+    },
+    {
+      "id": "q_odi_wc_final_motm",
+      "category": "Records & Tournaments",
+      "difficulty": "easy",
+      "classification": "closed-complete",
+      "poolSize": 22,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 4,
+        "4": 6,
+        "6": 7
+      },
+      "contentHash": "69183106e03e551d6ac0035c23a4fae29f488c639d405d45cbc14882e5be1721"
+    },
+    {
+      "id": "q_odi_wc_winning_nations",
+      "category": "Records & Tournaments",
+      "difficulty": "easy",
+      "classification": "closed-complete",
+      "poolSize": 7,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 1,
+        "3": 1,
+        "4": 1,
+        "6": 2
+      },
+      "contentHash": "3991e4f596715146d36d39f8aed91f93ca7fbf4e7976599b6a328dd90e4e7a13"
+    },
+    {
+      "id": "q_off_spinners",
+      "category": "Players",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 17,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 3,
+        "4": 4,
+        "6": 4
+      },
+      "contentHash": "c98615a92bcfd124e57de09490feb70355ea252420b0fb083b9ef85572271bb3"
+    },
+    {
+      "id": "q_pak_men_coaches",
+      "category": "Coaches",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 13,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 2,
+        "4": 2,
+        "6": 4
+      },
+      "contentHash": "e277fcfcf6b1a3b300d79d687278778fe697803086b05354eccf00028e5a03a9"
+    },
+    {
+      "id": "q_pak_test_captains",
+      "category": "Players",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 15,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 3
+      },
+      "contentHash": "388c3408b147bb019e4a55c712d000ba417b7b74a2c847ccaad9d959066b81cc"
+    },
+    {
+      "id": "q_pak_uae_grounds",
+      "category": "Grounds",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 10,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 2,
+        "4": 1,
+        "6": 2
+      },
+      "contentHash": "d4759b17dee192c79fc743ba0c0446d1a818dfd9e53f3ef1a48df7ee8a368fa8"
+    },
+    {
+      "id": "q_pbks_players",
+      "category": "Players",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 15,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 3
+      },
+      "contentHash": "b4e7ba0ed2a033ff341b7c1419a9884180d36996d6a5d030f0f2dd38507b3bfc"
+    },
+    {
+      "id": "q_pink_ball_test_venues",
+      "category": "Grounds",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 14,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 3
+      },
+      "contentHash": "db70d83c6f7c2a6f496b78e3e270b7c89873a517aabfb52cfefcb7f12bb49a3f"
+    },
+    {
+      "id": "q_psl_captains",
+      "category": "Players",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 14,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 3
+      },
+      "contentHash": "147f4c4371e49427cdcbf4f789702e23681a69978e1ccebcd2a3a9b5a902401e"
+    },
+    {
+      "id": "q_psl_cpl_champions",
+      "category": "Teams",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 12,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 3,
+        "6": 3
+      },
+      "contentHash": "1a434996296a2017622fea81b9bc50d2bb938752b2c1fc68a0f95008680f9716"
+    },
+    {
+      "id": "q_psl_sa20_teams",
+      "category": "Teams",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 12,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 2,
+        "3": 3,
+        "4": 2,
+        "6": 3
+      },
+      "contentHash": "ca45645983aa2d9765cec5c8b8ee74b59dc7a16d4fd08044b5649fb939389247"
+    },
+    {
+      "id": "q_rcb_players",
+      "category": "Players",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 17,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 4,
+        "3": 4,
+        "4": 3,
+        "6": 3
+      },
+      "contentHash": "da817e0024224672f16a3e7ef7761cf293ddea4eec1c240c856f39560bbacf0a"
+    },
+    {
+      "id": "q_rr_players",
+      "category": "Players",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 16,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 4,
+        "4": 3,
+        "6": 3
+      },
+      "contentHash": "fd3f6493662d16cf0431dd9c7bde3d3d6c703d4a8f1a2442a9525eb41e1abc01"
+    },
+    {
+      "id": "q_sa_test_captains",
+      "category": "Players",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 13,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 2,
+        "6": 3
+      },
+      "contentHash": "42ba7c65668f1568925e0ab9f754c78d867693d7cf9bfe3ee8cde54ea1519cc4"
+    },
+    {
+      "id": "q_sa_zim_afg_coaches",
+      "category": "Coaches",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 14,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 2,
+        "3": 3,
+        "4": 3,
+        "6": 4
+      },
+      "contentHash": "8f4dab40a87688b1bd3263e7390f0b72c78004fd0ae14723cdb2b078171cd4cf"
+    },
+    {
+      "id": "q_six_sixes",
+      "category": "Records & Tournaments",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 14,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 4,
+        "6": 4
+      },
+      "contentHash": "94488e1beba294c1a62a7d2353e29eeb6b93552eaa1f0a203d44aec4f712d4c6"
+    },
+    {
+      "id": "q_sl_ban_wi_nz_coaches",
+      "category": "Coaches",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 15,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 4
+      },
+      "contentHash": "bb4f8ee91ac9278f5b11b5fb324733a8f24a305187539412b93e246e7f20b972"
+    },
+    {
+      "id": "q_sl_test_captains",
+      "category": "Players",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 11,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 2,
+        "4": 2,
+        "6": 2
+      },
+      "contentHash": "6e6daa469dfb692cf6be9c4ac2cd446ab03185342952e6f4b131dbd93263ce5f"
+    },
+    {
+      "id": "q_south_africa_grounds",
+      "category": "Grounds",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 10,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 2,
+        "6": 2
+      },
+      "contentHash": "01eeeccb4e0434193e5aab044993a0893c9fbf1c90b6c57ba9721df7e3e9ec47"
+    },
+    {
+      "id": "q_srh_players",
+      "category": "Players",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 16,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 4,
+        "4": 3,
+        "6": 3
+      },
+      "contentHash": "395cc00fc327b0b87ebdf0a24997fb7c36f22d0cce241123cf29f045b795ba17"
+    },
+    {
+      "id": "q_sri_lanka_bangladesh_grounds",
+      "category": "Grounds",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 12,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 2,
+        "3": 2,
+        "4": 2,
+        "6": 3
+      },
+      "contentHash": "8fcd8b44c01f4b79ca13bfc102bb8580ddd2f6487c6b87cc2bd787de17934fe1"
+    },
+    {
+      "id": "q_sub_17_ball_t20_fifties",
+      "category": "Records & Tournaments",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 15,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 3
+      },
+      "contentHash": "b28d259dfcab846164f9d6d2e12f0935d67b0a785264bfee8ba3c569f18c3f2f"
+    },
+    {
+      "id": "q_t20_wc_2021_2022_teams",
+      "category": "Teams",
+      "difficulty": "easy",
+      "classification": "closed-complete",
+      "poolSize": 8,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 2,
+        "3": 1,
+        "4": 1,
+        "6": 2
+      },
+      "contentHash": "11a832b078df6439b7f38f27f3252f25b26c4ac06cb6ecc8f6ca95886889aa5c"
+    },
+    {
+      "id": "q_t20_wc_final_grounds",
+      "category": "Grounds",
+      "difficulty": "easy",
+      "classification": "closed-complete",
+      "poolSize": 11,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 1,
+        "4": 2,
+        "6": 2
+      },
+      "contentHash": "446a69c018c1ea34aab9ac7307c6511e54af5fd84289252b24506f99b39ba194"
+    },
+    {
+      "id": "q_t20_wc_final_motm",
+      "category": "Records & Tournaments",
+      "difficulty": "easy",
+      "classification": "closed-complete",
+      "poolSize": 18,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 4,
+        "3": 3,
+        "4": 3,
+        "6": 6
+      },
+      "contentHash": "dc4dbfaf48d0583a5c7c2abfa84036d57241dafe41caefe7906f402f88a279ba"
+    },
+    {
+      "id": "q_t20_wc_winning_nations",
+      "category": "Records & Tournaments",
+      "difficulty": "easy",
+      "classification": "closed-complete",
+      "poolSize": 7,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 1,
+        "3": 1,
+        "4": 1,
+        "6": 2
+      },
+      "contentHash": "39a1bd7a679c593f4226f5c4a632f279e1e31ed6f4c1eedbc69a3fea30c1fcfd"
+    },
+    {
+      "id": "q_t20i_5_wicket_hauls",
+      "category": "Records & Tournaments",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 15,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 4
+      },
+      "contentHash": "de057241c836da1bdca9a9f5da3c2ffb1ae2fee9994904ff40e68780f37800dd"
+    },
+    {
+      "id": "q_t20i_centurions",
+      "category": "Players",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 15,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 3
+      },
+      "contentHash": "52b2da951b1a13576ca556d68db712f1b60c0eb480a5bdae0e38d43330a4ab9f"
+    },
+    {
+      "id": "q_t20i_hat_tricks",
+      "category": "Records & Tournaments",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 14,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 3
+      },
+      "contentHash": "a3d3022d8b48459e68115eb16eb7d915acda85b5ae18d305d14d5386bcf96510"
+    },
+    {
+      "id": "q_test_10_match_spinners",
+      "category": "Players",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 16,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 4
+      },
+      "contentHash": "9035657b8bf55b3005f23a7238fea2da90cd67ebc3f7c1ee7bcdc83a19dbc772"
+    },
+    {
+      "id": "q_test_100_on_debut",
+      "category": "Records & Tournaments",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 17,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 5,
+        "6": 4
+      },
+      "contentHash": "f8f9217717a859bfe978e75ccf014f037dea4f9c7f15bd7223eba67cea480329"
+    },
+    {
+      "id": "q_test_10k",
+      "category": "Players",
+      "difficulty": "medium",
+      "classification": "closed-complete",
+      "poolSize": 15,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 4,
+        "3": 4,
+        "4": 2,
+        "6": 2
+      },
+      "contentHash": "92c45b82a136c08a1e79fded9b183f9619756a2611a46a0b2a457328238591ed"
+    },
+    {
+      "id": "q_test_15_wickets_match",
+      "category": "Records & Tournaments",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 13,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 2,
+        "4": 3,
+        "6": 3
+      },
+      "contentHash": "ae660c9aec131f885b09c35df94d55f99e0629088833eb23162280b1910a2fff"
+    },
+    {
+      "id": "q_test_250_as_captain",
+      "category": "Players",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 14,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 3
+      },
+      "contentHash": "c4a8b0df6858b637956a1e549d45f8e7c898a5f6928b2377b58c44018f945e9f"
+    },
+    {
+      "id": "q_test_300",
+      "category": "Players",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 28,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 4,
+        "3": 5,
+        "4": 9,
+        "6": 7
+      },
+      "contentHash": "65a71a47da067cfb0fe398fa165e0f45a18cf0c1858eb7ce6d87c616dd589ba6"
+    },
+    {
+      "id": "q_test_4th_innings_centuries",
+      "category": "Records & Tournaments",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 15,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 4
+      },
+      "contentHash": "24e93c4d60fe9211c4f32a707e64ad71dd690881ddc0677b4f8516174328e6fa"
+    },
+    {
+      "id": "q_test_50_avg_5000_runs",
+      "category": "Players",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 20,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 4,
+        "3": 4,
+        "4": 4,
+        "6": 5
+      },
+      "contentHash": "2049c761b072ced3865667a9780081d0a9f1e57caf2926da90e2d66f8d24d86c"
+    },
+    {
+      "id": "q_test_9_wickets_innings",
+      "category": "Records & Tournaments",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 17,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 4,
+        "4": 4,
+        "6": 4
+      },
+      "contentHash": "9e057c427e3812e4be643ccdf049cea77a6686e66a1f2842372bc10504134c5c"
+    },
+    {
+      "id": "q_test_double_centurions",
+      "category": "Players",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 17,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 4,
+        "4": 4,
+        "6": 3
+      },
+      "contentHash": "aa71dac3dea234ef5dfb37eeeca945db24a3cba16c6e5afc6200a29cbafd8274"
+    },
+    {
+      "id": "q_test_five_for_debut",
+      "category": "Players",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 16,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 4,
+        "6": 4
+      },
+      "contentHash": "4663122bc27dddd41410c93bda931283d6d64aa7c6da4cf225b98742ff484f0e"
+    },
+    {
+      "id": "q_test_grounds_named_after_people",
+      "category": "Grounds",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 16,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 4,
+        "6": 4
+      },
+      "contentHash": "4c44a91311d273f21a4ca574953f0b98a03aa83a058a2f26b45197455b36838a"
+    },
+    {
+      "id": "q_test_hat_trick",
+      "category": "Records & Tournaments",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 31,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 7,
+        "4": 9,
+        "6": 9
+      },
+      "contentHash": "0276c20bd4ede0c8af73340557de9519e0d46e592550f2d395a7f36c9ef03f4f"
+    },
+    {
+      "id": "q_test_triple_century_grounds",
+      "category": "Grounds",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 15,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 4,
+        "6": 3
+      },
+      "contentHash": "f2c361d2deff8184d99f444e4472f08c32084b8970c0ee7f9004650bfd6da26f"
+    },
+    {
+      "id": "q_test_twin_centuries",
+      "category": "Records & Tournaments",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 19,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 4,
+        "4": 3,
+        "6": 6
+      },
+      "contentHash": "4c3015db31706587411669280d7d49a1dda418a481e97adb6024a145b2253db2"
+    },
+    {
+      "id": "q_test_venues_outside_big3",
+      "category": "Grounds",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 14,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 3
+      },
+      "contentHash": "d20d9953e15e1b2c289ecc281ff0a9cd5479da6cac2b786cca68269e3ee091c6"
+    },
+    {
+      "id": "q_test_wk_150_plus",
+      "category": "Players",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 14,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 3
+      },
+      "contentHash": "6b31f4d9102cb9d5a7b5a7f8685dcec45c84fe20de6ac0937761a0ae3f69cb1c"
+    },
+    {
+      "id": "q_two_countries_intl",
+      "category": "Players",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 13,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 2
+      },
+      "contentHash": "15ade27d4680ba36e31e81799e4e4866307d776595bd9ad9dc1bdf28017db9ff"
+    },
+    {
+      "id": "q_wc_30_wickets",
+      "category": "Records & Tournaments",
+      "difficulty": "easy",
+      "classification": "closed-complete",
+      "poolSize": 31,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 4,
+        "3": 6,
+        "4": 11,
+        "6": 8
+      },
+      "contentHash": "4df92acd598f60633d400a4062f1401245c397db479b18d247e7d5532beb4131"
+    },
+    {
+      "id": "q_wc_5_wicket_hauls",
+      "category": "Records & Tournaments",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 16,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 4,
+        "4": 4,
+        "6": 3
+      },
+      "contentHash": "7acb09e66684fc68fdfb90b011bfd5039beea9a0f67e15746aecde882658d7f4"
+    },
+    {
+      "id": "q_wc_captains",
+      "category": "Records & Tournaments",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 30,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 4,
+        "2": 5,
+        "3": 5,
+        "4": 7,
+        "6": 9
+      },
+      "contentHash": "163645bb76fd98e5957c4f3fcf3000fb38084f78b3cb7d4a2d4c635f696fca90"
+    },
+    {
+      "id": "q_wc_final_grounds_odi",
+      "category": "Grounds",
+      "difficulty": "easy",
+      "classification": "closed-complete",
+      "poolSize": 16,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 5
+      },
+      "contentHash": "2775af7a519802d042e691ff2c316fb589901bad45c032c791ceb109880251f7"
+    },
+    {
+      "id": "q_wc_hat_tricks_all",
+      "category": "Records & Tournaments",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 13,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 2
+      },
+      "contentHash": "eb39fe0c2a58bb3d39cc897538668fd5ead4378e2fc3cef28933bb962a9d1558"
+    },
+    {
+      "id": "q_wc_player_of_tournament",
+      "category": "Records & Tournaments",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 25,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 4,
+        "2": 6,
+        "3": 5,
+        "4": 5,
+        "6": 5
+      },
+      "contentHash": "265a700249995d97e3d735827f9cc144b95fc8eec2c4fc40534176538f31cc81"
+    },
+    {
+      "id": "q_wc_winning_coaches",
+      "category": "Coaches",
+      "difficulty": "easy",
+      "classification": "closed-complete",
+      "poolSize": 32,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 4,
+        "4": 8,
+        "6": 14
+      },
+      "contentHash": "0c5b7a63ca2e1e5906e89600109d79f2caf6f4aa736f6cbda07faa3414e91847"
+    },
+    {
+      "id": "q_west_indies_grounds",
+      "category": "Grounds",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 10,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 2,
+        "6": 2
+      },
+      "contentHash": "64bcbca9fd62384b99910bd47c1c3257053ed138f83ed0b462371c6eab1f13b2"
+    },
+    {
+      "id": "q_wi_test_captains",
+      "category": "Players",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 15,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 4
+      },
+      "contentHash": "87c2446e9537baaf7bd14ab36579d96c16f89dea70ced6d7ef4556074027d6c6"
+    },
+    {
+      "id": "q_wk_captains",
+      "category": "Players",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 31,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 4,
+        "3": 7,
+        "4": 9,
+        "6": 8
+      },
+      "contentHash": "f5fad0fefd832352de9e73d0459854a5212d4aeb876dc28770aa940077f4484b"
+    },
+    {
+      "id": "q_women_wc_winning_captains",
+      "category": "Records & Tournaments",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 13,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 2,
+        "3": 3,
+        "4": 2,
+        "6": 3
+      },
+      "contentHash": "0b3972cb7a606ec976d4a9a1972a5278419ab7b46185a22ad539039f00acb9c3"
+    },
+    {
+      "id": "q_womens_national_coaches",
+      "category": "Coaches",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 17,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 2,
+        "3": 3,
+        "4": 4,
+        "6": 6
+      },
+      "contentHash": "722d5d786ea0b88cbeedf06d66d866afa0df870146fcdd46951675eefc2c63ad"
+    },
+    {
+      "id": "q_womens_odi_100_wickets",
+      "category": "Players",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 15,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 4
+      },
+      "contentHash": "9ef38882edad32df80945dd503b7e3d7378b79a1dcc21ab8e078474104a9f810"
+    },
+    {
+      "id": "q_womens_odi_3000_runs",
+      "category": "Players",
+      "difficulty": "medium",
+      "classification": "open-curated",
+      "poolSize": 18,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 3,
+        "3": 4,
+        "4": 3,
+        "6": 5
+      },
+      "contentHash": "104bd101a5431a0404d3c5ab39c44ab8befe752f4b6dfad44bf565f8e28ca9d3"
+    },
+    {
+      "id": "q_womens_odi_wc_2022_teams",
+      "category": "Teams",
+      "difficulty": "hard",
+      "classification": "closed-complete",
+      "poolSize": 8,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 2,
+        "3": 1,
+        "4": 1,
+        "6": 2
+      },
+      "contentHash": "63ec7b0d66120b6253d772dbd7063ddc52369d96a0dbd3351346d911ac6f1f11"
+    },
+    {
+      "id": "q_womens_t20_wc_2024_teams",
+      "category": "Teams",
+      "difficulty": "hard",
+      "classification": "closed-complete",
+      "poolSize": 10,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 2,
+        "6": 2
+      },
+      "contentHash": "2a3929e659cf1d3cca86f9fc8d3cac71f073e4af884bf4707ee95f70fb1be412"
+    },
+    {
+      "id": "q_world_cup_final_centurions",
+      "category": "Players",
+      "difficulty": "easy",
+      "classification": "open-curated",
+      "poolSize": 17,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 3,
+        "2": 4,
+        "3": 4,
+        "4": 3,
+        "6": 3
+      },
+      "contentHash": "a189aaec6f4d5792a8716f748ff4e515216d3dec5d8d262a1c63834ed04f3a13"
+    },
+    {
+      "id": "q_wpl_bbl_psl_coaches",
+      "category": "Coaches",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 16,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 5
+      },
+      "contentHash": "0cbac14e61422d4f057a2514c091ed94586f68fa902e5ea0edffad3b72139cc2"
+    },
+    {
+      "id": "q_wpl_finalists_players",
+      "category": "Records & Tournaments",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 14,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 3
+      },
+      "contentHash": "0f3464e79e1b459bdaffefce7ba4f08a487a02478033ac78459d0720689318b3"
+    },
+    {
+      "id": "q_wpl_wbbl_captains",
+      "category": "Players",
+      "difficulty": "hard",
+      "classification": "open-curated",
+      "poolSize": 14,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 3,
+        "3": 3,
+        "4": 3,
+        "6": 3
+      },
+      "contentHash": "56652dbc35191d8666289ca4a576e57564e3ff7aadf3cf51c5f64c264b4c0ca1"
+    },
+    {
+      "id": "q_wtc_nations",
+      "category": "Teams",
+      "difficulty": "medium",
+      "classification": "closed-complete",
+      "poolSize": 9,
+      "verifiedThrough": "2026-12",
+      "tierHistogram": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 1,
+        "6": 2
+      },
+      "contentHash": "5c6ca9c850e76bdfcef96c8848a51d7395a1ee5910b34a4d534ac2bf0ed016ff"
+    }
+  ]
+}

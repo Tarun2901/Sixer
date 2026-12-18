@@ -71,6 +71,12 @@ export interface WasmGameEngine {
   restoreDailyOver(year: number, month: number, day: number, savedResultsJson: string): boolean;
   startEndlessNets(randomSeed: number, difficulty: string): void;
   startEndlessNetsFiltered(randomSeed: number, difficulty: string, categoryFilter: string): void;
+  restoreEndlessOver(
+    randomSeed: number,
+    difficulty: string,
+    categoryFilter: string,
+    savedResultsJson: string
+  ): boolean;
   submitAnswer(rawInput: string): WasmSubmissionResult;
   recordTimeout(): WasmSubmissionResult;
   recordSkip(): WasmSubmissionResult;
