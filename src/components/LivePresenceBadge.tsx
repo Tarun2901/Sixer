@@ -25,13 +25,20 @@ export const LivePresenceBadge: React.FC<LivePresenceBadgeProps> = ({
 
   useEffect(() => {
     if (!LIVE_PRESENCE_ENABLED) return undefined;
-    const ctrl = startLivePresence({
-      initialMode: mode,
-      onUpdate: setSnapshot,
-    });
-    controllerRef.current = ctrl;
+    let disposed = false;
+    // Defer Realtime presence socket/vendor chunk until after initial paint & Wasm startup
+    const timerId = window.setTimeout(() => {
+      if (disposed) return;
+      const ctrl = startLivePresence({
+        initialMode: mode,
+        onUpdate: setSnapshot,
+      });
+      controllerRef.current = ctrl;
+    }, 2200);
     return () => {
-      ctrl.dispose();
+      disposed = true;
+      window.clearTimeout(timerId);
+      controllerRef.current?.dispose();
       controllerRef.current = null;
     };
     // Mount once; mode updates go through controllerRef.setMode

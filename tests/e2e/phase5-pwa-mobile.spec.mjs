@@ -864,8 +864,8 @@ test.describe('Phase 5: Two-Client Party E2E & XSS-Safe Leaderboard', () => {
 
     // Open Collectible Album from settled card & verify persistence + Share button
     await revealDialog.getByRole('button', { name: /^Album$/i }).click();
-    const albumDialog = page.getByRole('dialog');
-    await expect(albumDialog).toContainText('Player Card Album');
+    const albumDialog = page.getByRole('dialog', { name: /Player Card Album/i });
+    await expect(albumDialog).toBeVisible();
     await expect(albumDialog).toContainText('1 collectible card earned');
     await albumDialog.getByRole('button', { name: /The Master Blaster/i }).click();
     await expect(albumDialog.getByRole('button', { name: /Share Card PNG/i })).toBeVisible();
