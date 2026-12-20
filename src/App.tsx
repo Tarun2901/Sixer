@@ -12,6 +12,10 @@ import {
 } from './engine/shareLinks';
 import { MUTE_STORAGE_KEY, soundEngine } from './engine/sound';
 import {
+  loadCardAlbum,
+  tryMintRewardCardFromOver,
+} from './engine/rewardCards';
+import {
   buildMissingReportGitHubUrl,
   connectMultiplayerRoom,
   generateRoomCode,
@@ -43,6 +47,7 @@ import {
 import { AnswerInput, type UsedEntityChip } from './components/AnswerInput';
 import { BroadcastHUD } from './components/BroadcastHUD';
 import { HomeScreen } from './components/HomeScreen';
+import { LivePresenceBadge } from './components/LivePresenceBadge';
 import { PostBallReveal } from './components/PostBallReveal';
 import { StadiumCanvas, type StadiumEvent } from './components/StadiumCanvas';
 import {
@@ -56,7 +61,9 @@ import {
   type DifficultyMode,
   type GameMode,
   type MultiplayerPlayer,
+  type PresenceMode,
   type RarityStats,
+  type RewardCardRecord,
   type StadiumSequenceKind,
 } from './types';
 
@@ -74,6 +81,12 @@ const MultiplayerModal = lazy(() =>
 );
 const DailyArchiveModal = lazy(() =>
   import('./components/DailyArchiveModal').then((m) => ({ default: m.DailyArchiveModal }))
+);
+const CardAlbumModal = lazy(() =>
+  import('./components/CardAlbumModal').then((m) => ({ default: m.CardAlbumModal }))
+);
+const CardRevealOverlay = lazy(() =>
+  import('./components/CardRevealOverlay').then((m) => ({ default: m.CardRevealOverlay }))
 );
 
 const DAILY_DRS_PREFIX = 'sixer_daily_drs_';
@@ -145,6 +158,12 @@ export function App() {
   const [showHelp, setShowHelp] = useState<boolean>(false);
   const [showCareerStats, setShowCareerStats] = useState<boolean>(false);
   const [showArchive, setShowArchive] = useState<boolean>(false);
+  const [showAlbum, setShowAlbum] = useState<boolean>(false);
+  const [cardAlbum, setCardAlbum] = useState<RewardCardRecord[]>(() => loadCardAlbum());
+  const [revealedCard, setRevealedCard] = useState<RewardCardRecord | null>(null);
+  const [pendingEarnedCard, setPendingEarnedCard] = useState<RewardCardRecord | null>(null);
+  const wasRestoredOverRef = useRef<boolean>(false);
+  const overAnswerTimeSecRef = useRef<number[]>([]);
   const [showMultiplayer, setShowMultiplayer] = useState<boolean>(() =>
     Boolean(initialRoomCode && !initialChallenge)
   );
@@ -295,6 +314,7 @@ export function App() {
     setShowHelp(false);
     setShowCareerStats(false);
     setShowArchive(false);
+    setShowAlbum(false);
     setShowMultiplayer(false);
     setDrsOpen(false);
     setPendingAbandonAction(null);
@@ -582,6 +602,8 @@ export function App() {
     showCareerStats ||
     showMultiplayer ||
     showArchive ||
+    showAlbum ||
+    Boolean(revealedCard) ||
     drsOpen ||
     Boolean(pendingAbandonAction);
 
@@ -1032,6 +1054,9 @@ export function App() {
     setLastRejectedAttempt(null);
     setReportStatus('idle');
     const runs = res.runs as Exclude<BallRuns, 0>;
+    const ballLimitSec = gameState.timeLimitSeconds ?? 25;
+    const elapsedSec = Math.max(0.2, ballLimitSec - timerRemainingRef.current / 1000);
+    overAnswerTimeSecRef.current.push(elapsedSec);
     soundEngine.playBatThwack(runs);
     soundEngine.playCrowdSwell(runs);
 
@@ -1108,6 +1133,29 @@ export function App() {
         clearEndlessProgress();
         setSavedEndless(null);
       }
+      if (gameState) {
+        const ansTimes = overAnswerTimeSecRef.current;
+        const avgAns =
+          ansTimes.length > 0
+            ? ansTimes.reduce((s, v) => s + v, 0) / ansTimes.length
+            : null;
+        const { card, album } = tryMintRewardCardFromOver({
+          results: gameState.results,
+          mode: activeRoomCodeRef.current ? 'PARTY' : gameState.mode,
+          difficulty: gameState.difficulty,
+          categoryFilter: gameState.categoryFilter,
+          dateKey: gameState.dateKey,
+          overNumber: gameState.overNumber,
+          isArchiveDaily,
+          wasRestored: wasRestoredOverRef.current,
+          avgAnswerSeconds: avgAns,
+        });
+        setCardAlbum(album);
+        setPendingEarnedCard(card);
+        if (card) {
+          setRevealedCard(card);
+        }
+      }
       setPhase('complete');
       setShowScorecard(true);
       return;
@@ -1169,6 +1217,10 @@ export function App() {
       }
       clearRevealTimer();
       closeAllModals();
+      wasRestoredOverRef.current = false;
+      overAnswerTimeSecRef.current = [];
+      setPendingEarnedCard(null);
+      setRevealedCard(null);
       startEndlessNets(targetDiff, explicitSeed, targetCat);
       setDrsUsedInOver(false);
       setDrsActiveBallIdx(null);
@@ -1234,6 +1286,10 @@ export function App() {
       handlePlayEndless(saved.difficulty, saved.seed, false, saved.categoryFilter);
       return;
     }
+    wasRestoredOverRef.current = true;
+    overAnswerTimeSecRef.current = [];
+    setPendingEarnedCard(null);
+    setRevealedCard(null);
 
     setSelectedDifficulty(snap.difficulty);
     setSelectedCategory(snap.categoryFilter);
@@ -1366,6 +1422,10 @@ export function App() {
 
       const parts = targetDateKey ? parseDateKeyParts(targetDateKey) ?? getLocalDateParts() : getLocalDateParts();
       const snap = startDailyOver(parts);
+      wasRestoredOverRef.current = Boolean(snap && snap.results.length > 0);
+      overAnswerTimeSecRef.current = [];
+      setPendingEarnedCard(null);
+      setRevealedCard(null);
       setDrsUsedInOver(hasUsedDailyDrs(parts.dateKey));
       setDrsActiveBallIdx(null);
 
@@ -1867,6 +1927,10 @@ export function App() {
             onGoHome={() => handleGoHome()}
             onClose={() => setShowScorecard(false)}
             onDomMountChange={setScorecardDomMounted}
+            earnedCard={pendingEarnedCard}
+            onOpenEarnedCard={
+              pendingEarnedCard ? () => setRevealedCard(pendingEarnedCard) : undefined
+            }
           />
         )}
       </AnimatePresence>
@@ -1877,10 +1941,36 @@ export function App() {
             stats={stats}
             vaultEntries={vaultEntries}
             matchHistory={matchHistory}
+            cardAlbum={cardAlbum}
+            onOpenAlbum={() => {
+              setShowCareerStats(false);
+              setShowAlbum(true);
+            }}
             onClose={() => setShowCareerStats(false)}
           />
         )}
       </AnimatePresence>
+
+      <AnimatePresence>
+        {showAlbum && (
+          <CardAlbumModal
+            cards={cardAlbum}
+            onClose={() => setShowAlbum(false)}
+          />
+        )}
+      </AnimatePresence>
+
+      {revealedCard && (
+        <CardRevealOverlay
+          card={revealedCard}
+          onOpenAlbum={() => {
+            setRevealedCard(null);
+            setShowScorecard(false);
+            setShowAlbum(true);
+          }}
+          onClose={() => setRevealedCard(null)}
+        />
+      )}
 
       <AnimatePresence>
         {showArchive && (
@@ -1989,6 +2079,14 @@ export function App() {
     </Suspense>
   );
 
+  const presenceMode: PresenceMode = activeRoomCode
+    ? 'party'
+    : phase === 'home'
+      ? 'lobby'
+      : gameState?.mode === 'DAILY_OVER'
+        ? 'daily'
+        : 'endless';
+
   if (phase === 'home' || !ready || !gameState) {
     const todayProgress = getTodayDailyProgress();
     const isViewingTodayState =
@@ -2021,6 +2119,14 @@ export function App() {
           onOpenCareerStats={() => setShowCareerStats(true)}
           onOpenArchive={() => setShowArchive(true)}
           onOpenHelp={() => setShowHelp(true)}
+          cardCount={cardAlbum.length}
+          onOpenAlbum={() => setShowAlbum(true)}
+          presenceBadge={
+            <LivePresenceBadge
+              mode={presenceMode}
+              dailyCompletionsToday={dailyLeaderboard?.totalPlayers ?? null}
+            />
+          }
           onPlayDaily={handleEnterDailyOver}
           onPlayEndless={() => {
             leaveActiveRoomIfNeeded();
@@ -2051,7 +2157,7 @@ export function App() {
   const isTimeCritical = phase === 'playing' && !isClockPaused && timeRemainingMs <= 5000;
 
   return (
-    <div className="min-h-dvh sm:h-dvh overflow-x-hidden overflow-y-auto sm:overflow-hidden stadium-backdrop flex flex-col justify-between relative text-[#F3F1EC]">
+    <div className="sixer-play-shell stadium-backdrop flex flex-col justify-between relative text-[#F3F1EC]">
       <BroadcastHUD
         mode={gameState.mode}
         difficulty={gameState.difficulty}

@@ -205,6 +205,19 @@ a:focus-visible {
   animation: sixer-micro-shake 0.45s ease-out both;
 }
 
+.sixer-play-shell {
+  min-height: 100dvh;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+@media (min-height: 620px) {
+  .sixer-play-shell {
+    height: 100dvh;
+    overflow: hidden;
+  }
+}
+
 @media (max-height: 600px) {
   .sixer-stadium-stage {
     min-height: 64px !important;

@@ -18,6 +18,12 @@ import {
   validateDailyScoreSubmission,
 } from '../../src/engine/supabaseClient';
 import { pruneOldDailyStorageKeys } from '../../src/engine/wasmBridge';
+import {
+  aggregatePresenceState,
+  LIVE_PRESENCE_DISPLAY_THRESHOLD,
+} from '../../src/engine/presenceClient';
+import { evaluateOverRewardCard } from '../../src/engine/rewardCards';
+import { parseSponsorConfig } from '../../src/engine/sponsorConfig';
 import { triageMissingReports } from '../../scripts/triage-reports.mjs';
 
 // 1. Display-name sanitization strips markup cleanly (no "bTester/b" mangling)
@@ -398,4 +404,170 @@ const cryptoCpp = fs.readFileSync(path.resolve('cpp/src/crypto.cpp'), 'utf8');
 assert.ok(cryptoCpp.includes('#elif defined(SIXER_ALLOW_TEST_FALLBACK_KEY)'));
 assert.ok(cryptoCpp.includes('#error "Missing cpp/include/data_key.generated.hpp'));
 
-console.log('[PASS] Phase 2, 3 & 4 trust, Party, report triage, persistence prune & fallback-key guard tests passed!');
+// 8. Live Presence aggregation, multi-tab dedup & threshold constant
+assert.equal(LIVE_PRESENCE_DISPLAY_THRESHOLD, 20);
+const agg = aggregatePresenceState({
+  pr_dev1: [{ mode: 'lobby' }, { mode: 'party' }], // 2 tabs on 1 device count once, latest mode wins
+  pr_dev2: [{ mode: 'daily' }],
+  pr_dev3: [{ mode: 'endless' }],
+  pr_dev4: [{ mode: 'invalid_mode' }],
+});
+assert.equal(agg.totalOnline, 3 + 1);
+assert.deepEqual(agg.byMode, { lobby: 1, daily: 1, endless: 1, party: 1 });
+
+// 9. Reward card trigger matrix, overlap resolution, assisted cap & anti-farm exclusions
+const makeBalls = (runsList: number[], opts?: { usedDrs?: boolean; abandoned?: boolean }) =>
+  runsList.map((runs, idx) => ({
+    ballIndex: idx,
+    questionId: `q_${idx}`,
+    prompt: `Prompt ${idx}`,
+    category: 'Players',
+    runs: runs as 0 | 1 | 2 | 3 | 4 | 6,
+    tierLabel: 'Test',
+    entityId: `e_${idx}`,
+    canonicalName: `Player ${idx}`,
+    fact: 'Fact',
+    autoCorrectedFrom: '',
+    reason: opts?.abandoned && idx === 5 ? ('abandoned' as const) : runs === 0 ? ('timeout' as const) : ('answered' as const),
+    usedDrs: Boolean(opts?.usedDrs && idx === 0),
+  }));
+
+// Bronze: 2 boundaries
+const bronzeRes = evaluateOverRewardCard({
+  results: makeBalls([4, 4, 1, 0, 1, 0]),
+  mode: 'ENDLESS_NETS',
+  difficulty: 'medium',
+  categoryFilter: 'all',
+  dateKey: '2026-12-20',
+  avgAnswerSeconds: 4.5,
+});
+assert.equal(bronzeRes.eligible, true);
+if (bronzeRes.eligible) assert.equal(bronzeRes.tier, 'bronze');
+
+// Silver: 3 boundaries (no 2 sixes)
+const silverRes = evaluateOverRewardCard({
+  results: makeBalls([6, 4, 4, 1, 0, 0]),
+  mode: 'ENDLESS_NETS',
+  difficulty: 'medium',
+  categoryFilter: 'all',
+  dateKey: '2026-12-20',
+});
+assert.equal(silverRes.eligible, true);
+if (silverRes.eligible) assert.equal(silverRes.tier, 'silver');
+
+// Gold beats Silver when 2+ sixes AND 3+ boundaries occur (6,6,4)
+const goldRes = evaluateOverRewardCard({
+  results: makeBalls([6, 6, 4, 1, 0, 0]),
+  mode: 'DAILY_OVER',
+  difficulty: 'medium',
+  categoryFilter: 'all',
+  dateKey: '2026-12-20',
+});
+assert.equal(goldRes.eligible, true);
+if (goldRes.eligible) {
+  assert.equal(goldRes.tier, 'gold');
+  assert.equal(goldRes.stats.bnd, 3);
+  assert.equal(goldRes.stats.pow, 2);
+}
+
+// Icon: 36/36 or 4+ sixes unassisted
+const iconRes = evaluateOverRewardCard({
+  results: makeBalls([6, 6, 6, 6, 1, 1]),
+  mode: 'PARTY',
+  difficulty: 'hard',
+  categoryFilter: 'all',
+  dateKey: '2026-12-20',
+});
+assert.equal(iconRes.eligible, true);
+if (iconRes.eligible) assert.equal(iconRes.tier, 'icon');
+
+// Assisted 36/36 is stamped assisted and capped below Icon (falls back to Gold)
+const assistedRes = evaluateOverRewardCard({
+  results: makeBalls([6, 6, 6, 6, 6, 6], { usedDrs: true }),
+  mode: 'DAILY_OVER',
+  difficulty: 'medium',
+  categoryFilter: 'all',
+  dateKey: '2026-12-20',
+});
+assert.equal(assistedRes.eligible, true);
+if (assistedRes.eligible) {
+  assert.equal(assistedRes.tier, 'gold');
+  assert.equal(assistedRes.assisted, true);
+}
+
+// Anti-farm exclusions: restored, archive, abandoned, Powerplay (30s), Daily dup, Endless cooldown
+assert.deepEqual(
+  evaluateOverRewardCard({
+    results: makeBalls([6, 6, 6, 6, 6, 6]),
+    mode: 'DAILY_OVER',
+    difficulty: 'medium',
+    categoryFilter: 'all',
+    dateKey: '2026-12-20',
+    wasRestored: true,
+  }),
+  { eligible: false, reason: 'restored_over_excluded' }
+);
+assert.deepEqual(
+  evaluateOverRewardCard({
+    results: makeBalls([6, 6, 6, 6, 6, 6]),
+    mode: 'DAILY_OVER',
+    difficulty: 'medium',
+    categoryFilter: 'all',
+    dateKey: '2026-12-19',
+    isArchiveDaily: true,
+  }),
+  { eligible: false, reason: 'archive_replay_excluded' }
+);
+assert.deepEqual(
+  evaluateOverRewardCard({
+    results: makeBalls([6, 6, 4, 0, 0, 0], { abandoned: true }),
+    mode: 'ENDLESS_NETS',
+    difficulty: 'medium',
+    categoryFilter: 'all',
+    dateKey: '2026-12-20',
+  }),
+  { eligible: false, reason: 'abandoned_over_excluded' }
+);
+assert.deepEqual(
+  evaluateOverRewardCard({
+    results: makeBalls([6, 6, 6, 6, 6, 6]),
+    mode: 'ENDLESS_NETS',
+    difficulty: 'easy',
+    categoryFilter: 'all',
+    dateKey: '2026-12-20',
+  }),
+  { eligible: false, reason: 'slow_pace_excluded' }
+);
+assert.deepEqual(
+  evaluateOverRewardCard({
+    results: makeBalls([6, 6, 0, 0, 0, 0]),
+    mode: 'DAILY_OVER',
+    difficulty: 'medium',
+    categoryFilter: 'all',
+    dateKey: '2026-12-20',
+    dailyMintedDateKey: '2026-12-20',
+  }),
+  { eligible: false, reason: 'daily_already_minted' }
+);
+assert.deepEqual(
+  evaluateOverRewardCard({
+    results: makeBalls([6, 6, 0, 0, 0, 0]),
+    mode: 'ENDLESS_NETS',
+    difficulty: 'medium',
+    categoryFilter: 'all',
+    dateKey: '2026-12-20',
+    nowMs: 1_000_000,
+    endlessCooldowns: { gold: 900_000 },
+  }),
+  { eligible: false, reason: 'endless_tier_cooldown' }
+);
+
+// 10. Sponsor config parsing & safe fallback
+assert.equal(parseSponsorConfig()?.name, 'Monster29');
+assert.equal(parseSponsorConfig('{not-json'), null);
+assert.equal(
+  parseSponsorConfig(JSON.stringify({ id: 'old', name: 'OldCo', tiers: ['gold'], activeThrough: '2020-01-01T00:00:00Z' })),
+  null
+);
+
+console.log('[PASS] Phase 2, 3, 4, Live Presence & Reward Card unit tests passed!');

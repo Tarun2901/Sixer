@@ -268,6 +268,68 @@ class SoundEngine {
     osc.start(now);
     osc.stop(now + 0.14);
   }
+
+  /**
+   * Soft rising air whoosh during reward card anticipation.
+   */
+  public playCardWhoosh(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const noise = ctx.createBufferSource();
+    noise.buffer = this.createNoiseBuffer(ctx, 0.9);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(220, now);
+    filter.frequency.exponentialRampToValueAtTime(1400, now + 0.85);
+    filter.Q.setValueAtTime(2.5, now);
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.01, now);
+    g.gain.linearRampToValueAtTime(0.18, now + 0.55);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.88);
+
+    noise.connect(filter);
+    filter.connect(g);
+    g.connect(ctx.destination);
+    noise.start(now);
+    noise.stop(now + 0.9);
+  }
+
+  /**
+   * Crisp willow crack + harmonic shimmer on card flip.
+   */
+  public playCardRevealCrack(tier: 'bronze' | 'silver' | 'gold' | 'icon'): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+
+    this.playBatThwack(tier === 'icon' || tier === 'gold' ? 6 : 4);
+    const now = ctx.currentTime;
+    const freqs =
+      tier === 'icon'
+        ? [523.25, 659.25, 783.99, 1046.5]
+        : tier === 'gold'
+          ? [440, 554.37, 659.25]
+          : tier === 'silver'
+            ? [392, 493.88]
+            : [329.63, 392];
+
+    freqs.forEach((f, idx) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      const t0 = now + idx * 0.05;
+      osc.frequency.setValueAtTime(f, t0);
+      g.gain.setValueAtTime(0.08, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.45);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.48);
+    });
+  }
 }
 
 export const soundEngine = new SoundEngine();

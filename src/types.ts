@@ -216,3 +216,51 @@ export interface MatchHistoryEntry {
 }
 
 export type StadiumSequenceKind = 'idle' | '0' | '1' | '2' | '3' | '4' | '6';
+
+export type PresenceMode = 'lobby' | 'daily' | 'endless' | 'party';
+
+export interface LivePresenceSnapshot {
+  totalOnline: number;
+  byMode: Record<PresenceMode, number>;
+  connected: boolean;
+}
+
+export type RewardCardTier = 'bronze' | 'silver' | 'gold' | 'icon';
+
+export interface RewardCardStats {
+  pow: number; // Sixes in the over
+  bnd: number; // Total boundaries (4s + 6s)
+  tot: number; // Total runs (0-36)
+  spd: string; // Average answer seconds (e.g. "4.2s" or "—")
+  rar: number; // Highest single-ball runs (0,1,2,3,4,6)
+}
+
+export interface RewardCardRecord {
+  schemaVersion: number;
+  id: string;
+  tier: RewardCardTier;
+  archetypeTitle: string;
+  tierLabel: string;
+  serial: number;
+  serialCode: string; // e.g. "Gold #0042"
+  balls: BallRuns[];
+  stats: RewardCardStats;
+  mode: GameMode | 'PARTY';
+  modeLabel: string;
+  dateKey: string;
+  difficulty: DifficultyMode;
+  categoryFilter: CategoryFilter;
+  dailyOverNumber?: number;
+  assisted: boolean;
+  earnedAt: string;
+}
+
+export interface SponsorConfig {
+  id: string;
+  name: string;
+  tagline?: string;
+  url?: string;
+  tiers: RewardCardTier[];
+  activeFrom?: string;
+  activeThrough?: string;
+}

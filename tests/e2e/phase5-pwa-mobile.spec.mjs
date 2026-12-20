@@ -34,24 +34,26 @@ function attachPhoenixRealtimeRelay(context, state) {
   return context.routeWebSocket(/realtime\/v1\/websocket/, (ws) => {
     const joinedTopics = new Map(); // topic -> Set<playerId>
 
-    const removeSocketFromAll = () => {
-      for (const [topic, playerIds] of joinedTopics.entries()) {
-        const room = state.rooms.get(topic);
-        if (!room) continue;
+    const removeSocketFromTopic = (targetTopic) => {
+      const playerIds = joinedTopics.get(targetTopic);
+      const room = state.rooms.get(targetTopic);
+      if (room) {
         room.sockets.delete(ws);
         const leaves = {};
-        for (const pid of playerIds) {
-          const entry = room.presence.get(pid);
-          if (entry) {
-            leaves[pid] = entry;
-            room.presence.delete(pid);
+        if (playerIds) {
+          for (const pid of playerIds) {
+            const entry = room.presence.get(pid);
+            if (entry) {
+              leaves[pid] = entry;
+              room.presence.delete(pid);
+            }
           }
         }
         if (Object.keys(leaves).length > 0) {
           const diffFrame = JSON.stringify([
             null,
             null,
-            topic,
+            targetTopic,
             'presence_diff',
             { joins: {}, leaves },
           ]);
@@ -64,7 +66,13 @@ function attachPhoenixRealtimeRelay(context, state) {
           }
         }
       }
-      joinedTopics.clear();
+      joinedTopics.delete(targetTopic);
+    };
+
+    const removeSocketFromAll = () => {
+      for (const targetTopic of Array.from(joinedTopics.keys())) {
+        removeSocketFromTopic(targetTopic);
+      }
     };
 
     ws.onClose(() => removeSocketFromAll());
@@ -135,7 +143,9 @@ function attachPhoenixRealtimeRelay(context, state) {
         const room = state.rooms.get(topic);
         room.sockets.add(ws);
         if (!joinedTopics.has(topic)) joinedTopics.set(topic, new Set());
-        state.lastTopic = topic;
+        if (topic.includes('sixer:room:')) {
+          state.lastTopic = topic;
+        }
         state.socketsByTopic.set(topic, room.sockets);
 
         ws.send(JSON.stringify([joinRef, ref, topic, 'phx_reply', { status: 'ok', response: {} }]));
@@ -173,7 +183,7 @@ function attachPhoenixRealtimeRelay(context, state) {
       }
 
       if (event === 'phx_leave') {
-        removeSocketFromAll();
+        removeSocketFromTopic(topic);
         ws.send(JSON.stringify([joinRef, ref, topic, 'phx_reply', { status: 'ok', response: {} }]));
       }
     });
@@ -800,5 +810,69 @@ test.describe('Phase 5: Two-Client Party E2E & XSS-Safe Leaderboard', () => {
     const resumedClockText = await page.getByLabel('Shot clock timer').textContent();
     const resumedSeconds = parseFloat((resumedClockText || '99').replace(/[^\d.]/g, ''));
     expect(resumedSeconds).toBeLessThan(28.0);
+  });
+
+  test('Reward Card Gold reveal, Monster29 sponsor beat, Album persistence, and low-count presence hiding', async ({
+    page,
+    context,
+  }) => {
+    await mockExternalSupabase(context);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: /Enter the Nets/i })).toBeEnabled({
+      timeout: 15_000,
+    });
+
+    // Live presence below threshold (20) MUST NOT show 0 or single-digit live counts
+    await expect(page.locator('[data-testid="live-presence-badge"]')).toHaveCount(0);
+    await expect(page.locator('body')).not.toContainText(/\b[0-9] online\b/i);
+
+    // Play seeded ODI over (Seed #1196): Ball 3 = Karn Sharma (6), Ball 5 = Pankaj Roy (6) -> Gold Card
+    await page.getByRole('button', { name: /Have a Seed\?/i }).click();
+    await page.getByLabel('Endless Seed number').fill('1196');
+    await page.getByRole('button', { name: /Play Seed/i }).click();
+
+    const seedAnswers = new Map([
+      [2, 'Karn Sharma'],
+      [4, 'Pankaj Roy'],
+    ]);
+
+    for (let i = 0; i < 6; i += 1) {
+      const ans = seedAnswers.get(i);
+      if (ans) {
+        const input = page.getByLabel('Cricket trivia answer');
+        await input.fill(ans);
+        await page.getByRole('button', { name: /Play Shot/i }).click();
+      } else {
+        await page.getByRole('button', { name: /Leave delivery/i }).click();
+      }
+      await page
+        .getByRole('button', { name: i < 5 ? /Next Ball/i : /View Scorecard/i })
+        .click();
+    }
+
+    // Gold Card Reveal Overlay opens automatically with Monster29 sponsor anticipation beat
+    const revealDialog = page.getByRole('dialog', { name: /GOLD Reward Card Earned/i });
+    await expect(revealDialog).toBeVisible({ timeout: 5000 });
+    await expect(revealDialog).toContainText(/Monster29/i);
+
+    // Wait > 1s and skip to settled card
+    await page.waitForTimeout(1150);
+    await page.getByRole('button', { name: /Tap to Skip/i }).click();
+    await expect(revealDialog).toContainText('The Master Blaster');
+    await expect(revealDialog).toContainText('Gold #0001');
+
+    // Open Collectible Album from settled card & verify persistence + Share button
+    await revealDialog.getByRole('button', { name: /^Album$/i }).click();
+    const albumDialog = page.getByRole('dialog');
+    await expect(albumDialog).toContainText('Player Card Album');
+    await expect(albumDialog).toContainText('1 collectible card earned');
+    await albumDialog.getByRole('button', { name: /The Master Blaster/i }).click();
+    await expect(albumDialog.getByRole('button', { name: /Share Card PNG/i })).toBeVisible();
+    await albumDialog.getByRole('button', { name: /Close card album/i }).click();
+
+    // Verify Career Stats tracks the Gold card cleanly without double-counting
+    await page.getByRole('button', { name: /Career Stats/i }).click();
+    await expect(page.getByRole('dialog')).toContainText('Reward Card Album (1)');
   });
 });

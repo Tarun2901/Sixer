@@ -6,6 +6,7 @@ import {
   HelpCircle,
   History,
   Infinity as InfinityIcon,
+  Layers,
   Play,
   Plus,
   Radio,
@@ -57,6 +58,9 @@ interface HomeScreenProps {
   } | null;
   onResumeEndless?: () => void;
   onEnterSeed?: (seed: number, difficulty: DifficultyMode, category: CategoryFilter) => void;
+  cardCount?: number;
+  onOpenAlbum?: () => void;
+  presenceBadge?: React.ReactNode;
 }
 
 export const CricketBallMark: React.FC<{ className?: string }> = ({ className = 'w-8 h-8' }) => (
@@ -118,6 +122,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   savedEndlessSummary = null,
   onResumeEndless,
   onEnterSeed,
+  cardCount = 0,
+  onOpenAlbum,
+  presenceBadge,
 }) => {
   const [joinCode, setJoinCode] = useState('');
   const [joinError, setJoinError] = useState<string | null>(null);
@@ -252,6 +259,20 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <span className="whitespace-nowrap">1v1 Challenge Links</span>
                 <span className="hidden sm:inline text-white/25" aria-hidden="true">|</span>
                 <span className="whitespace-nowrap text-[#F59E0B]">Daily Streak: {stats.currentDailyStreak}</span>
+                {onOpenAlbum && (
+                  <>
+                    <span className="hidden sm:inline text-white/25" aria-hidden="true">|</span>
+                    <button
+                      type="button"
+                      onClick={onOpenAlbum}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#161D27] hover:bg-[#1D2633] border border-white/12 text-[#F3F1EC] transition cursor-pointer"
+                    >
+                      <Layers className="w-3.5 h-3.5 text-[#F59E0B]" />
+                      <span>Album ({cardCount})</span>
+                    </button>
+                  </>
+                )}
+                {presenceBadge}
               </div>
             </div>
 

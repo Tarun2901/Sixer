@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
-import { Award, BarChart3, Flame, History, Sparkles, Target, Trophy, Zap } from 'lucide-react';
+import { Award, BarChart3, Flame, History, Layers, Sparkles, Target, Trophy, Zap } from 'lucide-react';
+import { getCardCountsByTier } from '../engine/rewardCards';
 import { ModalShell } from './ui/ModalShell';
-import type { MatchHistoryEntry, PlayerStats, SixRunVaultEntry } from '../types';
+import type { MatchHistoryEntry, PlayerStats, RewardCardRecord, SixRunVaultEntry } from '../types';
 
 interface CareerStatsModalProps {
   stats: PlayerStats;
   vaultEntries: SixRunVaultEntry[];
   matchHistory: MatchHistoryEntry[];
+  cardAlbum?: RewardCardRecord[];
+  onOpenAlbum?: () => void;
   onClose: () => void;
 }
 
@@ -27,9 +30,12 @@ export const CareerStatsModal: React.FC<CareerStatsModalProps> = ({
   stats,
   vaultEntries,
   matchHistory,
+  cardAlbum = [],
+  onOpenAlbum,
   onClose,
 }) => {
   const [tab, setTab] = useState<CareerTab>('overview');
+  const cardCounts = getCardCountsByTier(cardAlbum);
 
   const battingAverage =
     stats.totalOversPlayed > 0
@@ -172,6 +178,42 @@ export const CareerStatsModal: React.FC<CareerStatsModalProps> = ({
                 <strong className="font-mono-tabular text-[#4ADE80]">
                   {stats.dailyBestScore} / 36
                 </strong>
+              </div>
+            </div>
+
+            <div className="rounded-xl broadcast-inset p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-[11px] font-mono-tabular uppercase tracking-wider text-[#9CA8B8]">
+                  <Layers className="w-3.5 h-3.5 text-[#F59E0B]" />
+                  <span>Reward Card Album ({cardAlbum.length})</span>
+                </div>
+                {onOpenAlbum && (
+                  <button
+                    type="button"
+                    onClick={onOpenAlbum}
+                    className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#161D27] hover:bg-[#1D2633] border border-white/12 text-[#F3F1EC] cursor-pointer"
+                  >
+                    Open Album
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-4 gap-2 text-center font-mono-tabular">
+                <div className="rounded-lg bg-[#090C10]/70 border border-[#A78BFA]/30 py-1.5">
+                  <div className="text-[10px] text-[#DDD6FE]">ICON</div>
+                  <div className="text-sm font-bold text-[#F3F1EC]">{cardCounts.icon}</div>
+                </div>
+                <div className="rounded-lg bg-[#090C10]/70 border border-[#F59E0B]/30 py-1.5">
+                  <div className="text-[10px] text-[#FDE68A]">GOLD</div>
+                  <div className="text-sm font-bold text-[#F3F1EC]">{cardCounts.gold}</div>
+                </div>
+                <div className="rounded-lg bg-[#090C10]/70 border border-[#CBD5E1]/25 py-1.5">
+                  <div className="text-[10px] text-[#E2E8F0]">SILVER</div>
+                  <div className="text-sm font-bold text-[#F3F1EC]">{cardCounts.silver}</div>
+                </div>
+                <div className="rounded-lg bg-[#090C10]/70 border border-[#D97706]/30 py-1.5">
+                  <div className="text-[10px] text-[#FDBA74]">BRONZE</div>
+                  <div className="text-sm font-bold text-[#F3F1EC]">{cardCounts.bronze}</div>
+                </div>
               </div>
             </div>
           </div>
