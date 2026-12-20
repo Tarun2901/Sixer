@@ -151,8 +151,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     <div className="min-h-dvh stadium-backdrop text-[#F3F1EC] flex flex-col justify-between relative overflow-x-hidden">
       {/* Top Broadcast Bar */}
       <header className="w-full max-w-6xl mx-auto px-3 sm:px-6 pt-3 sm:pt-4 z-20">
-        <div className="broadcast-surface rounded-2xl px-3 py-2 sm:px-5 sm:py-3 flex items-center justify-between gap-2 sm:gap-3">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+        <div className="broadcast-surface rounded-2xl px-2.5 py-2 sm:px-5 sm:py-3 flex items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-1.5 min-[360px]:gap-2 sm:gap-3 min-w-0">
             <CricketBallMark className="w-8 h-8 sm:w-9 sm:h-9 shrink-0" />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 sm:gap-2">
@@ -161,6 +161,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </h1>
                 <span
                   data-testid="pavilion-status-badge"
+                  aria-label={ready ? 'Match Pavilion ready' : 'Preparing pitch'}
                   className={`inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-0.5 rounded text-[9px] sm:text-[10px] font-mono-tabular uppercase tracking-normal sm:tracking-wider border shrink-0 ${
                     ready
                       ? 'bg-[#22C55E]/10 text-[#4ADE80] border-[#22C55E]/25'
@@ -172,7 +173,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       ready ? 'bg-[#22C55E]' : 'bg-[#F59E0B] animate-pulse'
                     }`}
                   />
-                  <span className="whitespace-nowrap">
+                  <span className="hidden min-[360px]:inline whitespace-nowrap">
                     <span className="hidden sm:inline">{ready ? 'MATCH ' : 'PREPARING '}</span>
                     {ready ? 'PAVILION' : 'PITCH'}
                   </span>
@@ -451,7 +452,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                         setSeedOpen((prev) => !prev);
                         setSeedError(null);
                       }}
-                      className="w-full min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-[#161D27] hover:bg-[#1D2633] border border-white/10 text-[#9CA8B8] hover:text-[#F3F1EC] disabled:opacity-45 transition cursor-pointer"
+                      className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-[#161D27] hover:bg-[#1D2633] border border-white/10 text-[#9CA8B8] hover:text-[#F3F1EC] disabled:opacity-45 transition cursor-pointer"
                     >
                       <Hash className="w-3.5 h-3.5 text-[#4ADE80]" />
                       <span>{seedOpen ? 'Hide Seed Input' : 'Have a Seed?'}</span>
@@ -470,7 +471,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                             }}
                             placeholder="Seed # (e.g. 123456)"
                             aria-label="Endless Seed number"
-                            className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl broadcast-inset font-mono-tabular text-xs text-[#F3F1EC] placeholder:text-[#8292A6] focus:outline-none focus:border-white/30"
+                            className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl broadcast-inset font-mono-tabular text-base sm:text-xs text-[#F3F1EC] placeholder:text-[#8292A6] focus:outline-none focus:border-white/30"
                           />
                           <button
                             type="submit"
@@ -526,7 +527,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <button
                   type="button"
                   onClick={onOpenMultiplayerModal}
-                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl font-display text-base font-bold uppercase tracking-wider bg-[#8B5CF6] hover:bg-[#7C3AED] text-white transition cursor-pointer active:scale-[0.985]"
+                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl font-display text-base font-bold uppercase tracking-wider bg-[#7C3AED] hover:bg-[#6D28D9] text-white transition cursor-pointer active:scale-[0.985]"
                 >
                   <Users className="w-4 h-4" />
                   <span>Reopen Room {activeRoomCode}</span>
@@ -537,7 +538,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     type="button"
                     disabled={!ready}
                     onClick={onCreateRoom}
-                    className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl font-display text-base font-bold uppercase tracking-wider bg-[#8B5CF6] hover:bg-[#7C3AED] text-white disabled:opacity-45 transition cursor-pointer active:scale-[0.985]"
+                    className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl font-display text-base font-bold uppercase tracking-wider bg-[#7C3AED] hover:bg-[#6D28D9] text-white disabled:opacity-45 transition cursor-pointer active:scale-[0.985]"
                   >
                     <Plus className="w-4 h-4" />
                     <span>Create Room</span>
@@ -566,7 +567,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                         }}
                         placeholder="ROOM CODE"
                         aria-label="Join room code"
-                        className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl broadcast-inset font-mono-tabular uppercase tracking-widest text-xs text-center text-[#F3F1EC] placeholder:text-[#8292A6] focus:outline-none focus:border-white/30"
+                        className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl broadcast-inset font-mono-tabular uppercase tracking-widest text-base sm:text-xs text-center text-[#F3F1EC] placeholder:text-[#8292A6] focus:outline-none focus:border-white/30"
                       />
                       <button
                         type="submit"

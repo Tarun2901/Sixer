@@ -41,6 +41,7 @@ const VAULT_STORAGE_KEY = 'sixer_vault_v1';
 const HISTORY_STORAGE_KEY = 'sixer_history_v1';
 const USER_PREFS_KEY = 'sixer_prefs_v1';
 const ACTIVE_ENDLESS_KEY = 'sixer_active_endless_v1';
+const DAILY_DRS_PREFIX = 'sixer_daily_drs_';
 const DEVICE_ID_KEY = 'sixer_device_id';
 const ROOM_SESSION_ID_KEY = 'sixer_room_session_id';
 
@@ -118,6 +119,7 @@ export interface PersistedEndlessOver {
   categoryFilter: CategoryFilter;
   results: BallResult[];
   drsUsed: boolean;
+  drsActiveBallIndex?: number | null;
   deadlineMs: number;
   ballIndex: number;
 }
@@ -230,6 +232,10 @@ export function loadEndlessProgress(): PersistedEndlessOver | null {
       categoryFilter: normalizeCategoryFilter(parsed.categoryFilter),
       results: parsed.results,
       drsUsed: Boolean(parsed.drsUsed),
+      drsActiveBallIndex:
+        typeof parsed.drsActiveBallIndex === 'number' && Number.isInteger(parsed.drsActiveBallIndex)
+          ? Math.max(0, Math.min(5, parsed.drsActiveBallIndex))
+          : null,
       deadlineMs:
         typeof parsed.deadlineMs === 'number' && Number.isFinite(parsed.deadlineMs)
           ? parsed.deadlineMs
@@ -256,6 +262,10 @@ export function saveEndlessProgress(progress: PersistedEndlessOver): void {
       categoryFilter: normalizeCategoryFilter(progress.categoryFilter),
       results: progress.results,
       drsUsed: Boolean(progress.drsUsed),
+      drsActiveBallIndex:
+        typeof progress.drsActiveBallIndex === 'number' && Number.isInteger(progress.drsActiveBallIndex)
+          ? Math.max(0, Math.min(5, progress.drsActiveBallIndex))
+          : null,
       deadlineMs: Number.isFinite(progress.deadlineMs) ? progress.deadlineMs : 0,
       ballIndex: Math.max(0, Math.min(5, Math.floor(progress.ballIndex))),
     };
@@ -510,6 +520,24 @@ export function pruneOldDailyStorageKeys(
       storage.removeItem(item.key);
       removed += 1;
       excess -= 1;
+    }
+  }
+
+  for (const key of allKeys) {
+    if (!key.startsWith(DAILY_DRS_PREFIX)) continue;
+    const dateKey = key.slice(DAILY_DRS_PREFIX.length);
+    const parts = parseDateKeyParts(dateKey);
+    if (!parts) {
+      storage.removeItem(key);
+      removed += 1;
+      continue;
+    }
+    if (dateKey === todayKey) continue;
+    const entryUtcMs = Date.UTC(parts.year, parts.month - 1, parts.day);
+    const ageDays = Math.floor((todayUtcMs - entryUtcMs) / 86_400_000);
+    if (ageDays > STALE_INCOMPLETE_DAYS && storage.getItem(`${DAILY_STORAGE_PREFIX}${dateKey}`) === null) {
+      storage.removeItem(key);
+      removed += 1;
     }
   }
 
@@ -772,7 +800,7 @@ export function loadMatchHistory(): MatchHistoryEntry[] {
 function appendMatchHistory(
   snap: GameStateSnapshot,
   isArchiveDaily: boolean,
-  options?: { abandoned?: boolean; ballsPlayed?: number }
+  options?: { abandoned?: boolean; ballsPlayed?: number; roomCode?: string | null }
 ): MatchHistoryEntry[] {
   const existing = loadMatchHistory();
   const baseLabel =
@@ -780,9 +808,11 @@ function appendMatchHistory(
       ? isArchiveDaily
         ? `Daily #${snap.overNumber} (Archive)`
         : `Daily #${snap.overNumber}`
-      : snap.categoryFilter !== 'all'
-        ? `${DIFFICULTY_META[snap.difficulty].label} • ${snap.categoryFilter}`
-        : `Endless (${DIFFICULTY_META[snap.difficulty].label})`;
+      : options?.roomCode
+        ? `Party • Room ${options.roomCode}`
+        : snap.categoryFilter !== 'all'
+          ? `${DIFFICULTY_META[snap.difficulty].label} • ${snap.categoryFilter}`
+          : `Endless (${DIFFICULTY_META[snap.difficulty].label})`;
   const label = options?.abandoned ? `${baseLabel} (Abandoned)` : baseLabel;
 
   const entry: MatchHistoryEntry = {
@@ -861,6 +891,8 @@ function updateStatsOnOverComplete(
     if (!markArchiveKeyCompleted(dateKey)) {
       return { stats: prev, recorded: false };
     }
+    // Archive Practice overs record completion & history badge only — excluded from Career totals/averages
+    return { stats: prev, recorded: true };
   }
 
   const overRuns = results.reduce((sum, r) => sum + r.runs, 0);
@@ -938,7 +970,8 @@ async function getInitializedEngine(): Promise<WasmGameEngine> {
 }
 
 export function useCricketEngine(
-  initialChallenge?: { seed: number; diff: DifficultyMode; cat?: CategoryFilter } | null
+  initialChallenge?: { seed: number; diff: DifficultyMode; cat?: CategoryFilter } | null,
+  activeRoomCode?: string | null
 ) {
   const [engine, setEngine] = useState<WasmGameEngine | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -947,6 +980,8 @@ export function useCricketEngine(
   const [stats, setStats] = useState<PlayerStats>(() => loadStats());
   const [vaultEntries, setVaultEntries] = useState<SixRunVaultEntry[]>(() => loadSixRunVault());
   const [matchHistory, setMatchHistory] = useState<MatchHistoryEntry[]>(() => loadMatchHistory());
+  const activeRoomCodeRef = useRef<string | null>(activeRoomCode ?? null);
+  activeRoomCodeRef.current = activeRoomCode ?? null;
   const [dailyCompleted, setDailyCompleted] = useState<boolean>(() => {
     const { dateKey } = getLocalDateParts();
     return Boolean(loadDailyStorage(dateKey)?.completed);
@@ -1051,7 +1086,9 @@ export function useCricketEngine(
       );
       setStats(nextStats);
       if (recorded) {
-        setMatchHistory(appendMatchHistory(snap, false));
+        setMatchHistory(
+          appendMatchHistory(snap, false, { roomCode: activeRoomCodeRef.current })
+        );
       }
     }
 
@@ -1202,7 +1239,11 @@ export function useCricketEngine(
           clearEndlessProgress();
           return null;
         }
-        if (saved.drsUsed && saved.results.length < 6) {
+        if (
+          typeof saved.drsActiveBallIndex === 'number' &&
+          saved.drsActiveBallIndex === saved.results.length &&
+          saved.results.length < 6
+        ) {
           engine.markDrsUsedOnCurrentBall();
         }
         const restoredSnap = snapshotFromWasm(engine.getGameState());
@@ -1283,6 +1324,7 @@ export function useCricketEngine(
           appendMatchHistory(snap, false, {
             abandoned: true,
             ballsPlayed: preAbandonBalls,
+            roomCode: activeRoomCodeRef.current,
           })
         );
       }

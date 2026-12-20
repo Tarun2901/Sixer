@@ -98,6 +98,41 @@ export const GOLDEN_MEMBERSHIP_GUARDS = [
     requiredIds: ['mark_boucher', 'brendon_mccullum', 'daniel_vettori', 'michael_atherton'],
     forbiddenIds: [],
   },
+  {
+    questionId: 'q_indian_openers',
+    requiredIds: ['kris_srikkanth', 'pankaj_roy', 'thirush_kamini', 'wasim_jaffer', 'sadagoppan_ramesh'],
+    forbiddenIds: [],
+  },
+  {
+    questionId: 'q_leg_spinners',
+    requiredIds: ['danish_kaneria', 'karn_sharma', 'ish_sodhi', 'fawad_ahmed', 'samuel_badree', 'devendra_bishoo'],
+    forbiddenIds: [],
+  },
+  {
+    questionId: 'q_off_spinners',
+    requiredIds: ['dilruwan_perera', 'johan_botha', 'ajantha_mendis', 'prosper_utseya'],
+    forbiddenIds: [],
+  },
+  {
+    questionId: 'q_left_arm_fast_bowlers',
+    requiredIds: ['sheldon_cottrell', 't_natarajan', 'marco_jansen', 'obed_mccoy', 'dirk_nannes'],
+    forbiddenIds: [],
+  },
+  {
+    questionId: 'q_indian_womens_stars',
+    requiredIds: ['ekta_bisht', 'veda_krishnamurthy', 'yastika_bhatia', 'rajeshwari_gayakwad'],
+    forbiddenIds: [],
+  },
+  {
+    questionId: 'q_300_odi_matches',
+    requiredIds: ['tillakaratne_dilshan', 'steve_waugh', 'aravinda_de_silva', 'virat_kohli'],
+    forbiddenIds: [],
+  },
+  {
+    questionId: 'q_test_300',
+    requiredIds: ['wiaan_mulder', 'harry_brook'],
+    forbiddenIds: [],
+  },
 ];
 
 export function sha256Buffer(buf) {

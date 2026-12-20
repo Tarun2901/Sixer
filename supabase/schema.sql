@@ -135,12 +135,29 @@ as $$
 declare
   v_qid text := trim(coalesce(p_question_id, ''));
   v_eid text := trim(coalesce(p_entity_id, ''));
+  v_client_ip text := '';
   v_pick_count bigint;
   v_total_picks bigint;
   v_percentage numeric;
 begin
   if v_qid !~ '^[a-z0-9_]{3,80}$' or v_eid !~ '^[a-z0-9_]{2,80}$' then
     return jsonb_build_object('percentage', 0, 'total_picks', 0);
+  end if;
+
+  begin
+    v_client_ip := coalesce(
+      nullif(split_part(current_setting('request.headers', true)::jsonb ->> 'x-forwarded-for', ',', 1), ''),
+      'anon'
+    );
+  exception
+    when others then
+      v_client_ip := 'anon';
+  end;
+
+  -- Rate-limit answer-pick telemetry per client & per answer pair to mitigate automated rarity poisoning
+  if not public.consume_rate_limit('answer_pick_client', left(v_client_ip, 64), interval '1 minute', 40)
+     or not public.consume_rate_limit('answer_pick_pair', v_qid || ':' || v_eid, interval '1 minute', 30) then
+    return jsonb_build_object('percentage', 0, 'total_picks', 0, 'rate_limited', true);
   end if;
 
   insert into public.answer_picks (question_id, entity_id, pick_count)

@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { AlertTriangle, Award, Infinity as InfinityIcon } from 'lucide-react';
 import {
   ROOM_CODE_LENGTH,
@@ -115,6 +115,8 @@ export function App() {
   const initialChallenge = useMemo(() => parseChallengeFromUrl(), []);
   const initialRoomCode = useMemo(() => parseRoomCodeFromUrl(), []);
   const initialPrefs = useMemo(() => loadUserPrefs(), []);
+  const prefersReducedMotion = useReducedMotion();
+  const [activeRoomCode, setActiveRoomCode] = useState<string | null>(null);
 
   const {
     ready,
@@ -136,7 +138,7 @@ export function App() {
     getDrsHint,
     markDrsUsedOnCurrentBall,
     abandonOver,
-  } = useCricketEngine(initialChallenge);
+  } = useCricketEngine(initialChallenge, activeRoomCode);
 
   const [phase, setPhase] = useState<PlayPhase>(() => (initialChallenge ? 'playing' : 'home'));
   const [showScorecard, setShowScorecard] = useState<boolean>(false);
@@ -171,11 +173,14 @@ export function App() {
 
   const [displayName, setDisplayName] = useState<string>(() => loadDisplayName(stats.deviceId));
   const roomPlayerId = useMemo(() => getOrCreateRoomPlayerId(), []);
-  const [activeRoomCode, setActiveRoomCode] = useState<string | null>(null);
   const [isRoomHost, setIsRoomHost] = useState<boolean>(false);
   const [roomStatus, setRoomStatus] = useState<'idle' | 'connecting' | 'connected' | 'error'>('idle');
   const [roomError, setRoomError] = useState<string | null>(null);
   const [roomPlayers, setRoomPlayers] = useState<MultiplayerPlayer[]>([]);
+  const [guestRoomConfig, setGuestRoomConfig] = useState<{
+    difficulty: DifficultyMode;
+    category: CategoryFilter;
+  } | null>(null);
   const roomControllerRef = useRef<RoomController | null>(null);
   const activeRoomCodeRef = useRef<string | null>(null);
   const roomMatchStartedRef = useRef<boolean>(false);
@@ -207,9 +212,12 @@ export function App() {
     | { type: 'mode'; target: GameMode }
     | { type: 'daily_date'; dateKey?: string }
     | { type: 'party' }
+    | { type: 'party_leave' }
     | { type: 'browser_back' }
     | null
   >(null);
+  const abandonDialogRef = useRef<HTMLDivElement | null>(null);
+  const abandonPrevFocusRef = useRef<HTMLElement | null>(null);
   const [lastRejectedAttempt, setLastRejectedAttempt] = useState<{
     questionId: string;
     prompt: string;
@@ -327,6 +335,10 @@ export function App() {
         setTimeRemainingMs(nextMs);
       }
       lastFrameTimeRef.current = now;
+    }
+    if (pauseBudgetRemainingRef.current <= 0 && !pauseCapExhaustedRef.current) {
+      pauseCapExhaustedRef.current = true;
+      setPauseCapExhausted(true);
     }
     pauseActiveRef.current = true;
   }, []);
@@ -524,6 +536,7 @@ export function App() {
         categoryFilter: gameState.categoryFilter,
         results: nextResults,
         drsUsed: drsUsedInOver || Boolean(resolvedResult.usedDrs),
+        drsActiveBallIndex: null,
         deadlineMs: 0,
         ballIndex: resolvedResult.ballIndex,
       };
@@ -702,11 +715,11 @@ export function App() {
       return;
     }
 
-    const clockLive = !isReadyBeat && !awaitingOverPaint && !isModalPauseActive;
-    const deadlineMs = clockLive ? Date.now() + timerRemainingRef.current : 0;
+    const clockStarted = !isReadyBeat && !awaitingOverPaint;
+    const deadlineMs = clockStarted ? Date.now() + timerRemainingRef.current : 0;
 
     if (gameState.mode === 'DAILY_OVER') {
-      if (clockLive) {
+      if (clockStarted) {
         saveDailyActiveClock(gameState.dateKey, gameState.currentBallIndex, deadlineMs);
       }
     } else if (
@@ -720,6 +733,7 @@ export function App() {
         categoryFilter: gameState.categoryFilter,
         results: gameState.results,
         drsUsed: drsUsedInOver,
+        drsActiveBallIndex: drsActiveBallIdx,
         deadlineMs,
         ballIndex: gameState.currentBallIndex,
       };
@@ -735,7 +749,113 @@ export function App() {
     isModalPauseActive,
     activeChallenge,
     drsUsedInOver,
+    drsActiveBallIdx,
   ]);
+
+  // Persist accurate remaining wall-clock deadline right before tab unload/hide
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const flushClockOnHide = () => {
+      if (
+        !ready ||
+        !gameState ||
+        phase !== 'playing' ||
+        gameState.isOverComplete ||
+        isReadyBeat ||
+        awaitingOverPaint
+      ) {
+        return;
+      }
+      const nextDeadline = Date.now() + Math.max(0, timerRemainingRef.current);
+      if (gameState.mode === 'DAILY_OVER') {
+        saveDailyActiveClock(gameState.dateKey, gameState.currentBallIndex, nextDeadline);
+      } else if (!activeRoomCodeRef.current && !activeChallenge && gameState.results.length < 6) {
+        saveEndlessProgress({
+          seed: gameState.seed,
+          difficulty: gameState.difficulty,
+          categoryFilter: gameState.categoryFilter,
+          results: gameState.results,
+          drsUsed: drsUsedInOver,
+          drsActiveBallIndex: drsActiveBallIdx,
+          deadlineMs: nextDeadline,
+          ballIndex: gameState.currentBallIndex,
+        });
+      }
+    };
+    window.addEventListener('pagehide', flushClockOnHide);
+    window.addEventListener('beforeunload', flushClockOnHide);
+    return () => {
+      window.removeEventListener('pagehide', flushClockOnHide);
+      window.removeEventListener('beforeunload', flushClockOnHide);
+    };
+  }, [
+    ready,
+    gameState,
+    phase,
+    isReadyBeat,
+    awaitingOverPaint,
+    activeChallenge,
+    drsUsedInOver,
+    drsActiveBallIdx,
+  ]);
+
+  // Sync host-chosen Party Room speed & pack to connected guests
+  useEffect(() => {
+    if (!isRoomHost || !roomControllerRef.current) return;
+    void roomControllerRef.current.updateRoomConfig(partyDifficulty, partyCategory);
+  }, [isRoomHost, partyDifficulty, partyCategory]);
+
+  // Accessibility focus trap, Escape handling, and focus restoration for Abandon dialog
+  useEffect(() => {
+    if (!pendingAbandonAction) return undefined;
+    abandonPrevFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+    const dialog = abandonDialogRef.current;
+    if (dialog) {
+      const buttons = Array.from(dialog.querySelectorAll<HTMLButtonElement>('button:not([disabled])'));
+      (buttons[0] ?? dialog).focus({ preventScroll: true });
+    }
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setPendingAbandonAction(null);
+        return;
+      }
+      if (e.key === 'Tab' && abandonDialogRef.current) {
+        const focusables = Array.from(
+          abandonDialogRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        );
+        if (focusables.length === 0) {
+          e.preventDefault();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+        if (e.shiftKey) {
+          if (!active || active === first || !abandonDialogRef.current.contains(active)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (!active || active === last || !abandonDialogRef.current.contains(active)) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      const prev = abandonPrevFocusRef.current;
+      if (prev && typeof prev.focus === 'function' && document.contains(prev)) {
+        window.requestAnimationFrame(() => prev.focus({ preventScroll: true }));
+      }
+    };
+  }, [pendingAbandonAction]);
 
   // Unified high-precision clock & pause-budget loop (sub-0.2s pause-budget precision)
   useEffect(() => {
@@ -1002,7 +1122,8 @@ export function App() {
         categoryFilter: gameState.categoryFilter,
         results: gameState.results,
         drsUsed: drsUsedInOver,
-        deadlineMs: Date.now() + baseDurationMs,
+        drsActiveBallIndex: null,
+        deadlineMs: 0,
         ballIndex: nextIdx,
       };
       saveEndlessProgress(nextSaved);
@@ -1090,6 +1211,7 @@ export function App() {
       setIsRoomHost(false);
       setRoomStatus('idle');
       setRoomError(null);
+      setGuestRoomConfig(null);
     }
   }, []);
 
@@ -1119,7 +1241,9 @@ export function App() {
 
     const drsUsed = Boolean(saved.drsUsed || snap.results.some((r) => r.usedDrs));
     setDrsUsedInOver(drsUsed);
-    setDrsActiveBallIdx(null);
+    setDrsActiveBallIdx(
+      typeof saved.drsActiveBallIndex === 'number' ? saved.drsActiveBallIndex : null
+    );
     setActiveBallHint(null);
     setLastRevealRarity(null);
     setLastRevealedResult(null);
@@ -1327,6 +1451,7 @@ export function App() {
         categoryFilter: gameState.categoryFilter,
         results: gameState.results,
         drsUsed: true,
+        drsActiveBallIndex: gameState.currentBallIndex,
         deadlineMs: Date.now() + timerRemainingRef.current,
         ballIndex: gameState.currentBallIndex,
       };
@@ -1368,6 +1493,7 @@ export function App() {
         categoryFilter: gameState.categoryFilter,
         results: gameState.results,
         drsUsed: true,
+        drsActiveBallIndex: gameState.currentBallIndex,
         deadlineMs: Date.now() + boostedMs,
         ballIndex: gameState.currentBallIndex,
       };
@@ -1420,11 +1546,14 @@ export function App() {
         playerId: roomPlayerId,
         displayName: sanitizeDisplayName(displayName),
         isHost: host,
+        initialDifficulty: partyDifficulty,
+        initialCategory: partyCategory,
         onRoomCodeAssigned: (assignedCode) => {
           activeRoomCodeRef.current = assignedCode;
           setActiveRoomCode(assignedCode);
         },
         onPlayersChange: setRoomPlayers,
+        onRoomConfigChange: setGuestRoomConfig,
         onStartMatch: ({ seed, difficulty, category }) => {
           roomMatchStartedRef.current = true;
           closeAllModalsRef.current();
@@ -1525,6 +1654,7 @@ export function App() {
     setRoomStatus('idle');
     setRoomError(null);
     setRoomPlayers([]);
+    setGuestRoomConfig(null);
     clearUrlQueryParams();
   }, []);
 
@@ -1577,7 +1707,7 @@ export function App() {
     setSavedEndless(null);
     leaveActiveRoomIfNeeded();
 
-    if (action.type === 'home' || action.type === 'browser_back') {
+    if (action.type === 'home' || action.type === 'browser_back' || action.type === 'party_leave') {
       handleGoHome(true);
     } else if (action.type === 'party') {
       handleGoHome(true);
@@ -1609,24 +1739,21 @@ export function App() {
     setReportStatus('submitting');
     const reqKey = `${lastRejectedAttempt.questionId}:${lastRejectedAttempt.submittedText}:${Date.now()}`;
     reportRequestKeyRef.current = reqKey;
-    if (
-      phase === 'playing' &&
-      !settlingBallRef.current &&
-      !pauseCapExhaustedRef.current &&
-      pauseBudgetRemainingRef.current > 0
-    ) {
+    if (phase === 'playing' && !settlingBallRef.current) {
       activatePauseSync();
-      if (reportPauseTimeoutRef.current !== null) {
-        window.clearTimeout(reportPauseTimeoutRef.current);
-      }
-      setIsReportPause(true);
-      reportPauseTimeoutRef.current = window.setTimeout(() => {
-        reportPauseTimeoutRef.current = null;
-        if (!modalsOpenRef.current) {
-          pauseActiveRef.current = false;
+      if (!pauseCapExhaustedRef.current && pauseBudgetRemainingRef.current > 0) {
+        if (reportPauseTimeoutRef.current !== null) {
+          window.clearTimeout(reportPauseTimeoutRef.current);
         }
-        setIsReportPause(false);
-      }, REPORT_GRACE_MS);
+        setIsReportPause(true);
+        reportPauseTimeoutRef.current = window.setTimeout(() => {
+          reportPauseTimeoutRef.current = null;
+          if (!modalsOpenRef.current) {
+            pauseActiveRef.current = false;
+          }
+          setIsReportPause(false);
+        }, REPORT_GRACE_MS);
+      }
     }
     void reportMissingAnswer({
       questionId: lastRejectedAttempt.questionId,
@@ -1793,6 +1920,9 @@ export function App() {
             roomSeed={
               activeRoomCode && gameState?.mode === 'ENDLESS_NETS' ? gameState.seed : null
             }
+            hostRoomConfig={
+              isRoomHost ? { difficulty: partyDifficulty, category: partyCategory } : guestRoomConfig
+            }
           />
         )}
       </AnimatePresence>
@@ -1809,7 +1939,11 @@ export function App() {
             aria-modal="true"
             aria-labelledby="abandon-dialog-title"
           >
-            <div className="w-full max-w-sm rounded-2xl broadcast-surface border border-white/15 p-5 space-y-4 shadow-2xl">
+            <div
+              ref={abandonDialogRef}
+              tabIndex={-1}
+              className="w-full max-w-sm rounded-2xl broadcast-surface border border-white/15 p-5 space-y-4 shadow-2xl focus:outline-none"
+            >
               <div className="flex items-start gap-3">
                 <div className="w-9 h-9 rounded-xl bg-[#F59E0B]/15 border border-[#F59E0B]/40 flex items-center justify-center shrink-0">
                   <AlertTriangle className="w-4 h-4 text-[#F59E0B]" />
@@ -1836,14 +1970,14 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => setPendingAbandonAction(null)}
-                  className="min-h-[40px] px-4 py-2 rounded-xl text-xs font-semibold bg-[#161D27] border border-white/12 text-[#F3F1EC] hover:bg-[#1D2633] cursor-pointer transition"
+                  className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold bg-[#161D27] border border-white/12 text-[#F3F1EC] hover:bg-[#1D2633] cursor-pointer transition"
                 >
                   Keep Playing
                 </button>
                 <button
                   type="button"
                   onClick={confirmAbandonAndProceed}
-                  className="min-h-[40px] px-4 py-2 rounded-xl font-display font-bold uppercase tracking-wider text-xs bg-[#E11D48] hover:bg-[#BE123C] text-white cursor-pointer transition"
+                  className="min-h-[44px] px-4 py-2 rounded-xl font-display font-bold uppercase tracking-wider text-xs bg-[#E11D48] hover:bg-[#BE123C] text-white cursor-pointer transition"
                 >
                   {activeRoomCode ? 'Leave Match' : 'Abandon Innings'}
                 </button>
@@ -1917,7 +2051,7 @@ export function App() {
   const isTimeCritical = phase === 'playing' && !isClockPaused && timeRemainingMs <= 5000;
 
   return (
-    <div className="h-dvh overflow-hidden stadium-backdrop flex flex-col justify-between relative text-[#F3F1EC]">
+    <div className="min-h-dvh sm:h-dvh overflow-x-hidden overflow-y-auto sm:overflow-hidden stadium-backdrop flex flex-col justify-between relative text-[#F3F1EC]">
       <BroadcastHUD
         mode={gameState.mode}
         difficulty={gameState.difficulty}
@@ -1954,6 +2088,18 @@ export function App() {
           setShowCareerStats(true);
         }}
         onOpenMultiplayer={handleOpenMultiplayer}
+        onLeaveRoom={
+          activeRoomCode
+            ? () => {
+                if (!gameState.isOverComplete && gameState.results.length < 6) {
+                  activatePauseSync();
+                  setPendingAbandonAction({ type: 'party_leave' });
+                } else {
+                  handleLeaveRoom();
+                }
+              }
+            : undefined
+        }
         onOpenHome={() => handleGoHome()}
         onOpenHelp={() => {
           activatePauseSync();
@@ -1963,16 +2109,16 @@ export function App() {
         isOverComplete={gameState.isOverComplete}
         isMatchLocked={!gameState.isOverComplete}
         isReadyBeat={isReadyBeat}
-        pauseWarning={pauseRequested && pauseCapExhausted}
+        pauseWarning={pauseCapExhausted}
       />
 
       <main className="flex-1 min-h-0 w-full max-w-6xl mx-auto px-3 sm:px-6 py-1.5 sm:py-2 flex flex-col items-center justify-between gap-1 sm:gap-2">
         {gameState.currentPrompt && (
           <motion.div
             key={gameState.currentQuestionId}
-            initial={{ opacity: 0, y: -6 }}
+            initial={prefersReducedMotion ? false : { opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
             className="w-full max-w-3xl broadcast-surface rounded-2xl px-4 py-3 sm:px-6 sm:py-3.5 text-center shrink-0"
           >
             <div className="flex items-center justify-center gap-2 text-[11px] font-mono-tabular uppercase tracking-widest mb-1.5">
@@ -1992,7 +2138,7 @@ export function App() {
           </motion.div>
         )}
 
-        <div className="flex-1 min-h-[120px] sm:min-h-[180px] w-full flex items-center justify-center">
+        <div className="sixer-stadium-stage flex-1 min-h-[84px] sm:min-h-[160px] w-full flex items-center justify-center">
           <StadiumCanvas event={stadiumEvent} isTimeCritical={isTimeCritical} />
         </div>
       </main>

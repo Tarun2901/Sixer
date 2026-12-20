@@ -40,6 +40,7 @@ interface MultiplayerModalProps {
   onLeaveRoom: () => void;
   onClose: () => void;
   roomSeed?: number | null;
+  hostRoomConfig?: { difficulty: DifficultyMode; category: CategoryFilter } | null;
 }
 
 export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
@@ -62,6 +63,7 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
   onLeaveRoom,
   onClose,
   roomSeed = null,
+  hostRoomConfig = null,
 }) => {
   const [joinCode, setJoinCode] = useState<string>(initialJoinCode ?? '');
   const [localError, setLocalError] = useState<string | null>(null);
@@ -107,7 +109,7 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
   return (
     <ModalShell
       title="Live Party Room"
-      subtitle="2 to 6 players synced live (No sign-up required)"
+      subtitle="2–6 players synced live • Friendly-Trust honor mode (client-validated)"
       icon={<Users className="w-4 h-4 text-[#A78BFA]" />}
       closeLabel="Close multiplayer lobby"
       onClose={onClose}
@@ -173,7 +175,7 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
                 onDisplayNameChange(sanitizeDisplayNameInput(e.target.value));
               }}
               placeholder="Enter name (e.g. KohliFan99)"
-              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl broadcast-inset text-sm text-[#F3F1EC] placeholder:text-[#8292A6] focus:outline-none focus:border-[#22C55E]/70"
+              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl broadcast-inset text-base sm:text-sm text-[#F3F1EC] placeholder:text-[#8292A6] focus:outline-none focus:border-[#22C55E]/70"
             />
           </div>
 
@@ -226,13 +228,13 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
                   }}
                   placeholder="CODE (e.g. X7K2P9)"
                   aria-label="Room code"
-                  className="mt-2 w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#090C10] border border-white/12 font-mono-tabular uppercase tracking-widest text-sm text-center text-[#F3F1EC] placeholder:text-[#8292A6] focus:outline-none focus:border-[#8B5CF6]/70"
+                  className="mt-2 w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#090C10] border border-white/12 font-mono-tabular uppercase tracking-widest text-base sm:text-sm text-center text-[#F3F1EC] placeholder:text-[#8292A6] focus:outline-none focus:border-[#8B5CF6]/70"
                 />
               </div>
               <button
                 type="submit"
                 disabled={connectionStatus === 'connecting'}
-                className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl font-display font-bold uppercase tracking-wider text-sm bg-[#8B5CF6] hover:bg-[#7C3AED] text-white disabled:opacity-45 cursor-pointer transition active:scale-[0.985]"
+                className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl font-display font-bold uppercase tracking-wider text-sm bg-[#7C3AED] hover:bg-[#6D28D9] text-white disabled:opacity-45 cursor-pointer transition active:scale-[0.985]"
               >
                 <Radio className="w-4 h-4" />
                 <span>{connectionStatus === 'connecting' ? 'Joining...' : 'Join Match'}</span>
@@ -406,20 +408,32 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
               </div>
             </div>
           ) : (
-            <div className="flex items-center justify-between gap-3 pt-1">
-              <div className="text-xs text-[#9CA8B8] animate-pulse">
-                {connectionStatus === 'connected'
-                  ? 'Waiting for host to start the 6-ball match...'
-                  : 'Checking room code and host availability...'}
+            <div className="space-y-3 pt-1">
+              {hostRoomConfig && (
+                <div className="px-3 py-2 rounded-xl broadcast-inset text-xs font-mono-tabular text-[#9CA8B8] flex flex-wrap items-center justify-between gap-2">
+                  <span>Host Settings:</span>
+                  <span className="text-[#F3F1EC] font-semibold">
+                    {DIFFICULTY_META[hostRoomConfig.difficulty].label} ({DIFFICULTY_META[hostRoomConfig.difficulty].seconds}s) &bull;{' '}
+                    {CATEGORY_OPTIONS.find((c) => c.id === hostRoomConfig.category)?.shortLabel ??
+                      'All'}
+                  </span>
+                </div>
+              )}
+              <div className="flex items-center justify-between gap-3">
+                <div className="text-xs text-[#9CA8B8] animate-pulse">
+                  {connectionStatus === 'connected'
+                    ? 'Waiting for host to start the 6-ball match...'
+                    : 'Checking room code and host availability...'}
+                </div>
+                <button
+                  type="button"
+                  onClick={onLeaveRoom}
+                  className="min-h-[44px] inline-flex items-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold bg-[#E11D48]/15 text-[#FDA4AF] border border-[#E11D48]/35 hover:bg-[#E11D48]/25 cursor-pointer transition"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Leave</span>
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={onLeaveRoom}
-                className="min-h-[44px] inline-flex items-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold bg-[#E11D48]/15 text-[#FDA4AF] border border-[#E11D48]/35 hover:bg-[#E11D48]/25 cursor-pointer transition"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>Leave</span>
-              </button>
             </div>
           )}
         </div>

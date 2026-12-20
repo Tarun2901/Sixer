@@ -205,6 +205,13 @@ a:focus-visible {
   animation: sixer-micro-shake 0.45s ease-out both;
 }
 
+@media (max-height: 600px) {
+  .sixer-stadium-stage {
+    min-height: 64px !important;
+    max-height: 112px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-pavilion-rise,
   .animate-pavilion-delay-1,

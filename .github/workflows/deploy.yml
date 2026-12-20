@@ -27,6 +27,19 @@ jobs:
       - run: npm run validate:data
       - run: npm run test:cpp
       - run: npm run test:trust
+      - run: npm run test:oracle
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 3.1.74
+      - name: Build fresh Wasm from C++ source when key secret is set
+        env:
+          SIXER_DATA_KEY: ${{ secrets.SIXER_DATA_KEY }}
+        run: |
+          if [ -n "$SIXER_DATA_KEY" ]; then
+            node scripts/encrypt-data.mjs --header-only
+            npm run build:wasm
+            npm run test:oracle
+          fi
       - run: npm run build
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}

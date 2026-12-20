@@ -286,7 +286,7 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
           <button
             type="button"
             onClick={handleShare}
-            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-display font-bold uppercase tracking-wider text-xs sm:text-[13px] bg-[#8B5CF6] hover:bg-[#7C3AED] text-white transition cursor-pointer active:scale-[0.985] whitespace-nowrap"
+            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-display font-bold uppercase tracking-wider text-xs sm:text-[13px] bg-[#7C3AED] hover:bg-[#6D28D9] text-white transition cursor-pointer active:scale-[0.985] whitespace-nowrap"
           >
             {copied ? <Check className="w-4 h-4 shrink-0" /> : <Share2 className="w-4 h-4 shrink-0" />}
             <span>{copied ? 'Copied!' : 'Share Text'}</span>
@@ -558,7 +558,7 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
             <div className="flex items-center justify-between gap-2 mb-2.5">
               <div className="flex items-center gap-2 text-xs font-display font-bold uppercase tracking-wider text-[#DDD6FE]">
                 <Trophy className="w-4 h-4 text-[#F59E0B]" />
-                <span>Multiplayer Podium</span>
+                <span>Multiplayer Podium (Friendly Trust)</span>
               </div>
               {!isRoomHost && (
                 <span className="text-[11px] font-mono-tabular text-[#9CA8B8]">

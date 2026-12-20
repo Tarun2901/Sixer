@@ -280,6 +280,44 @@ assert.ok(validBall);
 assert.equal(validBall.displayName, 'Tester');
 assert.equal(validBall.runs, 4);
 
+// Ball-slot overwrite after reveal MUST be ignored (no score tampering mid-match)
+assert.equal(
+  tracker.acceptBallResult({
+    type: 'BALL_RESULT',
+    playerId: 'guest_002',
+    displayName: 'Tester',
+    ballIndex: 0,
+    runs: 6,
+    tierLabel: 'Out of the Park',
+    reason: 'answered',
+  }),
+  null
+);
+
+// Mismatched presence key, duplicate playerIds, and backdated joinedAt spoofing cannot bump existing entrants
+const spoofAttempt = tracker.reconcilePresence({
+  ...presence,
+  'spoof_key': [{ playerId: 'guest_002', displayName: 'FakeDup', isHost: true, joinedAt: '1999-01-01T00:00:00Z' }],
+  'backdate_008': [{ playerId: 'backdate_008', displayName: 'Backdater', isHost: true, joinedAt: '1999-01-01T00:00:00Z' }],
+});
+assert.equal(spoofAttempt.players.length, MAX_PARTY_PLAYERS);
+assert.equal(tracker.getHostId(), 'host_0001');
+assert.equal(tracker.isPlayerAdmitted('backdate_008'), false);
+assert.ok(spoofAttempt.rejectedOverflowIds.includes('backdate_008'));
+
+// Host presence also propagates read-only room speed & category config to guests
+const withRoomConfig = tracker.reconcilePresence({
+  ...presence,
+  'host_0001': [{ ...presence['host_0001'][0], roomDifficulty: 'hard', roomCategory: 'Players' }],
+});
+assert.deepEqual(withRoomConfig.hostConfig, { difficulty: 'hard', category: 'Players' });
+
+// Host leaving clears host status cleanly without locking room forever when unstarted
+const afterHostLeave = tracker.reconcilePresence({
+  'guest_002': presence['guest_002'],
+});
+assert.equal(afterHostLeave.hasHost, false);
+
 // 5. Verify SQL schema explicitly drops public select policies & does not return device_id in leaderboard
 const schemaSql = fs.readFileSync(path.resolve('supabase/schema.sql'), 'utf8');
 assert.ok(schemaSql.includes('drop policy if exists "Allow public read of daily scores"'));
@@ -331,6 +369,9 @@ const mockStoreData = new Map<string, string>([
   ['sixer_daily_v2_2026-12-01', JSON.stringify({ dateKey: '2026-12-01', results: [], completed: false })],
   ['sixer_daily_v2_2026-12-02', JSON.stringify({ dateKey: '2026-12-02', results: [{ runs: 6 }], completed: true })],
   ['sixer_daily_v2_2026-12-18', JSON.stringify({ dateKey: '2026-12-18', results: [], completed: false, started: true })],
+  ['sixer_daily_drs_bad-date', '1'],
+  ['sixer_daily_drs_2026-12-01', '1'],
+  ['sixer_daily_drs_2026-12-18', '1'],
   ['sixer_daily_active_clock_v1', JSON.stringify({ dateKey: '2026-12-17', ballIndex: 0, deadlineMs: 12345 })],
 ]);
 const mockStorage = {
@@ -348,9 +389,10 @@ const mockStorage = {
   },
 };
 const prunedCount = pruneOldDailyStorageKeys(mockStorage, '2026-12-18', ['2026-12-02']);
-assert.equal(prunedCount, 4); // v1 key + invalid key + stale incomplete 12-01 + stale active clock
+assert.equal(prunedCount, 6); // v1 key + invalid key + stale incomplete 12-01 + invalid/stale DRS keys + stale active clock
 assert.equal(mockStoreData.has('sixer_daily_v2_2026-12-02'), true);
 assert.equal(mockStoreData.has('sixer_daily_v2_2026-12-18'), true);
+assert.equal(mockStoreData.has('sixer_daily_drs_2026-12-18'), true);
 
 const cryptoCpp = fs.readFileSync(path.resolve('cpp/src/crypto.cpp'), 'utf8');
 assert.ok(cryptoCpp.includes('#elif defined(SIXER_ALLOW_TEST_FALLBACK_KEY)'));

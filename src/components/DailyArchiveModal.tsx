@@ -176,7 +176,7 @@ export const DailyArchiveModal: React.FC<DailyArchiveModalProps> = ({
                     <button
                       type="button"
                       onClick={() => onSelectArchiveDate(entry.dateKey)}
-                      className="min-h-[40px] inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-display font-bold uppercase tracking-wider bg-[#161D27] hover:bg-[#22C55E] text-[#F3F1EC] hover:text-[#090C10] border border-white/15 transition cursor-pointer"
+                      className="min-h-[44px] inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-display font-bold uppercase tracking-wider bg-[#161D27] hover:bg-[#22C55E] text-[#F3F1EC] hover:text-[#090C10] border border-white/15 transition cursor-pointer"
                     >
                       <Play className="w-3 h-3 fill-current" />
                       <span>

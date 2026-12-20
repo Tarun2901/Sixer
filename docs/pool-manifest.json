@@ -1,16 +1,16 @@
 {
   "version": 1,
   "generatedThrough": "2026-12",
-  "entityCount": 938,
+  "entityCount": 960,
   "questionCount": 215,
-  "closedCount": 54,
-  "openCount": 161,
+  "closedCount": 57,
+  "openCount": 158,
   "dailyOverCount": 60,
   "encryptedBlobPath": "public/data/sixer.dat",
-  "encryptedBytes": 146695,
-  "encryptedSha256": "88d7647420129d6cbb72f9d448383d27a8029de54f20c0607057ca8f94da4ede",
+  "encryptedBytes": 149148,
+  "encryptedSha256": "3bbe281a2a2a0635f31fc5a1f1eb3148084374309474457e48fa8f7653fda519",
   "auditDocPath": "docs/POOL_AUDIT.md",
-  "auditDocSha256": "6c529fc4687b0eab7d07f14570fa278f05e82a5e774892136ff72aeed74eb4ac",
+  "auditDocSha256": "120bfb9d2ebef8999b0b506196f4a6a9d9cd9d72e4c234e43a0d5f9c9b007cc3",
   "questions": [
     {
       "id": "q_100_in_100th_test",
@@ -33,16 +33,16 @@
       "category": "Players",
       "difficulty": "medium",
       "classification": "open-curated",
-      "poolSize": 16,
+      "poolSize": 26,
       "verifiedThrough": "2026-12",
       "tierHistogram": {
         "1": 2,
-        "2": 3,
-        "3": 3,
-        "4": 4,
+        "2": 6,
+        "3": 9,
+        "4": 5,
         "6": 4
       },
-      "contentHash": "0ea402b2a7c5353b1c891eb82012f7a365659cf35d3d38640af53eb1eda32017"
+      "contentHash": "7e56548aa2482db78f477cbac9888d196a4d10a333a37770f2f793084560661d"
     },
     {
       "id": "q_100_test_catches",
@@ -432,17 +432,17 @@
       "id": "q_300_odi_matches",
       "category": "Records & Tournaments",
       "difficulty": "hard",
-      "classification": "open-curated",
-      "poolSize": 18,
+      "classification": "closed-complete",
+      "poolSize": 22,
       "verifiedThrough": "2026-12",
       "tierHistogram": {
-        "1": 3,
+        "1": 4,
         "2": 3,
-        "3": 4,
-        "4": 4,
+        "3": 6,
+        "4": 5,
         "6": 4
       },
-      "contentHash": "cbfa8dfc8ee08fd948c471daae1f8b59bbb7e683a77e9f304d17658e4e445467"
+      "contentHash": "7f3dc1c5fe67e47581942bf722ed9faaadb4952c64a06f95d0fc8709d5f4f1b1"
     },
     {
       "id": "q_300_odi_wickets",
@@ -1457,16 +1457,16 @@
       "category": "Players",
       "difficulty": "easy",
       "classification": "open-curated",
-      "poolSize": 18,
+      "poolSize": 20,
       "verifiedThrough": "2026-12",
       "tierHistogram": {
         "1": 3,
         "2": 3,
         "3": 3,
-        "4": 4,
-        "6": 5
+        "4": 5,
+        "6": 6
       },
-      "contentHash": "6b63e21ed2415e9583af40cafb6393866b13ff578e8d487d0eddfb3b9289b3c6"
+      "contentHash": "17d8decbeb9ae06c1b0e0799936a790d264dbf24d4d777f644ffd6b329dc1760"
     },
     {
       "id": "q_indian_t20wc_2007",
@@ -1537,16 +1537,16 @@
       "category": "Players",
       "difficulty": "easy",
       "classification": "open-curated",
-      "poolSize": 16,
+      "poolSize": 21,
       "verifiedThrough": "2026-12",
       "tierHistogram": {
         "1": 3,
         "2": 3,
-        "3": 3,
-        "4": 4,
+        "3": 4,
+        "4": 8,
         "6": 3
       },
-      "contentHash": "e80e02619ec8d39da102bec361002ee97c2fb0d2cb0cde6373b29ad72ce550c0"
+      "contentHash": "00ab76859d405c1e2337e7e30ba3fcbb82da7ee3671e298bc9ae86a89de0a727"
     },
     {
       "id": "q_intl_coaches",
@@ -1744,7 +1744,7 @@
       "id": "q_ipl_hat_trick",
       "category": "Records & Tournaments",
       "difficulty": "medium",
-      "classification": "open-curated",
+      "classification": "closed-complete",
       "poolSize": 19,
       "verifiedThrough": "2026-12",
       "tierHistogram": {
@@ -1754,7 +1754,7 @@
         "4": 4,
         "6": 5
       },
-      "contentHash": "ee38dd337ae3b9ebc2e82a0ba9d450e76ff31c5701a7e3a5e22f847086a6dd6e"
+      "contentHash": "16c67647c89529def9dbe3466db47769f0b7b382861f67ef9f28409de0229fdd"
     },
     {
       "id": "q_ipl_head_coaches",
@@ -1969,16 +1969,16 @@
       "category": "Players",
       "difficulty": "easy",
       "classification": "open-curated",
-      "poolSize": 17,
+      "poolSize": 33,
       "verifiedThrough": "2026-12",
       "tierHistogram": {
         "1": 3,
-        "2": 3,
-        "3": 3,
-        "4": 4,
-        "6": 4
+        "2": 5,
+        "3": 5,
+        "4": 11,
+        "6": 9
       },
-      "contentHash": "29b46e3c0b4b76b79a129f5a4b464d47e72b2d83b1eb36f11383eab34b250a49"
+      "contentHash": "11fd2d0f1543bfffa810bf8e6636241a33aa4efa6ec5df2283f82dd3c0a8786c"
     },
     {
       "id": "q_left_arm_orthodox",
@@ -2033,16 +2033,16 @@
       "category": "Players",
       "difficulty": "easy",
       "classification": "open-curated",
-      "poolSize": 21,
+      "poolSize": 24,
       "verifiedThrough": "2026-12",
       "tierHistogram": {
         "1": 3,
         "2": 3,
         "3": 4,
-        "4": 5,
-        "6": 6
+        "4": 7,
+        "6": 7
       },
-      "contentHash": "a881509345f2ed60451a78526b88732677f3ffec25df09049700599f2d3069a8"
+      "contentHash": "85eccca0aa3cd8a32532ac1335d96e5c008041716a11965930818f1d5debaf72"
     },
     {
       "id": "q_lords_honours_board",
@@ -2401,16 +2401,16 @@
       "category": "Players",
       "difficulty": "easy",
       "classification": "open-curated",
-      "poolSize": 17,
+      "poolSize": 19,
       "verifiedThrough": "2026-12",
       "tierHistogram": {
         "1": 3,
         "2": 3,
         "3": 3,
-        "4": 4,
-        "6": 4
+        "4": 5,
+        "6": 5
       },
-      "contentHash": "c98615a92bcfd124e57de09490feb70355ea252420b0fb083b9ef85572271bb3"
+      "contentHash": "3361e5a319d055d0ffa810bb6bbab773395f61b268a89a1327f70be4e0022e90"
     },
     {
       "id": "q_pak_men_coaches",
@@ -2912,17 +2912,17 @@
       "id": "q_test_300",
       "category": "Players",
       "difficulty": "medium",
-      "classification": "open-curated",
-      "poolSize": 28,
+      "classification": "closed-complete",
+      "poolSize": 29,
       "verifiedThrough": "2026-12",
       "tierHistogram": {
         "1": 3,
         "2": 4,
         "3": 5,
         "4": 9,
-        "6": 7
+        "6": 8
       },
-      "contentHash": "65a71a47da067cfb0fe398fa165e0f45a18cf0c1858eb7ce6d87c616dd589ba6"
+      "contentHash": "55c84a8bf6c64ee67765d112e5659777b90c94062ebe238d8c8219f72334c62b"
     },
     {
       "id": "q_test_4th_innings_centuries",

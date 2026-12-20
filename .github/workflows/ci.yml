@@ -35,12 +35,15 @@ jobs:
       - name: Run server-trust and validation tests
         run: npm run test:trust
 
+      - name: Run Wasm oracle known-answer & manifest parity suite
+        run: npm run test:oracle
+
       - name: Setup Emscripten SDK
         uses: mymindstorm/setup-emsdk@v14
         with:
           version: 3.1.74
 
-      - name: Verify Wasm C++20 build (production key or CI fallback)
+      - name: Compile C++20 Wasm & verify against real dataset when key available
         env:
           SIXER_DATA_KEY: ${{ secrets.SIXER_DATA_KEY }}
         run: |
@@ -53,6 +56,7 @@ jobs:
               -s WASM=1 -s MODULARIZE=1 -s EXPORT_ES6=1 -s ENVIRONMENT=web \
               -s ALLOW_MEMORY_GROWTH=1 -s EXPORT_NAME=createSixerEngine --bind \
               -o /tmp/sixer_engine_ci.js
+            node scripts/probe-wasm-oracle.mjs --wasm-js=/tmp/sixer_engine_ci.js --wasm-bin=/tmp/sixer_engine_ci.wasm
           else
             em++ -std=c++20 -O3 -Wall -Wextra -Werror -Wno-version-check \
               -DSIXER_ALLOW_TEST_FALLBACK_KEY \

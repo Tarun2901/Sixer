@@ -270,6 +270,7 @@ test.describe('Phase 5: Mobile 360px, Self-Hosted Assets, Spoiler-Free PNG & Off
     page,
     context,
   }) => {
+    await mockExternalSupabase(context);
     await page.setViewportSize({ width: 390, height: 844 });
     const page2 = await context.newPage();
 
@@ -658,7 +659,7 @@ test.describe('Phase 5: Two-Client Party E2E & XSS-Safe Leaderboard', () => {
 
       // Finish host match -> verify Party Scorecard header says Party Match (not Endless Nets) and Home Endless settings stay decoupled
       for (let i = 0; i < 6; i += 1) {
-        await hostPage.getByRole('button', { name: /Leave/i }).click();
+        await hostPage.getByRole('button', { name: /Leave delivery/i }).click();
         await hostPage
           .getByRole('button', { name: i < 5 ? /Next Ball/i : /View Scorecard/i })
           .click();
@@ -682,5 +683,122 @@ test.describe('Phase 5: Two-Client Party E2E & XSS-Safe Leaderboard', () => {
       await hostContext.close();
       await guestContext.close();
     }
+  });
+
+  test('D5 archive stats exclusion, D6 focus trap & tap targets, D7 320x568 / 390x500 layout, and D8 Endless resume deadline', async ({
+    page,
+    context,
+  }) => {
+    await mockExternalSupabase(context);
+
+    // 1. D7 320x568 layout check on Home + Gameplay + D6 >=44px targets & >=16px input
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: /Enter the Nets/i })).toBeEnabled({
+      timeout: 15_000,
+    });
+
+    const homeBoxStats = await page.evaluate(() => {
+      const badge = document.querySelector('[data-testid="pavilion-status-badge"]')?.getBoundingClientRect();
+      const career = document.querySelector('button[aria-label="Career Stats"]')?.getBoundingClientRect();
+      return {
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        gap: badge && career ? career.left - badge.right : 0,
+      };
+    });
+    expect(homeBoxStats.overflow).toBe(false);
+    expect(homeBoxStats.gap).toBeGreaterThanOrEqual(8);
+
+    // 2. D6 ModalShell focus trap (Tab stays inside Rules modal) + Escape restores focus
+    const rulesBtn = page.getByRole('button', { name: /How to play SIXER/i });
+    await rulesBtn.focus();
+    await rulesBtn.click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    for (let i = 0; i < 6; i += 1) {
+      await page.keyboard.press('Tab');
+      const inside = await page.evaluate(() => {
+        const dialog = document.querySelector('[role="dialog"]');
+        return Boolean(dialog && document.activeElement && dialog.contains(document.activeElement));
+      });
+      expect(inside).toBe(true);
+    }
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(rulesBtn).toBeFocused();
+
+    // 3. D5 Archive Practice over MUST NOT increment Career Overs Played
+    await page.getByRole('button', { name: /Past Daily Archive/i }).click();
+    await page.getByRole('button', { name: /^(Play|Resume|Review)$/i }).first().click();
+    for (let i = 0; i < 6; i += 1) {
+      await page.getByRole('button', { name: /Leave delivery/i }).click();
+      await page
+        .getByRole('button', { name: i < 5 ? /Next Ball/i : /View Scorecard/i })
+        .click();
+    }
+    await page.getByRole('button', { name: /Close scorecard/i }).click();
+    await page.getByRole('button', { name: /Back to Match Pavilion/i }).click();
+
+    await page.getByRole('button', { name: /Career Stats/i }).click();
+    await expect(page.getByRole('dialog')).toContainText('Overs Played');
+    const oversCardText = await page
+      .getByRole('dialog')
+      .locator('.rounded-xl', { hasText: 'Overs Played' })
+      .first()
+      .textContent();
+    expect(oversCardText).toMatch(/Overs Played\s*0\b/);
+    await page.getByRole('button', { name: /History \(1\)/i }).click();
+    await expect(page.getByRole('dialog')).toContainText('(Archive)');
+    await page.getByRole('button', { name: /Close career stats/i }).click();
+
+    // 4. Endless gameplay on 320x568 + Abandon Escape/Tab trap + 390x500 keyboard-height check
+    await page.getByRole('button', { name: /Enter the Nets/i }).click();
+    await expect(page.getByText('Ball 1 of 6')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Play Shot/i })).toBeVisible();
+    const a11yMetrics = await page.evaluate(() => {
+      const input = document.querySelector('input[aria-label="Cricket trivia answer"]');
+      const leaveBtn = document.querySelector('button[aria-label="Leave delivery (Wicket)"]');
+      const playShot = Array.from(document.querySelectorAll('button')).find((b) =>
+        b.textContent?.includes('Play Shot')
+      );
+      const inputFontPx = input ? parseFloat(getComputedStyle(input).fontSize) : 0;
+      const leaveH = leaveBtn ? leaveBtn.getBoundingClientRect().height : 0;
+      const shotH = playShot ? playShot.getBoundingClientRect().height : 0;
+      const overflow = document.documentElement.scrollWidth > document.documentElement.clientWidth;
+      return { inputFontPx, leaveH, shotH, overflow };
+    });
+    expect(a11yMetrics.overflow).toBe(false);
+    expect(a11yMetrics.inputFontPx).toBeGreaterThanOrEqual(16);
+    expect(a11yMetrics.leaveH).toBeGreaterThanOrEqual(44);
+    expect(a11yMetrics.shotH).toBeGreaterThanOrEqual(44);
+
+    // 390x500 simulated mobile soft-keyboard height: prompt & input do not overlap
+    await page.setViewportSize({ width: 390, height: 500 });
+    const kbdLayout = await page.evaluate(() => {
+      const promptCard = document.querySelector('main h2')?.closest('div');
+      const form = document.querySelector('input[aria-label="Cricket trivia answer"]')?.closest('form');
+      if (!promptCard || !form) return { ok: false };
+      const pr = promptCard.getBoundingClientRect();
+      const fr = form.getBoundingClientRect();
+      return { ok: pr.bottom <= fr.top + 1 };
+    });
+    expect(kbdLayout.ok).toBe(true);
+
+    // Abandon dialog supports Escape & keeps over alive on Keep Playing
+    await page.getByRole('button', { name: /Back to Match Pavilion/i }).click();
+    await expect(page.getByRole('heading', { name: /Abandon this innings/i })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('heading', { name: /Abandon this innings/i })).toHaveCount(0);
+
+    // 5. D8 Endless reload preserves elapsed deadline (does not refill to 30.0s)
+    await page.waitForTimeout(3200);
+    await page.reload();
+    await expect(page.getByRole('button', { name: /Resume Endless Over/i })).toBeVisible({
+      timeout: 15_000,
+    });
+    await page.getByRole('button', { name: /Resume Endless Over/i }).click();
+    await expect(page.getByText('Ball 1 of 6')).toBeVisible();
+    const resumedClockText = await page.getByLabel('Shot clock timer').textContent();
+    const resumedSeconds = parseFloat((resumedClockText || '99').replace(/[^\d.]/g, ''));
+    expect(resumedSeconds).toBeLessThan(28.0);
   });
 });

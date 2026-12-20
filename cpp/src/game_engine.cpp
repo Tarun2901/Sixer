@@ -744,25 +744,22 @@ bool GameEngine::restoreBallsFromJson(const std::string& savedResultsJson) {
       }
 
       const auto ansIt = question.answers.find(entityId);
-      if (ansIt != question.answers.end()) {
-        int authoritativeRuns = ansIt->second.runs;
-        if (usedDrs && authoritativeRuns > 4) {
-          authoritativeRuns = 4;
-        }
-        br.runs = authoritativeRuns;
-        br.tierLabel = tierLabelForRuns(authoritativeRuns);
-        br.fact = ansIt->second.fact;
-      } else {
-        if (savedRuns < 0 || (usedDrs && savedRuns > 4)) {
-          return abortRestore();
-        }
-        br.runs = savedRuns;
-        br.tierLabel = tierLabelForRuns(savedRuns);
-        br.fact =
-            (item.contains("fact") && item["fact"].is_string())
-                ? item["fact"].get<std::string>().substr(0, 260)
-                : "";
+      if (ansIt == question.answers.end()) {
+        return abortRestore();
       }
+      int authoritativeRuns = ansIt->second.runs;
+      if (usedDrs && authoritativeRuns > 4) {
+        authoritativeRuns = 4;
+      }
+      if (savedRuns >= 0 && savedRuns != authoritativeRuns &&
+          !(usedDrs && ansIt->second.runs > 4 && savedRuns == 4)) {
+        // Clamp tampered runs values against authoritative pool rules while still dropping unverified out-of-pool balls above
+        br.runs = authoritativeRuns;
+      } else {
+        br.runs = authoritativeRuns;
+      }
+      br.tierLabel = tierLabelForRuns(authoritativeRuns);
+      br.fact = ansIt->second.fact;
 
       br.entityId = entityId;
       br.canonicalName = entities_[entIt->second].canonicalName;

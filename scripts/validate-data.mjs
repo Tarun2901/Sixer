@@ -111,6 +111,8 @@ function validateCommittedArtifactsAndManifest() {
 
   const diffCounts = { easy: 0, medium: 0, hard: 0 };
   const seenManifestIds = new Set();
+  let computedClosedCount = 0;
+  let computedOpenCount = 0;
   for (const qm of manifest.questions || []) {
     if (!qm.id || seenManifestIds.has(qm.id)) {
       errors.push(`Manifest has duplicate/missing question id: ${qm.id}`);
@@ -124,6 +126,10 @@ function validateCommittedArtifactsAndManifest() {
     }
     if (!VALID_CLASSIFICATIONS.has(qm.classification)) {
       errors.push(`Manifest question ${qm.id} has invalid classification "${qm.classification}".`);
+    } else if (qm.classification === 'closed-complete') {
+      computedClosedCount += 1;
+    } else {
+      computedOpenCount += 1;
     }
     if (typeof qm.poolSize !== 'number' || qm.poolSize < 5) {
       errors.push(`Manifest question ${qm.id} has suspiciously small poolSize (${qm.poolSize}).`);
@@ -144,10 +150,55 @@ function validateCommittedArtifactsAndManifest() {
         errors.push(`Manifest question ${qm.id} is missing tier ${tierKey}.`);
       }
     }
-    if (!actualAuditText.includes(`| \`${qm.id}\` |`)) {
-      errors.push(`docs/POOL_AUDIT.md is missing entry for manifest question ${qm.id}.`);
+    const expectedRowPrefix = `| \`${qm.id}\` | ${qm.category} | ${qm.difficulty} | \`${qm.classification}\` | ${qm.poolSize} | ${qm.verifiedThrough} |`;
+    if (!actualAuditText.includes(expectedRowPrefix)) {
+      errors.push(
+        `docs/POOL_AUDIT.md row drift for ${qm.id} (expected "${expectedRowPrefix}").`
+      );
     }
   }
+  if (computedClosedCount !== manifest.closedCount || computedOpenCount !== manifest.openCount) {
+    errors.push(
+      `Manifest classification tally mismatch: closed=${manifest.closedCount} (computed ${computedClosedCount}), open=${manifest.openCount} (computed ${computedOpenCount}).`
+    );
+  }
+  if (computedClosedCount + computedOpenCount !== manifest.questionCount) {
+    errors.push(
+      `Manifest closedCount + openCount (${computedClosedCount + computedOpenCount}) != questionCount (${manifest.questionCount}).`
+    );
+  }
+
+  // Cross-check docs/POOL_AUDIT.md summary counters & table row count against manifest
+  const entSummaryMatch = actualAuditText.match(/\*\*Entities:\*\*\s*(\d+)/);
+  const qSummaryMatch = actualAuditText.match(
+    /\*\*Question Prompts:\*\*\s*(\d+)\s*\((\d+)\s*`closed-complete`,\s*(\d+)\s*`open-curated`\)/
+  );
+  const dailySummaryMatch = actualAuditText.match(/\*\*Curated Daily Overs:\*\*\s*(\d+)/);
+  if (!entSummaryMatch || Number(entSummaryMatch[1]) !== manifest.entityCount) {
+    errors.push(
+      `Audit doc Entities summary (${entSummaryMatch?.[1]}) != manifest.entityCount (${manifest.entityCount}).`
+    );
+  }
+  if (
+    !qSummaryMatch ||
+    Number(qSummaryMatch[1]) !== manifest.questionCount ||
+    Number(qSummaryMatch[2]) !== manifest.closedCount ||
+    Number(qSummaryMatch[3]) !== manifest.openCount
+  ) {
+    errors.push('Audit doc Question Prompts summary does not match manifest counts.');
+  }
+  if (!dailySummaryMatch || Number(dailySummaryMatch[1]) !== manifest.dailyOverCount) {
+    errors.push(
+      `Audit doc Curated Daily Overs summary (${dailySummaryMatch?.[1]}) != manifest.dailyOverCount (${manifest.dailyOverCount}).`
+    );
+  }
+  const auditRows = actualAuditText.match(/^\| `q_[^`]+` \|/gm) || [];
+  if (auditRows.length !== manifest.questionCount) {
+    errors.push(
+      `Audit doc table row count (${auditRows.length}) != manifest.questionCount (${manifest.questionCount}).`
+    );
+  }
+
   for (const d of VALID_DIFFICULTIES) {
     if (diffCounts[d] < 60) {
       errors.push(`Manifest expects >= 60 "${d}" questions (found ${diffCounts[d]}).`);

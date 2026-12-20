@@ -1221,20 +1221,37 @@ void testPhase4HardeningAndFailSoftRestore() {
   assert(eng.entityCount() == 3);
   assert(eng.questionCount() == 6);
 
-  // Fail-soft restore when answer was re-tiered from 6 -> 4 AND when valid entity was removed from pool
-  const std::string savedRetierAndRemoved = R"json([
-    {"questionId": "q1", "reason": "answered", "entityId": "p1", "runs": 6, "usedDrs": false},
-    {"questionId": "q2", "reason": "answered", "entityId": "p_removed", "runs": 4, "fact": "Earlier valid ball.", "usedDrs": true}
+  // Re-tiered in-pool entity restores with authoritative tier; out-of-pool entities cannot mint 36/36
+  const std::string savedRetiered = R"json([
+    {"questionId": "q1", "reason": "answered", "entityId": "p1", "runs": 6, "usedDrs": false}
   ])json";
-  assert(eng.restoreDailyOver(2026, 12, 18, savedRetierAndRemoved));
+  assert(eng.restoreDailyOver(2026, 12, 18, savedRetiered));
   auto restoredSnap = eng.getGameState();
-  assert(restoredSnap.results.size() == 2);
+  assert(restoredSnap.results.size() == 1);
   assert(restoredSnap.results[0].runs == 4);  // Authoritative re-tiered value adopted!
-  assert(restoredSnap.results[1].runs == 4);  // Removed-after-play real entity preserved fail-softly!
 
   // Endless restore symmetry works too
   assert(eng.restoreEndlessOver(999u, "medium", "all", R"json([{"reason": "timeout", "runs": 0}])json"));
   assert(eng.getGameState().results.size() == 1);
+
+  // Out-of-pool entity (even if globally valid!) MUST be rejected -> forged 36/36 cannot restore
+  assert(!eng.restoreDailyOver(
+      2026, 12, 18,
+      R"json([{"questionId": "q2", "reason": "answered", "entityId": "p_removed", "runs": 6}])json"));
+  assert(eng.getGameState().totalRuns == 0);
+  assert(eng.getGameState().results.empty());
+
+  nlohmann::json forged36 = nlohmann::json::array({
+      {{"questionId", "q1"}, {"reason", "answered"}, {"entityId", "p_removed"}, {"runs", 6}},
+      {{"questionId", "q2"}, {"reason", "answered"}, {"entityId", "p1"}, {"runs", 6}},
+      {{"questionId", "q3"}, {"reason", "answered"}, {"entityId", "p2"}, {"runs", 6}},
+      {{"questionId", "q4"}, {"reason", "answered"}, {"entityId", "p1"}, {"runs", 6}},
+      {{"questionId", "q5"}, {"reason", "answered"}, {"entityId", "p2"}, {"runs", 6}},
+      {{"questionId", "q6"}, {"reason", "answered"}, {"entityId", "p_removed"}, {"runs", 6}},
+  });
+  assert(!eng.restoreDailyOver(2026, 12, 18, forged36.dump()));
+  assert(eng.getGameState().totalRuns == 0);
+  assert(eng.getGameState().results.empty());
 
   // Forged runs: 99 or nonexistent entity MUST still fail
   assert(!eng.restoreDailyOver(2026, 12, 18, R"json([{"questionId": "q1", "reason": "answered", "entityId": "p1", "runs": 99}])json"));

@@ -477,10 +477,13 @@ export interface PresenceMeta {
   displayName: string;
   isHost: boolean;
   joinedAt: string;
+  roomDifficulty?: DifficultyMode;
+  roomCategory?: CategoryFilter;
 }
 
 export interface RoomController {
   roomCode: string;
+  updateRoomConfig: (difficulty: DifficultyMode, category: CategoryFilter) => Promise<void>;
   sendStartMatch: (seed: number, difficulty: DifficultyMode, category?: CategoryFilter) => Promise<void>;
   sendBallResult: (
     ballIndex: number,
@@ -504,6 +507,8 @@ export interface RoomController {
 export class PartyRoomStateTracker {
   private readonly knownScores = new Map<string, MultiplayerBallScore[]>();
   private readonly admittedPlayerIds = new Set<string>();
+  private readonly firstSeenOrder = new Map<string, number>();
+  private nextSeenSeq = 1;
   private lockedHostId: string | null = null;
   private matchStarted = false;
 
@@ -525,40 +530,73 @@ export class PartyRoomStateTracker {
     players: MultiplayerPlayer[];
     hasHost: boolean;
     rejectedOverflowIds: string[];
+    hostConfig: { difficulty: DifficultyMode; category: CategoryFilter } | null;
   } {
     const candidates: Array<{
       playerId: string;
       displayName: string;
       claimsHost: boolean;
       joinedAt: string;
+      seenSeq: number;
+      roomDifficulty?: DifficultyMode;
+      roomCategory?: CategoryFilter;
     }> = [];
+    const seenIds = new Set<string>();
 
-    for (const metas of Object.values(presenceState)) {
+    for (const [presenceKey, metas] of Object.entries(presenceState)) {
       if (!Array.isArray(metas) || metas.length === 0) continue;
       const latest = metas[0];
       if (!latest || typeof latest !== 'object') continue;
 
       const rawId = typeof latest.playerId === 'string' ? latest.playerId.trim() : '';
       if (!VALID_DEVICE_OR_PLAYER_ID_RE.test(rawId)) continue;
+      // Enforce presence key matches payload playerId and deduplicate duplicate claims
+      if (presenceKey !== rawId || seenIds.has(rawId)) continue;
+      seenIds.add(rawId);
 
       const joinedAt =
         typeof latest.joinedAt === 'string' && latest.joinedAt.length <= 40
           ? latest.joinedAt
           : '';
 
+      const roomDifficulty: DifficultyMode | undefined =
+        latest.roomDifficulty === 'easy' ||
+        latest.roomDifficulty === 'medium' ||
+        latest.roomDifficulty === 'hard'
+          ? latest.roomDifficulty
+          : undefined;
+      const roomCategory =
+        latest.roomCategory !== undefined ? normalizeCategoryFilter(latest.roomCategory) : undefined;
+
       candidates.push({
         playerId: rawId,
         displayName: sanitizeDisplayName(latest.displayName),
         claimsHost: Boolean(latest.isHost),
         joinedAt,
+        seenSeq: this.firstSeenOrder.get(rawId) ?? Number.MAX_SAFE_INTEGER,
+        roomDifficulty,
+        roomCategory,
       });
     }
 
-    // Deterministic admission order before applying the 6-player cap
+    // Deterministic admission order: prior seen occupants first (resists backdated joinedAt spoofing),
+    // then timestamp/lexical tie-break for brand-new entrants within the same snapshot.
     candidates.sort((a, b) => {
+      if (a.seenSeq !== b.seenSeq) return a.seenSeq - b.seenSeq;
       const timeCmp = a.joinedAt.localeCompare(b.joinedAt);
       return timeCmp !== 0 ? timeCmp : a.playerId.localeCompare(b.playerId);
     });
+
+    for (const c of candidates) {
+      if (!this.firstSeenOrder.has(c.playerId)) {
+        this.firstSeenOrder.set(c.playerId, this.nextSeenSeq++);
+      }
+    }
+    for (const trackedSeenId of Array.from(this.firstSeenOrder.keys())) {
+      if (!seenIds.has(trackedSeenId)) {
+        this.firstSeenOrder.delete(trackedSeenId);
+      }
+    }
 
     const admitted = candidates.slice(0, MAX_PARTY_PLAYERS);
     const rejectedOverflowIds = candidates.slice(MAX_PARTY_PLAYERS).map((c) => c.playerId);
@@ -593,8 +631,18 @@ export class PartyRoomStateTracker {
 
     const hasHost =
       this.lockedHostId !== null && this.admittedPlayerIds.has(this.lockedHostId);
+    const hostCandidate = hasHost
+      ? admitted.find((c) => c.playerId === this.lockedHostId)
+      : undefined;
+    const hostConfig =
+      hostCandidate && hostCandidate.roomDifficulty
+        ? {
+            difficulty: hostCandidate.roomDifficulty,
+            category: hostCandidate.roomCategory ?? ('all' as CategoryFilter),
+          }
+        : null;
 
-    return { players, hasHost, rejectedOverflowIds };
+    return { players, hasHost, rejectedOverflowIds, hostConfig };
   }
 
   acceptStartMatch(rawPayload: unknown): RoomStartMatchPayload | null {
@@ -666,18 +714,22 @@ export class PartyRoomStateTracker {
 
     const displayName = sanitizeDisplayName(msg.displayName);
     const existing = this.knownScores.get(playerId) ?? [];
-    const filtered = existing.filter((b) => b.ballIndex !== ballIndex);
-    if (filtered.length >= 6) return null;
+    // Lock each ball slot after reveal: ignore duplicate/overwrite frames for an already-recorded ballIndex
+    if (existing.some((b) => b.ballIndex === ballIndex)) return null;
+    if (existing.length >= 6) return null;
 
-    filtered.push({
-      ballIndex: ballIndex as number,
-      runs: runs as number,
-      tierLabel,
-      canonicalName,
-      reason,
-    });
-    filtered.sort((a, b) => a.ballIndex - b.ballIndex);
-    this.knownScores.set(playerId, filtered.slice(0, 6));
+    const updated = [
+      ...existing,
+      {
+        ballIndex: ballIndex as number,
+        runs: runs as number,
+        tierLabel,
+        canonicalName,
+        reason,
+      },
+    ];
+    updated.sort((a, b) => a.ballIndex - b.ballIndex);
+    this.knownScores.set(playerId, updated.slice(0, 6));
 
     return {
       type: 'BALL_RESULT',
@@ -697,7 +749,10 @@ export function connectMultiplayerRoom(options: {
   playerId: string;
   displayName: string;
   isHost: boolean;
+  initialDifficulty?: DifficultyMode;
+  initialCategory?: CategoryFilter;
   onPlayersChange: (players: MultiplayerPlayer[]) => void;
+  onRoomConfigChange?: (config: { difficulty: DifficultyMode; category: CategoryFilter }) => void;
   onStartMatch: (payload: RoomStartMatchPayload) => void;
   onBallResult: (payload: RoomBallResultPayload) => void;
   onStatusChange: (status: 'connecting' | 'connected' | 'error', errorMessage?: string) => void;
@@ -731,6 +786,9 @@ export function connectMultiplayerRoom(options: {
   let closed = false;
   let notifiedConnected = false;
   let seenHost = options.isHost;
+  let currentDifficulty: DifficultyMode = options.initialDifficulty ?? 'medium';
+  let currentCategory: CategoryFilter = options.initialCategory ?? 'all';
+  const selfJoinedAt = new Date().toISOString();
   let connectTimeoutId: number | null = null;
   let hostVerifyTimeoutId: number | null = null;
   let collisionCheckTimeoutId: number | null = null;
@@ -771,7 +829,7 @@ export function connectMultiplayerRoom(options: {
   const syncPresencePlayers = () => {
     if (closed || !activeChannel) return;
     const state = activeChannel.presenceState<Partial<PresenceMeta>>();
-    const { players, hasHost, rejectedOverflowIds } = tracker.reconcilePresence(state);
+    const { players, hasHost, rejectedOverflowIds, hostConfig } = tracker.reconcilePresence(state);
 
     if (rejectedOverflowIds.includes(options.playerId)) {
       failAndClose(`Room "${activeCode}" is full (max ${MAX_PARTY_PLAYERS} players).`);
@@ -779,6 +837,9 @@ export function connectMultiplayerRoom(options: {
     }
 
     options.onPlayersChange(players);
+    if (!options.isHost && hostConfig) {
+      options.onRoomConfigChange?.(hostConfig);
+    }
 
     if (!options.isHost) {
       if (hasHost) {
@@ -818,7 +879,10 @@ export function connectMultiplayerRoom(options: {
         playerId: options.playerId,
         displayName: cleanDisplayName,
         isHost: options.isHost,
-        joinedAt: new Date().toISOString(),
+        joinedAt: selfJoinedAt,
+        ...(options.isHost
+          ? { roomDifficulty: currentDifficulty, roomCategory: currentCategory }
+          : {}),
       });
     };
 
@@ -943,6 +1007,19 @@ export function connectMultiplayerRoom(options: {
   return {
     get roomCode() {
       return activeCode;
+    },
+    updateRoomConfig: async (difficulty: DifficultyMode, category: CategoryFilter) => {
+      currentDifficulty = difficulty;
+      currentCategory = category;
+      if (!activeChannel || closed || !options.isHost) return;
+      await activeChannel.track({
+        playerId: options.playerId,
+        displayName: cleanDisplayName,
+        isHost: true,
+        joinedAt: selfJoinedAt,
+        roomDifficulty: difficulty,
+        roomCategory: category,
+      });
     },
     sendStartMatch: async (
       seed: number,

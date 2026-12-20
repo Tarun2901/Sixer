@@ -7,6 +7,7 @@ import {
   History,
   Infinity as InfinityIcon,
   Lock,
+  LogOut,
   Swords,
   Users,
   Volume2,
@@ -54,6 +55,7 @@ interface BroadcastHUDProps {
   onToggleMute: () => void;
   onOpenCareerStats: () => void;
   onOpenMultiplayer: () => void;
+  onLeaveRoom?: () => void;
   onOpenHome: () => void;
   onOpenHelp: () => void;
   onOpenScorecard: () => void;
@@ -108,6 +110,7 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
   onToggleMute,
   onOpenCareerStats,
   onOpenMultiplayer,
+  onLeaveRoom,
   onOpenHome,
   onOpenHelp,
   onOpenScorecard,
@@ -168,7 +171,7 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
               <button
                 type="button"
                 onClick={() => onSelectMode('DAILY_OVER')}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
+                className={`min-h-[44px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
                   mode === 'DAILY_OVER'
                     ? 'bg-[#161D27] text-[#4ADE80] border border-white/12'
                     : 'text-[#8292A6] hover:text-[#F3F1EC] border border-transparent'
@@ -188,7 +191,7 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
               <button
                 type="button"
                 onClick={() => onSelectMode('ENDLESS_NETS')}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
+                className={`min-h-[44px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
                   mode === 'ENDLESS_NETS'
                     ? 'bg-[#161D27] text-[#F3F1EC] border border-white/12'
                     : 'text-[#8292A6] hover:text-[#F3F1EC] border border-transparent'
@@ -357,11 +360,11 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
         </div>
 
         {/* Sub-strip: Daily Archive / Endless Nets Pace & Category, VS RIVAL, or Room Badge */}
-        <div className="px-3.5 py-2 sm:px-5 border-t border-white/[0.06] bg-[#0B0F15] flex flex-wrap items-center justify-between gap-2">
+        <div className="px-3 py-1.5 sm:px-5 sm:py-2 border-t border-white/[0.06] bg-[#0B0F15] flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
           {mode === 'ENDLESS_NETS' ? (
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="w-full flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-1.5 sm:gap-2.5">
               <div
-                className="flex flex-wrap items-center gap-1.5"
+                className="flex items-center gap-1.5 overflow-x-auto"
                 role="group"
                 aria-label="Endless Nets difficulty"
               >
@@ -385,7 +388,7 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
                           ? 'Pace locked during live over — finish over to switch'
                           : `${meta.description} (applies to next Endless over)`
                       }
-                      className={`px-2 sm:px-2.5 py-1 rounded-lg text-[11px] font-medium border transition whitespace-nowrap ${
+                      className={`min-h-[44px] px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] font-medium border transition whitespace-nowrap ${
                         active
                           ? 'bg-[#161D27] border-white/22 text-[#F3F1EC]'
                           : 'bg-transparent border-white/8 text-[#8292A6] hover:text-[#9CA8B8]'
@@ -406,7 +409,7 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
               </div>
 
               <div
-                className="flex flex-wrap items-center gap-1"
+                className="flex items-center gap-1 overflow-x-auto"
                 role="group"
                 aria-label="Endless Nets category pack"
               >
@@ -428,7 +431,7 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
                           ? 'Pack locked during live over — finish over to switch'
                           : `${opt.label} (applies to next Endless over)`
                       }
-                      className={`px-2 py-0.5 rounded-md text-[11px] font-medium border transition whitespace-nowrap ${
+                      className={`min-h-[44px] px-2.5 py-1.5 rounded-md text-[11px] font-medium border transition whitespace-nowrap ${
                         active
                           ? 'bg-[#161D27] border-[#22C55E]/45 text-[#4ADE80]'
                           : 'bg-transparent border-white/8 text-[#8292A6] hover:text-[#9CA8B8]'
@@ -475,10 +478,24 @@ export const BroadcastHUD: React.FC<BroadcastHUDProps> = ({
             )}
 
             {activeRoomCode && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-mono-tabular font-semibold bg-[#8B5CF6]/15 border border-[#8B5CF6]/45 text-[#DDD6FE]">
-                <Users className="w-3 h-3" />
-                <span>ROOM {activeRoomCode}</span>
-              </span>
+              <div className="flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono-tabular font-semibold bg-[#8B5CF6]/15 border border-[#8B5CF6]/45 text-[#DDD6FE]">
+                  <Users className="w-3 h-3" />
+                  <span>ROOM {activeRoomCode}</span>
+                </span>
+                {onLeaveRoom && (
+                  <button
+                    type="button"
+                    onClick={onLeaveRoom}
+                    className="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#E11D48]/15 border border-[#E11D48]/40 text-[#FDA4AF] hover:bg-[#E11D48]/25 transition cursor-pointer"
+                    aria-label="Leave Party Room"
+                    title="Leave Party Room"
+                  >
+                    <LogOut className="w-3 h-3" />
+                    <span>Leave Room</span>
+                  </button>
+                )}
+              </div>
             )}
           </div>
         </div>

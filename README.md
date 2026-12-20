@@ -34,8 +34,9 @@ A timed reverse-trivia cricket game: 6 balls per over, where obvious household n
 ## GitHub Pages + Optional Supabase Setup
 
 1. **GitHub Pages Deployment:** Configured via `.github/workflows/deploy.yml` with relative Vite `base: './'` so `/Sixer/` assets, `.wasm`, `?challenge=`, `?room=`, `manifest.json`, and `sw.js` resolve cleanly. CI runs schema validation, native C++20 unit tests (`npm run test:cpp`), `tsc && vite build`, and Chromium Playwright smoke tests (`npm run test:e2e`) before deploying.
-2. **Optional Supabase Features (Multiplayer, Rarity % & Daily Leaderboard):**
-   - Run `supabase/schema.sql` in your Supabase project's **SQL Editor** to create `public.answer_picks`, `public.daily_scores`, and the `record_answer_pick`, `record_daily_score`, and `get_daily_leaderboard` RPCs.
+2. **Optional Supabase Features & Friendly-Trust Model (Multiplayer, Daily Leaderboard & Missing-Answer Reports):**
+   - **Friendly-Trust Security Model:** SIXER runs **accountless** with no user accounts or JWT authentication. Daily Standings (`COMMUNITY DAILY STANDINGS — FRIENDLY TRUST`) and Party Rooms (`Friendly-Trust honor mode`) assume friendly play while enforcing anonymous Supabase schema bounds (`record_daily_score` score range `6*sixes <= total_runs <= 24 + 2*sixes`, per-device rate limits, and client-side host/presence/slot guards in `PartyRoomStateTracker`). Do not treat public leaderboards or Realtime rooms as cheat-proof ranked ladders.
+   - Run `supabase/schema.sql` in your Supabase project's **SQL Editor** to create `public.answer_picks`, `public.daily_scores`, `public.missing_answer_reports`, `public.rate_limit_buckets`, and the RPCs (`record_answer_pick`, `record_daily_score`, `get_daily_leaderboard`, `submit_missing_answer_report`).
    - Enable Realtime in your Supabase project settings.
    - Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env` locally (see `.env.example`) or as GitHub Actions Repository Variables for CI builds. Single-player, Daily Archive, and Super Over 1v1 work cleanly even without these variables.
 

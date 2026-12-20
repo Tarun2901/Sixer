@@ -4,8 +4,8 @@
 
 ## Dataset Summary
 - **Verified Through:** 2026-12
-- **Entities:** 938 (123 international/franchise grounds with normalized city metadata)
-- **Question Prompts:** 215 (54 `closed-complete`, 161 `open-curated`)
+- **Entities:** 960 (123 international/franchise grounds with normalized city metadata)
+- **Question Prompts:** 215 (57 `closed-complete`, 158 `open-curated`)
 - **Curated Daily Overs:** 60 ISO date schedules
 
 ## Classification Policy
@@ -21,7 +21,7 @@
 | Question ID | Category | Difficulty | Classification | Pool Size | Verified Through | Source |
 | :--- | :--- | :--- | :--- | ---: | :--- | :--- |
 | `q_100_in_100th_test` | Records & Tournaments | hard | `closed-complete` | 11 | 2026-12 | ESPNcricinfo Statsguru & Official International Cricket Records |
-| `q_100_t20i_wickets` | Players | medium | `open-curated` | 16 | 2026-12 | ICC Official Tournament Archives & ESPNcricinfo Statsguru |
+| `q_100_t20i_wickets` | Players | medium | `open-curated` | 26 | 2026-12 | ICC Official Tournament Archives & ESPNcricinfo Statsguru |
 | `q_100_test_catches` | Players | hard | `open-curated` | 16 | 2026-12 | ESPNcricinfo Statsguru & Official International Cricket Records |
 | `q_100_tests` | Players | easy | `closed-complete` | 84 | 2026-12 | ESPNcricinfo Statsguru & Official International Cricket Records |
 | `q_1000_odi_runs_year` | Records & Tournaments | medium | `open-curated` | 13 | 2026-12 | ESPNcricinfo Statsguru & Official International Cricket Records |
@@ -46,7 +46,7 @@
 | `q_2024_t20_wc_venues` | Grounds | medium | `closed-complete` | 9 | 2026-12 | ICC Official Tournament Archives & ESPNcricinfo Statsguru |
 | `q_3_plus_ipl_teams` | Players | medium | `open-curated` | 29 | 2026-12 | ESPNcricinfo & Official Franchise League Records |
 | `q_30_test_hundreds` | Players | medium | `open-curated` | 17 | 2026-12 | ESPNcricinfo & Official Franchise League Records |
-| `q_300_odi_matches` | Records & Tournaments | hard | `open-curated` | 18 | 2026-12 | ESPNcricinfo Statsguru & Official International Cricket Records |
+| `q_300_odi_matches` | Records & Tournaments | hard | `closed-complete` | 22 | 2026-12 | ESPNcricinfo Statsguru & Official International Cricket Records |
 | `q_300_odi_wickets` | Players | medium | `closed-complete` | 14 | 2026-12 | ESPNcricinfo Statsguru & Official International Cricket Records |
 | `q_3000_t20i_runs` | Players | medium | `open-curated` | 16 | 2026-12 | ICC Official Tournament Archives & ESPNcricinfo Statsguru |
 | `q_400_test_runs_match` | Records & Tournaments | medium | `open-curated` | 14 | 2026-12 | ESPNcricinfo Statsguru & Official International Cricket Records |
@@ -110,12 +110,12 @@
 | `q_india_test_venues` | Grounds | easy | `open-curated` | 25 | 2026-12 | ESPNcricinfo Grounds Directory & ICC Match Archives |
 | `q_indian_21c_test_venues` | Grounds | hard | `open-curated` | 14 | 2026-12 | ESPNcricinfo Grounds Directory & ICC Match Archives |
 | `q_indian_odi_t20_grounds` | Grounds | easy | `open-curated` | 29 | 2026-12 | ICC Official Tournament Archives & ESPNcricinfo Statsguru |
-| `q_indian_openers` | Players | easy | `open-curated` | 18 | 2026-12 | ESPNcricinfo Statsguru & Official International Cricket Records |
+| `q_indian_openers` | Players | easy | `open-curated` | 20 | 2026-12 | ESPNcricinfo Statsguru & Official International Cricket Records |
 | `q_indian_t20wc_2007` | Players | easy | `closed-complete` | 15 | 2026-12 | ICC Official Tournament Archives & ESPNcricinfo Statsguru |
 | `q_indian_t20wc_2024` | Players | easy | `closed-complete` | 15 | 2026-12 | ICC Official Tournament Archives & ESPNcricinfo Statsguru |
 | `q_indian_test_captains` | Players | easy | `open-curated` | 38 | 2026-12 | ESPNcricinfo Statsguru & Official International Cricket Records |
 | `q_indian_wc_squad_2011` | Players | easy | `closed-complete` | 15 | 2026-12 | ICC Official Tournament Archives & ESPNcricinfo Statsguru |
-| `q_indian_womens_stars` | Players | easy | `open-curated` | 16 | 2026-12 | ESPNcricinfo Statsguru & Official International Cricket Records |
+| `q_indian_womens_stars` | Players | easy | `open-curated` | 21 | 2026-12 | ESPNcricinfo Statsguru & Official International Cricket Records |
 | `q_intl_coaches` | Coaches | hard | `open-curated` | 35 | 2026-12 | ICC Member Board Appointments & ESPNcricinfo Profiles |
 | `q_ipl_4000_runs` | Players | easy | `open-curated` | 16 | 2026-12 | ESPNcricinfo & Official Franchise League Records |
 | `q_ipl_600_run_seasons` | Records & Tournaments | medium | `open-curated` | 15 | 2026-12 | ESPNcricinfo & Official Franchise League Records |
@@ -128,7 +128,7 @@
 | `q_ipl_finalists` | Records & Tournaments | easy | `closed-complete` | 11 | 2026-12 | ESPNcricinfo & Official Franchise League Records |
 | `q_ipl_five_wicket_hauls` | Records & Tournaments | medium | `open-curated` | 16 | 2026-12 | ESPNcricinfo & Official Franchise League Records |
 | `q_ipl_franchises` | Teams | easy | `closed-complete` | 15 | 2026-12 | ESPNcricinfo & Official Franchise League Records |
-| `q_ipl_hat_trick` | Records & Tournaments | medium | `open-curated` | 19 | 2026-12 | ESPNcricinfo & Official Franchise League Records |
+| `q_ipl_hat_trick` | Records & Tournaments | medium | `closed-complete` | 19 | 2026-12 | ESPNcricinfo & Official Franchise League Records |
 | `q_ipl_head_coaches` | Coaches | easy | `open-curated` | 26 | 2026-12 | ESPNcricinfo & Official Franchise League Records |
 | `q_ipl_home_grounds` | Grounds | easy | `open-curated` | 22 | 2026-12 | ESPNcricinfo & Official Franchise League Records |
 | `q_ipl_multiple_centuries` | Records & Tournaments | medium | `open-curated` | 18 | 2026-12 | ESPNcricinfo & Official Franchise League Records |
@@ -142,11 +142,11 @@
 | `q_ireland_zim_na_grounds` | Grounds | medium | `open-curated` | 9 | 2026-12 | ESPNcricinfo Grounds Directory & ICC Match Archives |
 | `q_kkr_players` | Players | easy | `open-curated` | 27 | 2026-12 | ESPNcricinfo & Official Franchise League Records |
 | `q_knighted_cricketers` | Players | hard | `open-curated` | 16 | 2026-12 | ESPNcricinfo Statsguru & Official International Cricket Records |
-| `q_left_arm_fast_bowlers` | Players | easy | `open-curated` | 17 | 2026-12 | ESPNcricinfo Statsguru & Official International Cricket Records |
+| `q_left_arm_fast_bowlers` | Players | easy | `open-curated` | 33 | 2026-12 | ESPNcricinfo Statsguru & Official International Cricket Records |
 | `q_left_arm_orthodox` | Players | medium | `open-curated` | 18 | 2026-12 | ESPNcricinfo Statsguru & Official International Cricket Records |
 | `q_left_arm_wrist_spin` | Players | hard | `open-curated` | 15 | 2026-12 | ESPNcricinfo Statsguru & Official International Cricket Records |
 | `q_left_handed_openers` | Players | easy | `open-curated` | 18 | 2026-12 | ESPNcricinfo Statsguru & Official International Cricket Records |
-| `q_leg_spinners` | Players | easy | `open-curated` | 21 | 2026-12 | ESPNcricinfo Statsguru & Official International Cricket Records |
+| `q_leg_spinners` | Players | easy | `open-curated` | 24 | 2026-12 | ESPNcricinfo Statsguru & Official International Cricket Records |
 | `q_lords_honours_board` | Records & Tournaments | hard | `open-curated` | 17 | 2026-12 | ESPNcricinfo Statsguru & Official International Cricket Records |
 | `q_mcg_boxing_day_honours` | Records & Tournaments | hard | `open-curated` | 16 | 2026-12 | ESPNcricinfo Statsguru & Official International Cricket Records |
 | `q_mens_t20_wc_2024_teams` | Teams | easy | `closed-complete` | 20 | 2026-12 | ICC Official Tournament Archives & ESPNcricinfo Statsguru |
@@ -169,7 +169,7 @@
 | `q_odi_wc_centuries_3_plus` | Records & Tournaments | medium | `open-curated` | 18 | 2026-12 | ICC Official Tournament Archives & ESPNcricinfo Statsguru |
 | `q_odi_wc_final_motm` | Records & Tournaments | easy | `closed-complete` | 22 | 2026-12 | ICC Official Tournament Archives & ESPNcricinfo Statsguru |
 | `q_odi_wc_winning_nations` | Records & Tournaments | easy | `closed-complete` | 7 | 2026-12 | ICC Official Tournament Archives & ESPNcricinfo Statsguru |
-| `q_off_spinners` | Players | easy | `open-curated` | 17 | 2026-12 | ESPNcricinfo Statsguru & Official International Cricket Records |
+| `q_off_spinners` | Players | easy | `open-curated` | 19 | 2026-12 | ESPNcricinfo Statsguru & Official International Cricket Records |
 | `q_pak_men_coaches` | Coaches | medium | `open-curated` | 13 | 2026-12 | ICC Member Board Appointments & ESPNcricinfo Profiles |
 | `q_pak_test_captains` | Players | medium | `open-curated` | 15 | 2026-12 | ESPNcricinfo Statsguru & Official International Cricket Records |
 | `q_pak_uae_grounds` | Grounds | easy | `open-curated` | 10 | 2026-12 | ESPNcricinfo Grounds Directory & ICC Match Archives |
@@ -201,7 +201,7 @@
 | `q_test_10k` | Players | medium | `closed-complete` | 15 | 2026-12 | ESPNcricinfo Statsguru & Official International Cricket Records |
 | `q_test_15_wickets_match` | Records & Tournaments | medium | `open-curated` | 13 | 2026-12 | ESPNcricinfo Statsguru & Official International Cricket Records |
 | `q_test_250_as_captain` | Players | hard | `open-curated` | 14 | 2026-12 | ESPNcricinfo Statsguru & Official International Cricket Records |
-| `q_test_300` | Players | medium | `open-curated` | 28 | 2026-12 | ESPNcricinfo & Official Franchise League Records |
+| `q_test_300` | Players | medium | `closed-complete` | 29 | 2026-12 | ESPNcricinfo & Official Franchise League Records |
 | `q_test_4th_innings_centuries` | Records & Tournaments | hard | `open-curated` | 15 | 2026-12 | ESPNcricinfo Statsguru & Official International Cricket Records |
 | `q_test_50_avg_5000_runs` | Players | hard | `open-curated` | 20 | 2026-12 | ESPNcricinfo Statsguru & Official International Cricket Records |
 | `q_test_9_wickets_innings` | Records & Tournaments | medium | `open-curated` | 17 | 2026-12 | ESPNcricinfo Statsguru & Official International Cricket Records |

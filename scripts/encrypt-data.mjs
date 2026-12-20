@@ -114,7 +114,10 @@ function formatCppByteArray(buf) {
 
 function writeObfuscatedKeyHeader(rootDir, key) {
   const headerPath = resolve(rootDir, 'cpp/include/data_key.generated.hpp');
-  const mask = randomBytes(32);
+  // Deterministic obfuscation mask derived from the key itself so CI builds reproduce identically
+  const mask = createHash('sha256')
+    .update(Buffer.concat([Buffer.from('SIXER_KEY_MASK|', 'ascii'), key]))
+    .digest();
   const masked = Buffer.allocUnsafe(32);
   for (let i = 0; i < 32; i++) {
     masked[i] = key[i] ^ mask[i];
