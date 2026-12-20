@@ -1,5 +1,25 @@
+import { ARTWORK_BY_TIER, type ArtworkLayer } from './cardArtwork';
 import { CARD_TIER_META } from './rewardCards';
-import type { BallRuns, RewardCardRecord } from '../types';
+import type { BallRuns, RewardCardRecord, RewardCardTier } from '../types';
+
+function loadCardArtImage(tier: RewardCardTier): Promise<HTMLImageElement | null> {
+  if (typeof Image === 'undefined') return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    const base = typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL ? import.meta.env.BASE_URL : './';
+    const timer = window.setTimeout(() => resolve(null), 2500);
+    img.onload = () => {
+      window.clearTimeout(timer);
+      resolve(img);
+    };
+    img.onerror = () => {
+      window.clearTimeout(timer);
+      resolve(null);
+    };
+    img.src = `${base}cards/${tier}.jpg`;
+  });
+}
 
 function pipStyle(runs: BallRuns): { bg: string; border: string; text: string } {
   switch (runs) {
@@ -78,52 +98,115 @@ export async function generateRewardCardPngBlob(card: RewardCardRecord): Promise
     143
   );
 
+  const artImg = await loadCardArtImage(card.tier);
+
   // Art panel
-  ctx.fillStyle = '#0B0F15';
-  ctx.beginPath();
-  ctx.roundRect(112, 192, width - 224, 520, 28);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.1)';
-  ctx.lineWidth = 2;
-  ctx.stroke();
+  const artBoxX = 112;
+  const artBoxY = 188;
+  const artBoxW = width - 224;
+  const artBoxH = 532;
+  const imgClipH = 408;
 
-  // Stylized pitch + bat silhouette
-  ctx.strokeStyle = `rgba(${meta.glowRgb}, 0.35)`;
-  ctx.lineWidth = 3;
+  ctx.save();
   ctx.beginPath();
-  ctx.ellipse(width / 2, 560, 270, 68, 0, 0, Math.PI * 2);
-  ctx.stroke();
+  ctx.roundRect(artBoxX, artBoxY, artBoxW, artBoxH, 28);
+  ctx.clip();
 
-  ctx.fillStyle = accentHex;
-  ctx.beginPath();
-  ctx.arc(width / 2 - 20, 325, 28, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(width / 2 - 42, 362);
-  ctx.lineTo(width / 2 + 24, 378);
-  ctx.lineTo(width / 2 + 40, 480);
-  ctx.lineTo(width / 2 - 20, 560);
-  ctx.lineTo(width / 2 - 64, 548);
-  ctx.closePath();
-  ctx.fill();
+  ctx.fillStyle = '#090C10';
+  ctx.fillRect(artBoxX, artBoxY, artBoxW, artBoxH);
 
-  ctx.beginPath();
-  ctx.moveTo(width / 2 - 75, 345);
-  ctx.lineTo(width / 2 - 170, 252);
-  ctx.lineTo(width / 2 - 150, 232);
-  ctx.lineTo(width / 2 - 58, 326);
-  ctx.closePath();
-  ctx.fill();
+  const lightHex =
+    card.tier === 'icon'
+      ? '#F5F3FF'
+      : card.tier === 'gold'
+        ? '#FDE68A'
+        : card.tier === 'silver'
+          ? '#F1F5F9'
+          : '#FED7AA';
 
-  // Archetype Title
+  if (artImg && artImg.naturalWidth > 0 && artImg.naturalHeight > 0) {
+    // Cover-crop illustration strictly into top art area (zero overlap with title strip)
+    const srcRatio = artImg.naturalWidth / artImg.naturalHeight;
+    const dstRatio = artBoxW / imgClipH;
+    let sx = 0;
+    let sy = 0;
+    let sw = artImg.naturalWidth;
+    let sh = artImg.naturalHeight;
+    if (srcRatio > dstRatio) {
+      sw = artImg.naturalHeight * dstRatio;
+      sx = (artImg.naturalWidth - sw) / 2;
+    } else {
+      sh = artImg.naturalWidth / dstRatio;
+      sy = Math.max(0, (artImg.naturalHeight - sh) * 0.14);
+    }
+    ctx.drawImage(artImg, sx, sy, sw, sh, artBoxX, artBoxY, artBoxW, imgClipH);
+  } else {
+    // Vector Path2D fallback confined above title zone
+    const artGlow = ctx.createRadialGradient(width / 2, artBoxY + 180, 20, width / 2, artBoxY + 180, 300);
+    artGlow.addColorStop(0, `rgba(${meta.glowRgb}, 0.24)`);
+    artGlow.addColorStop(1, 'rgba(9, 12, 16, 0)');
+    ctx.fillStyle = artGlow;
+    ctx.fillRect(artBoxX, artBoxY, artBoxW, imgClipH);
+
+    const art = ARTWORK_BY_TIER[card.tier];
+    const scale = Math.min((artBoxW - 96) / art.viewBoxW, (imgClipH - 28) / art.viewBoxH);
+    const offsetX = artBoxX + (artBoxW - art.viewBoxW * scale) / 2;
+    const offsetY = artBoxY + 16;
+
+    const drawLayerCanvas = (layer: ArtworkLayer) => {
+      const p = new Path2D(layer.d);
+      ctx.save();
+      ctx.globalAlpha = layer.opacity ?? 0.9;
+      const strokeOrFillColor = layer.tint === 'light' ? lightHex : accentHex;
+      if (layer.isStroke) {
+        ctx.strokeStyle = strokeOrFillColor;
+        ctx.lineWidth = layer.strokeWidth ?? 1.5;
+        ctx.lineCap = layer.lineCap ?? 'round';
+        ctx.setLineDash(layer.dash ?? []);
+        ctx.stroke(p);
+      } else {
+        ctx.fillStyle = strokeOrFillColor;
+        ctx.fill(p);
+      }
+      ctx.restore();
+    };
+
+    ctx.save();
+    ctx.translate(offsetX, offsetY);
+    ctx.scale(scale, scale);
+    art.backdropLayers.forEach(drawLayerCanvas);
+    art.playerLayers.forEach(drawLayerCanvas);
+    art.actionLayers.forEach(drawLayerCanvas);
+    ctx.fillStyle = lightHex;
+    ctx.beginPath();
+    ctx.arc(art.ballPos.cx, art.ballPos.cy, art.ballPos.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Smooth bottom fade into dark title plate
+  const fade = ctx.createLinearGradient(0, artBoxY + imgClipH - 68, 0, artBoxY + imgClipH + 6);
+  fade.addColorStop(0, 'rgba(9, 12, 16, 0)');
+  fade.addColorStop(1, '#090C10');
+  ctx.fillStyle = fade;
+  ctx.fillRect(artBoxX, artBoxY + imgClipH - 68, artBoxW, 74);
+
+  // Archetype Title seated cleanly in dark bottom band (zero overlap over artwork)
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#F3F1EC';
-  ctx.font = 'bold 64px "Barlow Condensed", sans-serif';
-  ctx.fillText(card.archetypeTitle.toUpperCase(), width / 2, 646);
+  ctx.fillStyle = lightHex;
+  ctx.font = 'bold 60px "Barlow Condensed", sans-serif';
+  ctx.fillText(card.archetypeTitle.toUpperCase(), width / 2, artBoxY + imgClipH + 54);
 
   ctx.fillStyle = '#9CA8B8';
-  ctx.font = '500 24px "JetBrains Mono", monospace';
-  ctx.fillText(meta.subtitle, width / 2, 688);
+  ctx.font = '500 23px "JetBrains Mono", monospace';
+  ctx.fillText(meta.subtitle, width / 2, artBoxY + imgClipH + 94);
+  ctx.restore();
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(artBoxX, artBoxY, artBoxW, artBoxH, 28);
+  ctx.stroke();
 
   // 6 Ball Pips (spoiler-free runs only)
   const pipW = 122;

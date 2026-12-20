@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { ARTWORK_BY_TIER, type ArtworkLayer } from '../engine/cardArtwork';
 import { CARD_TIER_META } from '../engine/rewardCards';
 import type { BallRuns, RewardCardRecord, RewardCardTier, SponsorConfig } from '../types';
 
@@ -20,73 +21,79 @@ function pipChipClasses(runs: BallRuns): string {
 }
 
 /**
- * Original vector cricket silhouette artwork (no photos, no player likeness, no team/league marks).
+ * Original vector cricket silhouette artwork per tier (no photos, no player likeness, no team/league marks).
  */
 const CardSilhouetteArt: React.FC<{ tier: RewardCardTier }> = ({ tier }) => {
-  const strokeColor =
+  const accentColor =
     tier === 'icon'
       ? '#DDD6FE'
       : tier === 'gold'
+        ? '#F59E0B'
+        : tier === 'silver'
+          ? '#CBD5E1'
+          : '#D97706';
+  const lightColor =
+    tier === 'icon'
+      ? '#F5F3FF'
+      : tier === 'gold'
         ? '#FDE68A'
         : tier === 'silver'
-          ? '#E2E8F0'
-          : '#FDBA74';
+          ? '#F1F5F9'
+          : '#FED7AA';
+
+  const art = ARTWORK_BY_TIER[tier];
+  const resolveColor = (tint?: ArtworkLayer['tint']) =>
+    tint === 'light' ? lightColor : accentColor;
+
+  const renderLayer = (layer: ArtworkLayer, key: string) => {
+    const color = resolveColor(layer.tint);
+    if (layer.isStroke) {
+      return (
+        <path
+          key={key}
+          d={layer.d}
+          fill="none"
+          stroke={color}
+          strokeOpacity={layer.opacity ?? 0.6}
+          strokeWidth={layer.strokeWidth ?? 1.5}
+          strokeLinecap={layer.lineCap ?? 'round'}
+          strokeDasharray={layer.dash ? layer.dash.join(' ') : undefined}
+        />
+      );
+    }
+    return <path key={key} d={layer.d} fill={color} fillOpacity={layer.opacity ?? 0.9} />;
+  };
 
   return (
     <svg
-      viewBox="0 0 220 140"
+      viewBox={`0 0 ${art.viewBoxW} ${art.viewBoxH}`}
       className="w-full h-full"
       aria-hidden="true"
     >
       <defs>
-        <radialGradient id={`card-aura-${tier}`} cx="50%" cy="48%" r="55%">
-          <stop offset="0%" stopColor={strokeColor} stopOpacity="0.28" />
-          <stop offset="70%" stopColor={strokeColor} stopOpacity="0.06" />
+        <radialGradient id={`card-aura-${tier}`} cx="50%" cy="46%" r="55%">
+          <stop offset="0%" stopColor={accentColor} stopOpacity="0.28" />
+          <stop offset="68%" stopColor={accentColor} stopOpacity="0.06" />
           <stop offset="100%" stopColor="#090C10" stopOpacity="0" />
         </radialGradient>
       </defs>
-      <rect width="220" height="140" fill={`url(#card-aura-${tier})`} />
-      {/* Stadium boundary arc */}
-      <ellipse
-        cx="110"
-        cy="120"
-        rx="94"
-        ry="24"
-        fill="none"
-        stroke={strokeColor}
-        strokeOpacity="0.25"
-        strokeWidth="1.2"
-        strokeDasharray="4 4"
+      <rect width={art.viewBoxW} height={art.viewBoxH} fill={`url(#card-aura-${tier})`} />
+      {art.backdropLayers.map((l, idx) => renderLayer(l, `bg-${idx}`))}
+      {art.playerLayers.map((l, idx) => renderLayer(l, `pl-${idx}`))}
+      {art.actionLayers.map((l, idx) => renderLayer(l, `ac-${idx}`))}
+      <circle
+        cx={art.ballPos.cx}
+        cy={art.ballPos.cy}
+        r={art.ballPos.r}
+        fill={lightColor}
       />
-      {/* Crease & stumps */}
-      <line x1="78" y1="112" x2="142" y2="112" stroke={strokeColor} strokeOpacity="0.4" strokeWidth="1.5" />
-      <g stroke={strokeColor} strokeOpacity="0.65" strokeWidth="2" strokeLinecap="round">
-        <line x1="142" y1="86" x2="142" y2="112" />
-        <line x1="147" y1="86" x2="147" y2="112" />
-        <line x1="152" y1="86" x2="152" y2="112" />
-      </g>
-      {/* Original stylized batter lofted-drive silhouette */}
-      <g fill={strokeColor} fillOpacity="0.88">
-        <circle cx="101" cy="39" r="8.5" />
-        <path d="M95 50 L114 55 L119 78 L106 83 L103 111 L93 111 L96 81 L86 108 L76 105 L89 72 Z" />
-        <path d="M95 52 L73 41 L78 34 L100 46 Z" />
-        <path d="M113 55 L129 44 L125 38 L108 49 Z" />
-      </g>
-      {/* Willow bat + lofted ball arc */}
-      <path
-        d="M74 39 L47 16 L53 11 L79 34 Z"
-        fill={strokeColor}
-        fillOpacity="0.95"
+      <circle
+        cx={art.ballPos.cx}
+        cy={art.ballPos.cy}
+        r={art.ballPos.r + 3.2}
+        fill={accentColor}
+        fillOpacity="0.22"
       />
-      <path
-        d="M52 14 Q95 4 176 26"
-        fill="none"
-        stroke={strokeColor}
-        strokeOpacity="0.55"
-        strokeWidth="1.5"
-        strokeDasharray="3 4"
-      />
-      <circle cx="178" cy="27" r="4" fill={strokeColor} />
     </svg>
   );
 };
@@ -107,6 +114,7 @@ export const RewardCardGraphic: React.FC<RewardCardGraphicProps> = ({
   compact = false,
 }) => {
   const meta = CARD_TIER_META[card.tier];
+  const [imgFailed, setImgFailed] = useState(false);
   const [tilt, setTilt] = useState<{ rx: number; ry: number; px: number; py: number }>({
     rx: 0,
     ry: 0,
@@ -152,7 +160,7 @@ export const RewardCardGraphic: React.FC<RewardCardGraphicProps> = ({
           : undefined
       }
       className={`relative aspect-[3/4] w-full rounded-2xl border-2 ${meta.border} bg-gradient-to-b ${meta.frameBg} shadow-[0_20px_50px_rgba(0,0,0,0.75)] overflow-hidden select-none flex flex-col justify-between ${
-        compact ? 'p-3' : 'p-4'
+        compact ? 'p-2.5' : 'p-3.5 sm:p-4'
       }`}
     >
       {/* Icon tier holographic sheen + pointer shimmer */}
@@ -177,9 +185,11 @@ export const RewardCardGraphic: React.FC<RewardCardGraphicProps> = ({
       )}
 
       {/* Top row: Tier badge + Serial + Assisted stamp */}
-      <div className="relative z-10 flex items-center justify-between gap-2">
+      <div className="relative z-10 flex items-center justify-between gap-2 shrink-0">
         <span
-          className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[10px] font-mono-tabular font-bold uppercase tracking-widest ${meta.badgeBg}`}
+          className={`inline-flex items-center rounded-md border font-mono-tabular font-bold uppercase tracking-widest ${meta.badgeBg} ${
+            compact ? 'px-1.5 py-0.5 text-[9px]' : 'px-2 py-0.5 text-[10px]'
+          }`}
         >
           {meta.tierLabel}
         </span>
@@ -190,39 +200,55 @@ export const RewardCardGraphic: React.FC<RewardCardGraphicProps> = ({
               Assisted
             </span>
           )}
-          <span className="font-mono-tabular text-[10px] text-[#CBD5E1] font-semibold">
+          <span className={`font-mono-tabular text-[#CBD5E1] font-semibold ${compact ? 'text-[9px]' : 'text-[10px]'}`}>
             {card.serialCode}
           </span>
         </div>
       </div>
 
-      {/* Original silhouette art */}
-      <div className="relative z-10 flex-1 min-h-0 my-1.5 rounded-xl bg-[#090C10]/65 border border-white/10 overflow-hidden flex flex-col justify-between">
-        <div className="flex-1 min-h-0">
-          <CardSilhouetteArt tier={card.tier} />
+      {/* Original cricket sports-noir art panel */}
+      <div className="relative z-10 flex-1 min-h-0 my-1.5 rounded-xl bg-[#090C10] border border-white/10 overflow-hidden flex flex-col justify-between">
+        <div className="relative flex-1 min-h-0 w-full overflow-hidden bg-[#080B10]">
+          {!imgFailed ? (
+            <img
+              src={`${import.meta.env.BASE_URL}cards/${card.tier}.jpg`}
+              alt={`${card.archetypeTitle} cricket illustration`}
+              loading="lazy"
+              onError={() => setImgFailed(true)}
+              className="w-full h-full object-cover object-[50%_22%]"
+            />
+          ) : (
+            <CardSilhouetteArt tier={card.tier} />
+          )}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-[#090C10] to-transparent"
+          />
         </div>
-        <div className="px-3 pb-2 pt-1 bg-gradient-to-t from-[#090C10] via-[#090C10]/90 to-transparent text-center">
+        <div className={`shrink-0 bg-[#090C10] text-center ${compact ? 'px-2 pb-1.5 pt-0.5' : 'px-3 pb-2 pt-0.5'}`}>
           <h3
             className={`font-display font-bold uppercase tracking-wide leading-none ${
-              compact ? 'text-xl' : 'text-2xl sm:text-[26px]'
+              compact ? 'text-lg' : 'text-2xl sm:text-[25px]'
             } ${meta.accentText}`}
           >
             {card.archetypeTitle}
           </h3>
-          <p className="text-[10px] font-mono-tabular text-[#9CA8B8] mt-0.5 truncate">
-            {meta.subtitle}
-          </p>
+          {!compact && (
+            <p className="text-[10px] font-mono-tabular text-[#9CA8B8] mt-0.5 truncate">
+              {meta.subtitle}
+            </p>
+          )}
         </div>
       </div>
 
       {/* Six ball pips */}
-      <div className="relative z-10 grid grid-cols-6 gap-1.5 my-1">
+      <div className={`relative z-10 grid grid-cols-6 shrink-0 ${compact ? 'gap-1 my-0.5' : 'gap-1.5 my-1'}`}>
         {card.balls.map((runs, idx) => {
           const lit = idx < visiblePipCount;
           return (
             <div
               key={idx}
-              className={`h-7 rounded-md border flex items-center justify-center font-mono-tabular text-xs font-bold transition-all duration-200 ${
+              className={`${compact ? 'h-5 text-[10px]' : 'h-7 text-xs'} rounded-md border flex items-center justify-center font-mono-tabular font-bold transition-all duration-200 ${
                 lit
                   ? pipChipClasses(runs)
                   : 'bg-[#090C10]/70 border-white/10 text-[#8292A6]/40 scale-95'
@@ -235,15 +261,15 @@ export const RewardCardGraphic: React.FC<RewardCardGraphicProps> = ({
       </div>
 
       {/* 5-Stat Player Card Bar */}
-      <div className="relative z-10 grid grid-cols-5 gap-1 rounded-xl bg-[#090C10]/85 border border-white/10 px-2 py-2 text-center">
+      <div className={`relative z-10 grid grid-cols-5 gap-1 rounded-xl bg-[#090C10]/85 border border-white/10 text-center shrink-0 ${compact ? 'px-1.5 py-1' : 'px-2 py-2'}`}>
         {statItems.map((s) => (
           <div key={s.label}>
-            <div className="text-[9px] font-mono-tabular uppercase tracking-wider text-[#9CA8B8]">
+            <div className={`${compact ? 'text-[8px]' : 'text-[9px]'} font-mono-tabular uppercase tracking-wider text-[#9CA8B8]`}>
               {s.label}
             </div>
             <div
               className={`font-mono-tabular font-bold leading-tight mt-0.5 ${
-                compact ? 'text-xs' : 'text-sm'
+                compact ? 'text-[11px]' : 'text-sm'
               } text-[#F3F1EC]`}
             >
               {s.value}
