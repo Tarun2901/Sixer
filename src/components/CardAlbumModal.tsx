@@ -146,22 +146,29 @@ export const CardAlbumModal: React.FC<CardAlbumModalProps> = ({ cards, onClose }
                 {cards.length === 0 ? 'No Cards Collected Yet' : 'No Cards Match Filter'}
               </div>
               <p className="text-xs text-[#9CA8B8] max-w-sm mx-auto leading-relaxed">
-                Hit 2+ boundaries (4s/6s) in Daily Over, Party Match, or ODI/Test Endless Nets to unlock
-                Bronze, Silver, Gold, or Icon collectible cards.
+                Hit 2+ boundaries (4s/6s) in Daily Over, Party Match, or Powerplay, ODI, and Test
+                Endless Nets to mint Bronze, Silver, Gold, or Icon collectible cards (#0001, #0002...).
+                Archive practice and resumed overs do not mint cards.
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[54vh] overflow-y-auto pr-0.5">
-              {filtered.map((card) => (
-                <button
-                  key={card.id}
-                  type="button"
-                  onClick={() => setSelectedCard(card)}
-                  className="text-left rounded-2xl focus-visible:outline-none cursor-pointer transition hover:scale-[1.02] active:scale-[0.99]"
-                >
-                  <RewardCardGraphic card={card} enableTilt={false} compact />
-                </button>
-              ))}
+            <div className="space-y-2.5">
+              <p className="text-[11px] text-[#8292A6] font-mono-tabular">
+                Every qualifying live over mints a new serial (#0001, #0002...) in Daily (1/day),
+                Party, or Powerplay/ODI/Test Endless Nets.
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3 max-h-[54vh] overflow-y-auto pr-0.5">
+                {filtered.map((card) => (
+                  <button
+                    key={card.id}
+                    type="button"
+                    onClick={() => setSelectedCard(card)}
+                    className="text-left rounded-2xl focus-visible:outline-none cursor-pointer transition hover:scale-[1.02] active:scale-[0.99]"
+                  >
+                    <RewardCardGraphic card={card} enableTilt={false} compact />
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </div>

@@ -6,17 +6,17 @@ import type { BallRuns, RewardCardRecord, RewardCardTier, SponsorConfig } from '
 function pipChipClasses(runs: BallRuns): string {
   switch (runs) {
     case 0:
-      return 'bg-[#E11D48]/18 border-[#E11D48]/55 text-[#FDA4AF]';
+      return 'bg-[#220B12] border-[#FB7185]/80 text-[#FFE4E6]';
     case 1:
-      return 'bg-[#22C55E]/15 border-[#22C55E]/45 text-[#86EFAC]';
+      return 'bg-[#0B2014] border-[#22C55E]/70 text-[#86EFAC]';
     case 2:
-      return 'bg-[#22C55E]/22 border-[#22C55E]/60 text-[#4ADE80]';
+      return 'bg-[#0D2618] border-[#4ADE80]/80 text-[#BBF7D0]';
     case 3:
-      return 'bg-[#38BDF8]/15 border-[#38BDF8]/50 text-[#7DD3FC]';
+      return 'bg-[#0B1E2E] border-[#38BDF8]/75 text-[#BAE6FD]';
     case 4:
-      return 'bg-[#F59E0B]/20 border-[#F59E0B]/65 text-[#FCD34D]';
+      return 'bg-[#241706] border-[#F59E0B]/85 text-[#FDE68A]';
     case 6:
-      return 'bg-[#7C3AED]/30 border-[#A78BFA]/75 text-[#EDE9FE]';
+      return 'bg-[#1E1038] border-[#A78BFA]/85 text-[#F5F3FF]';
   }
 }
 
@@ -28,15 +28,15 @@ const CardSilhouetteArt: React.FC<{ tier: RewardCardTier }> = ({ tier }) => {
     tier === 'icon'
       ? '#DDD6FE'
       : tier === 'gold'
-        ? '#F59E0B'
+        ? '#FACC15'
         : tier === 'silver'
           ? '#CBD5E1'
-          : '#D97706';
+          : '#C26D3A';
   const lightColor =
     tier === 'icon'
       ? '#F5F3FF'
       : tier === 'gold'
-        ? '#FDE68A'
+        ? '#FEF08A'
         : tier === 'silver'
           ? '#F1F5F9'
           : '#FED7AA';
@@ -139,13 +139,19 @@ export const RewardCardGraphic: React.FC<RewardCardGraphicProps> = ({
 
   const resetTilt = () => setTilt({ rx: 0, ry: 0, px: 50, py: 50 });
 
-  const statItems = [
-    { label: 'POW', value: Math.round(card.stats.pow * statProgress) },
-    { label: 'BND', value: Math.round(card.stats.bnd * statProgress) },
-    { label: 'TOT', value: Math.round(card.stats.tot * statProgress) },
-    { label: 'SPD', value: statProgress < 0.8 ? '…' : card.stats.spd },
-    { label: 'RAR', value: Math.round(card.stats.rar * statProgress) },
-  ];
+  const statItems = compact
+    ? [
+        { label: 'POW', value: Math.round(card.stats.pow * statProgress) },
+        { label: 'BND', value: Math.round(card.stats.bnd * statProgress) },
+        { label: 'TOT', value: Math.round(card.stats.tot * statProgress) },
+      ]
+    : [
+        { label: 'POW', value: Math.round(card.stats.pow * statProgress) },
+        { label: 'BND', value: Math.round(card.stats.bnd * statProgress) },
+        { label: 'TOT', value: Math.round(card.stats.tot * statProgress) },
+        { label: 'SPD', value: statProgress < 0.8 ? '…' : card.stats.spd },
+        { label: 'RAR', value: Math.round(card.stats.rar * statProgress) },
+      ];
 
   return (
     <div
@@ -159,8 +165,8 @@ export const RewardCardGraphic: React.FC<RewardCardGraphicProps> = ({
             }
           : undefined
       }
-      className={`relative aspect-[3/4] w-full rounded-2xl border-2 ${meta.border} bg-gradient-to-b ${meta.frameBg} shadow-[0_20px_50px_rgba(0,0,0,0.75)] overflow-hidden select-none flex flex-col justify-between ${
-        compact ? 'p-2.5' : 'p-3.5 sm:p-4'
+      className={`relative w-full rounded-2xl border-2 ${meta.border} bg-gradient-to-b ${meta.frameBg} shadow-[0_20px_50px_rgba(0,0,0,0.75)] overflow-hidden select-none flex flex-col justify-between ${
+        compact ? 'h-full p-2.5 gap-1.5' : 'aspect-[3/4] p-3.5 sm:p-4'
       }`}
     >
       {/* Icon tier holographic sheen + pointer shimmer */}
@@ -207,15 +213,23 @@ export const RewardCardGraphic: React.FC<RewardCardGraphicProps> = ({
       </div>
 
       {/* Original cricket sports-noir art panel */}
-      <div className="relative z-10 flex-1 min-h-0 my-1.5 rounded-xl bg-[#090C10] border border-white/10 overflow-hidden flex flex-col justify-between">
-        <div className="relative flex-1 min-h-0 w-full overflow-hidden bg-[#080B10]">
+      <div
+        className={`relative z-10 rounded-xl bg-[#090C10] border border-white/10 overflow-hidden flex flex-col justify-between ${
+          compact ? 'shrink-0' : 'flex-1 min-h-0 my-1.5'
+        }`}
+      >
+        <div
+          className={`relative w-full overflow-hidden bg-[#080B10] ${
+            compact ? 'aspect-[4/3] shrink-0' : 'flex-1 min-h-0'
+          }`}
+        >
           {!imgFailed ? (
             <img
               src={`${import.meta.env.BASE_URL}cards/${card.tier}.jpg`}
               alt={`${card.archetypeTitle} cricket illustration`}
               loading="lazy"
               onError={() => setImgFailed(true)}
-              className="w-full h-full object-cover object-[50%_22%]"
+              className="w-full h-full object-cover object-[50%_20%]"
             />
           ) : (
             <CardSilhouetteArt tier={card.tier} />
@@ -225,10 +239,10 @@ export const RewardCardGraphic: React.FC<RewardCardGraphicProps> = ({
             className="pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-[#090C10] to-transparent"
           />
         </div>
-        <div className={`shrink-0 bg-[#090C10] text-center ${compact ? 'px-2 pb-1.5 pt-0.5' : 'px-3 pb-2 pt-0.5'}`}>
+        <div className={`shrink-0 bg-[#090C10] text-center ${compact ? 'px-1.5 pb-1.5 pt-0.5' : 'px-3 pb-2 pt-0.5'}`}>
           <h3
-            className={`font-display font-bold uppercase tracking-wide leading-none ${
-              compact ? 'text-lg' : 'text-2xl sm:text-[25px]'
+            className={`font-display font-bold uppercase tracking-wide leading-tight ${
+              compact ? 'text-[15px]' : 'text-2xl sm:text-[25px]'
             } ${meta.accentText}`}
           >
             {card.archetypeTitle}
@@ -242,7 +256,7 @@ export const RewardCardGraphic: React.FC<RewardCardGraphicProps> = ({
       </div>
 
       {/* Six ball pips */}
-      <div className={`relative z-10 grid grid-cols-6 shrink-0 ${compact ? 'gap-1 my-0.5' : 'gap-1.5 my-1'}`}>
+      <div className={`relative z-10 grid grid-cols-6 shrink-0 ${compact ? 'gap-0.5' : 'gap-1.5 my-1'}`}>
         {card.balls.map((runs, idx) => {
           const lit = idx < visiblePipCount;
           return (
@@ -251,7 +265,7 @@ export const RewardCardGraphic: React.FC<RewardCardGraphicProps> = ({
               className={`${compact ? 'h-5 text-[10px]' : 'h-7 text-xs'} rounded-md border flex items-center justify-center font-mono-tabular font-bold transition-all duration-200 ${
                 lit
                   ? pipChipClasses(runs)
-                  : 'bg-[#090C10]/70 border-white/10 text-[#8292A6]/40 scale-95'
+                  : 'bg-[#090C10] border-white/15 text-[#8292A6]/50 scale-95'
               }`}
             >
               {runs === 0 ? 'W' : runs}
@@ -260,8 +274,12 @@ export const RewardCardGraphic: React.FC<RewardCardGraphicProps> = ({
         })}
       </div>
 
-      {/* 5-Stat Player Card Bar */}
-      <div className={`relative z-10 grid grid-cols-5 gap-1 rounded-xl bg-[#090C10]/85 border border-white/10 text-center shrink-0 ${compact ? 'px-1.5 py-1' : 'px-2 py-2'}`}>
+      {/* Stat Player Card Bar */}
+      <div
+        className={`relative z-10 grid gap-1 rounded-xl bg-[#090C10]/90 border border-white/10 text-center shrink-0 ${
+          compact ? 'grid-cols-3 px-1.5 py-1' : 'grid-cols-5 px-2 py-2'
+        }`}
+      >
         {statItems.map((s) => (
           <div key={s.label}>
             <div className={`${compact ? 'text-[8px]' : 'text-[9px]'} font-mono-tabular uppercase tracking-wider text-[#9CA8B8]`}>

@@ -24,17 +24,17 @@ function loadCardArtImage(tier: RewardCardTier): Promise<HTMLImageElement | null
 function pipStyle(runs: BallRuns): { bg: string; border: string; text: string } {
   switch (runs) {
     case 0:
-      return { bg: 'rgba(225,29,72,0.22)', border: 'rgba(225,29,72,0.75)', text: '#FDA4AF' };
+      return { bg: '#220B12', border: '#FB7185', text: '#FFE4E6' };
     case 1:
-      return { bg: 'rgba(34,197,94,0.18)', border: 'rgba(34,197,94,0.58)', text: '#86EFAC' };
+      return { bg: '#0B2014', border: '#22C55E', text: '#86EFAC' };
     case 2:
-      return { bg: 'rgba(34,197,94,0.26)', border: 'rgba(34,197,94,0.76)', text: '#4ADE80' };
+      return { bg: '#0D2618', border: '#4ADE80', text: '#BBF7D0' };
     case 3:
-      return { bg: 'rgba(56,189,248,0.2)', border: 'rgba(56,189,248,0.68)', text: '#7DD3FC' };
+      return { bg: '#0B1E2E', border: '#38BDF8', text: '#BAE6FD' };
     case 4:
-      return { bg: 'rgba(245,158,11,0.24)', border: 'rgba(245,158,11,0.75)', text: '#FCD34D' };
+      return { bg: '#241706', border: '#F59E0B', text: '#FDE68A' };
     case 6:
-      return { bg: 'rgba(124,58,237,0.32)', border: 'rgba(167,139,250,0.85)', text: '#EDE9FE' };
+      return { bg: '#1E1038', border: '#A78BFA', text: '#F5F3FF' };
   }
 }
 
@@ -52,10 +52,10 @@ export async function generateRewardCardPngBlob(card: RewardCardRecord): Promise
     card.tier === 'icon'
       ? '#A78BFA'
       : card.tier === 'gold'
-        ? '#F59E0B'
+        ? '#FACC15'
         : card.tier === 'silver'
           ? '#CBD5E1'
-          : '#D97706';
+          : '#C26D3A';
 
   ctx.fillStyle = '#090C10';
   ctx.fillRect(0, 0, width, height);
@@ -119,7 +119,7 @@ export async function generateRewardCardPngBlob(card: RewardCardRecord): Promise
     card.tier === 'icon'
       ? '#F5F3FF'
       : card.tier === 'gold'
-        ? '#FDE68A'
+        ? '#FEF08A'
         : card.tier === 'silver'
           ? '#F1F5F9'
           : '#FED7AA';

@@ -112,8 +112,10 @@ export const CardRevealOverlay: React.FC<CardRevealOverlayProps> = ({
     return () => timers.forEach((id) => window.clearTimeout(id));
   }, [card.tier, compactReveal, prefersReducedMotion]);
 
-  const skipToSettled = () => {
-    if (!canSkip || stage === 'settled') return;
+  const skipToSettled = (force = false) => {
+    if (stageRef.current === 'settled') return;
+    if (!force && !canSkipRef.current) return;
+    stageRef.current = 'settled';
     setStage('settled');
     setVisiblePips(6);
     setStatProgress(1);
@@ -123,7 +125,16 @@ export const CardRevealOverlay: React.FC<CardRevealOverlayProps> = ({
     }
   };
 
-  // Focus trap + Escape handler + opener restore
+  const stageRef = useRef<RevealStage>(stage);
+  stageRef.current = stage;
+  const canSkipRef = useRef<boolean>(canSkip);
+  canSkipRef.current = canSkip;
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const skipToSettledRef = useRef(skipToSettled);
+  skipToSettledRef.current = skipToSettled;
+
+  // Focus trap + Escape handler + opener restore (mount/unmount only)
   useEffect(() => {
     prevFocusRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -132,12 +143,19 @@ export const CardRevealOverlay: React.FC<CardRevealOverlayProps> = ({
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        onClose();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        if (stageRef.current !== 'settled') {
+          skipToSettledRef.current(true);
+        } else {
+          onCloseRef.current();
+        }
         return;
       }
-      if (stage !== 'settled' && canSkip && e.key !== 'Tab') {
+      if (stageRef.current !== 'settled' && canSkipRef.current && e.key !== 'Tab') {
         e.preventDefault();
-        skipToSettled();
+        e.stopPropagation();
+        skipToSettledRef.current(false);
         return;
       }
       if (e.key === 'Tab' && overlayRef.current) {
@@ -164,16 +182,15 @@ export const CardRevealOverlay: React.FC<CardRevealOverlayProps> = ({
       }
     };
 
-    window.addEventListener('keydown', handleKey);
+    window.addEventListener('keydown', handleKey, true);
     return () => {
-      window.removeEventListener('keydown', handleKey);
+      window.removeEventListener('keydown', handleKey, true);
       const prev = prevFocusRef.current;
       if (prev && typeof prev.focus === 'function' && document.contains(prev)) {
         window.requestAnimationFrame(() => prev.focus({ preventScroll: true }));
       }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stage, canSkip, onClose]);
+  }, []);
 
   const handleShare = async () => {
     const res = await shareOrDownloadRewardCard(card);
@@ -227,8 +244,11 @@ export const CardRevealOverlay: React.FC<CardRevealOverlayProps> = ({
 
       {/* Top close/skip bar */}
       <div className="relative z-10 w-full max-w-[330px] flex items-center justify-between mb-2">
-        <div className="inline-flex items-center gap-1.5 text-[11px] font-mono-tabular uppercase tracking-widest text-[#CBD5E1]">
-          <Sparkles className="w-3.5 h-3.5 text-[#F59E0B]" />
+        <div
+          data-testid="reveal-status-pill"
+          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#090C10]/95 border border-white/20 shadow-sm text-[11px] font-mono-tabular uppercase tracking-widest text-[#F3F1EC]"
+        >
+          <Sparkles className="w-3.5 h-3.5 text-[#FACC15]" />
           <span>{stage === 'settled' ? 'Added to Album' : 'Reward Drop'}</span>
         </div>
         {stage === 'settled' ? (
@@ -244,7 +264,7 @@ export const CardRevealOverlay: React.FC<CardRevealOverlayProps> = ({
           canSkip && (
             <button
               type="button"
-              onClick={skipToSettled}
+              onClick={() => skipToSettled(false)}
               className="min-h-[44px] px-3 py-1.5 rounded-xl bg-[#161D27]/90 border border-white/15 text-[11px] font-mono-tabular uppercase tracking-wider text-[#F3F1EC] cursor-pointer"
             >
               Tap to Skip

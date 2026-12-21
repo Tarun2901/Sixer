@@ -55,6 +55,7 @@ interface ScorecardModalProps {
   onReplaySeed?: (seed: number, diff: DifficultyMode, cat: CategoryFilter) => void;
   onDomMountChange?: (mounted: boolean) => void;
   earnedCard?: RewardCardRecord | null;
+  cardStatusNote?: string | null;
   onOpenEarnedCard?: () => void;
 }
 
@@ -88,6 +89,7 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
   onReplaySeed,
   onDomMountChange,
   earnedCard = null,
+  cardStatusNote = null,
   onOpenEarnedCard,
 }) => {
   const [expandedBall, setExpandedBall] = useState<number | null>(null);
@@ -391,14 +393,14 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
     >
       <div className="space-y-3.5">
         {earnedCard && onOpenEarnedCard && (
-          <div className="rounded-xl bg-[#F59E0B]/10 border border-[#F59E0B]/40 px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div className="rounded-xl bg-[#F59E0B]/10 border border-[#F59E0B]/40 px-3.5 py-2.5 flex items-center justify-between gap-2.5">
             <div className="flex items-center gap-2 min-w-0">
               <Layers className="w-4 h-4 text-[#F59E0B] shrink-0" />
               <div className="min-w-0">
                 <div className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#FCD34D]">
                   Reward Card Unlocked
                 </div>
-                <div className="text-xs font-semibold text-[#F3F1EC] truncate">
+                <div className="text-xs font-semibold text-[#F3F1EC] whitespace-normal break-words leading-snug">
                   {earnedCard.serialCode} &bull; {earnedCard.archetypeTitle}
                 </div>
               </div>
@@ -410,6 +412,16 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
             >
               Reveal Card
             </button>
+          </div>
+        )}
+
+        {!earnedCard && cardStatusNote && (
+          <div
+            data-testid="scorecard-card-status-note"
+            className="rounded-xl bg-[#161D27] border border-white/12 px-3.5 py-2.5 flex items-center gap-2 text-xs text-[#CBD5E1] leading-snug"
+          >
+            <Layers className="w-4 h-4 text-[#9CA8B8] shrink-0" />
+            <span>{cardStatusNote}</span>
           </div>
         )}
 

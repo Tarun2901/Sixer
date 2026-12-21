@@ -16,7 +16,8 @@ export const CARD_DAILY_MINT_KEY = 'sixer_card_daily_mint_v1';
 export const CARD_ENDLESS_COOLDOWN_KEY = 'sixer_card_endless_cooldown_v1';
 export const CARD_TELEMETRY_KEY = 'sixer_card_telemetry_v1';
 export const MAX_STORED_CARDS = 250;
-export const ENDLESS_TIER_COOLDOWN_MS = 60 * 60 * 1000; // 1 card per rolling hour per tier
+// Repeat collectible minting is uncapped in Endless/Daily/Party; serials increment (#0001, #0002...)
+export const ENDLESS_TIER_COOLDOWN_MS = 0;
 
 export const CARD_TIER_META: Record<
   RewardCardTier,
@@ -45,11 +46,11 @@ export const CARD_TIER_META: Record<
     tierLabel: 'GOLD',
     archetypeTitle: 'The Master Blaster',
     subtitle: '2+ Sixes in an Over',
-    frameBg: 'from-[#221908] via-[#12161E] to-[#1E1608]',
-    border: 'border-[#F59E0B]/80',
-    accentText: 'text-[#FDE68A]',
-    glowRgb: '245, 158, 11',
-    badgeBg: 'bg-[#F59E0B]/20 border-[#F59E0B]/60 text-[#FDE68A]',
+    frameBg: 'from-[#2A2206] via-[#12161E] to-[#241B05]',
+    border: 'border-[#FACC15]/85',
+    accentText: 'text-[#FEF08A]',
+    glowRgb: '250, 204, 21',
+    badgeBg: 'bg-[#EAB308]/25 border-[#FACC15]/70 text-[#FEF9C3]',
   },
   silver: {
     tierLabel: 'SILVER',
@@ -65,11 +66,11 @@ export const CARD_TIER_META: Record<
     tierLabel: 'BRONZE',
     archetypeTitle: 'Boundary Striker',
     subtitle: '2 Boundaries in an Over',
-    frameBg: 'from-[#21150F] via-[#11141B] to-[#1B120C]',
-    border: 'border-[#D97706]/65',
+    frameBg: 'from-[#24130C] via-[#121318] to-[#1D0F09]',
+    border: 'border-[#C26D3A]/80',
     accentText: 'text-[#FDBA74]',
-    glowRgb: '217, 119, 6',
-    badgeBg: 'bg-[#D97706]/20 border-[#D97706]/55 text-[#FED7AA]',
+    glowRgb: '180, 95, 45',
+    badgeBg: 'bg-[#9A4B22]/30 border-[#C26D3A]/65 text-[#FED7AA]',
   },
 };
 
@@ -101,25 +102,11 @@ export type CardEvaluationResult =
  * move server-side.
  */
 export function evaluateOverRewardCard(input: CardEvaluationInput): CardEvaluationResult {
-  if (input.wasRestored) {
-    return { eligible: false, reason: 'restored_over_excluded' };
-  }
-  if (input.isArchiveDaily) {
-    return { eligible: false, reason: 'archive_replay_excluded' };
-  }
   if (!Array.isArray(input.results) || input.results.length !== 6) {
     return { eligible: false, reason: 'incomplete_over' };
   }
   if (input.results.some((r) => r.reason === 'abandoned')) {
     return { eligible: false, reason: 'abandoned_over_excluded' };
-  }
-  // Endless Nets cards require ODI (25s) or Test Match (15s) — Powerplay (30s) earns nothing
-  if (input.mode === 'ENDLESS_NETS' && input.difficulty === 'easy') {
-    return { eligible: false, reason: 'slow_pace_excluded' };
-  }
-  // Daily mode allows at most 1 card per local calendar day
-  if (input.mode === 'DAILY_OVER' && input.dailyMintedDateKey === input.dateKey) {
-    return { eligible: false, reason: 'daily_already_minted' };
   }
 
   const balls: BallRuns[] = input.results.map((r) => r.runs);
@@ -144,8 +131,19 @@ export function evaluateOverRewardCard(input: CardEvaluationInput): CardEvaluati
     return { eligible: false, reason: 'threshold_not_met' };
   }
 
-  // Endless anti-farm: maximum 1 card per rolling hour per tier
-  if (input.mode === 'ENDLESS_NETS') {
+  if (input.wasRestored) {
+    return { eligible: false, reason: 'restored_over_excluded' };
+  }
+  if (input.isArchiveDaily) {
+    return { eligible: false, reason: 'archive_replay_excluded' };
+  }
+  // Daily mode allows at most 1 card per local calendar day
+  if (input.mode === 'DAILY_OVER' && input.dailyMintedDateKey === input.dateKey) {
+    return { eligible: false, reason: 'daily_already_minted' };
+  }
+
+  // Optional cooldown when configured (> 0)
+  if (input.mode === 'ENDLESS_NETS' && ENDLESS_TIER_COOLDOWN_MS > 0) {
     const nowMs = input.nowMs ?? Date.now();
     const lastMintedAt = input.endlessCooldowns?.[tier] ?? 0;
     if (lastMintedAt > 0 && nowMs - lastMintedAt < ENDLESS_TIER_COOLDOWN_MS) {
@@ -291,6 +289,21 @@ export function shouldUseCompactReveal(): boolean {
   return totalReveals >= 10 && t.skipped / totalReveals > 0.6;
 }
 
+export function describeCardBlockedReason(reason?: string): string | null {
+  switch (reason) {
+    case 'archive_replay_excluded':
+      return 'Qualifying over! Archive practice replays do not mint collectible cards.';
+    case 'restored_over_excluded':
+      return 'Qualifying over! Resumed overs after a browser reload cannot mint collectible cards.';
+    case 'daily_already_minted':
+      return 'Qualifying over! Today’s Daily collectible card has already been collected.';
+    case 'endless_tier_cooldown':
+      return 'Qualifying over, but this tier cooldown is currently active.';
+    default:
+      return null;
+  }
+}
+
 export function tryMintRewardCardFromOver(params: {
   results: BallResult[];
   mode: GameMode | 'PARTY';
@@ -298,11 +311,32 @@ export function tryMintRewardCardFromOver(params: {
   categoryFilter: CategoryFilter;
   dateKey: string;
   overNumber?: number;
+  overInstanceId?: string;
   isArchiveDaily?: boolean;
   wasRestored?: boolean;
   avgAnswerSeconds?: number | null;
-}): { card: RewardCardRecord | null; album: RewardCardRecord[]; skippedReason?: string } {
+}): {
+  card: RewardCardRecord | null;
+  album: RewardCardRecord[];
+  skippedReason?: string;
+  statusNote?: string | null;
+  alreadyMintedForOver?: boolean;
+} {
   const existingAlbum = loadCardAlbum();
+  if (params.overInstanceId) {
+    const existingForOver = existingAlbum.find(
+      (c) => c.overInstanceId && c.overInstanceId === params.overInstanceId
+    );
+    if (existingForOver) {
+      return {
+        card: existingForOver,
+        album: existingAlbum,
+        alreadyMintedForOver: true,
+        statusNote: null,
+      };
+    }
+  }
+
   const nowMs = Date.now();
   const evalResult = evaluateOverRewardCard({
     ...params,
@@ -312,7 +346,12 @@ export function tryMintRewardCardFromOver(params: {
   });
 
   if (!evalResult.eligible) {
-    return { card: null, album: existingAlbum, skippedReason: evalResult.reason };
+    return {
+      card: null,
+      album: existingAlbum,
+      skippedReason: evalResult.reason,
+      statusNote: describeCardBlockedReason(evalResult.reason),
+    };
   }
 
   const serials = loadCardSerials();
@@ -330,7 +369,9 @@ export function tryMintRewardCardFromOver(params: {
         ? 'Party Match'
         : params.difficulty === 'hard'
           ? 'Test Nets'
-          : 'ODI Nets';
+          : params.difficulty === 'medium'
+            ? 'ODI Nets'
+            : 'Powerplay Nets';
 
   const card: RewardCardRecord = {
     schemaVersion: CARD_ALBUM_SCHEMA_VERSION,
@@ -348,6 +389,7 @@ export function tryMintRewardCardFromOver(params: {
     difficulty: params.difficulty,
     categoryFilter: params.categoryFilter,
     ...(params.overNumber ? { dailyOverNumber: params.overNumber } : {}),
+    ...(params.overInstanceId ? { overInstanceId: params.overInstanceId } : {}),
     assisted: evalResult.assisted,
     earnedAt: new Date(nowMs).toISOString(),
   };

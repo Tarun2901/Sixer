@@ -133,6 +133,41 @@ export const GOLDEN_MEMBERSHIP_GUARDS = [
     requiredIds: ['wiaan_mulder', 'harry_brook'],
     forbiddenIds: [],
   },
+  {
+    questionId: 'q_left_arm_orthodox',
+    requiredIds: ['sulieman_benn', 'pragyan_ojha'],
+    forbiddenIds: [],
+  },
+  {
+    questionId: 'q_icc_cricketer_of_year',
+    requiredIds: ['shelley_nitschke', 'claire_taylor', 'jhulan_goswami'],
+    forbiddenIds: [],
+  },
+  {
+    questionId: 'q_ashes_player_series',
+    requiredIds: ['chris_broad', 'david_boon', 'ian_bell'],
+    forbiddenIds: [],
+  },
+  {
+    questionId: 'q_5000_t20_runs',
+    requiredIds: ['luke_wright', 'james_vince', 'colin_munro'],
+    forbiddenIds: [],
+  },
+  {
+    questionId: 'q_ipl_600_run_seasons',
+    requiredIds: ['ambati_rayudu'],
+    forbiddenIds: [],
+  },
+  {
+    questionId: 'q_south_africa_grounds',
+    requiredIds: ['willowmoore_park'],
+    forbiddenIds: [],
+  },
+  {
+    questionId: 'q_bbl_captains',
+    requiredIds: ['moises_henriques'],
+    forbiddenIds: [],
+  },
 ];
 
 export function sha256Buffer(buf) {

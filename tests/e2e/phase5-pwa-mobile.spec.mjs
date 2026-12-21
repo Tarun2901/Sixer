@@ -856,23 +856,109 @@ test.describe('Phase 5: Two-Client Party E2E & XSS-Safe Leaderboard', () => {
     await expect(revealDialog).toBeVisible({ timeout: 5000 });
     await expect(revealDialog).toContainText(/Monster29/i);
 
-    // Wait > 1s and skip to settled card
+    // Wait > 1s and press Escape to skip to settled card (matching Tap to Skip)
     await page.waitForTimeout(1150);
-    await page.getByRole('button', { name: /Tap to Skip/i }).click();
+    await page.keyboard.press('Escape');
     await expect(revealDialog).toContainText('The Master Blaster');
     await expect(revealDialog).toContainText('Gold #0001');
+    await expect(revealDialog.getByTestId('reveal-status-pill')).toContainText('Added to Album');
 
-    // Open Collectible Album from settled card & verify persistence + Share button
-    await revealDialog.getByRole('button', { name: /^Album$/i }).click();
+    // Close reveal with Escape to check Scorecard banner wraps full title without ellipsis truncation
+    await page.keyboard.press('Escape');
+    await expect(revealDialog).toHaveCount(0);
+    const scorecardDialog = page.getByRole('dialog');
+    await expect(scorecardDialog).toContainText('Gold #0001 • The Master Blaster');
+
+    // Replay same qualifying seed in Endless -> MUST mint repeat Gold #0002 immediately!
+    await scorecardDialog.getByRole('button', { name: /Replay Seed/i }).click();
+    await expect(scorecardDialog).toHaveCount(0);
+
+    for (let i = 0; i < 6; i += 1) {
+      const ans = seedAnswers.get(i);
+      if (ans) {
+        const input = page.getByLabel('Cricket trivia answer');
+        await input.fill(ans);
+        await page.getByRole('button', { name: /Play Shot/i }).click();
+      } else {
+        await page.getByRole('button', { name: /Leave delivery/i }).click();
+      }
+      await page
+        .getByRole('button', { name: i < 5 ? /Next Ball/i : /View Scorecard/i })
+        .click();
+    }
+
+    const repeatRevealDialog = page.getByRole('dialog', { name: /GOLD Reward Card Earned/i });
+    await expect(repeatRevealDialog).toBeVisible({ timeout: 5000 });
+    await page.keyboard.press('Escape');
+    await expect(repeatRevealDialog).toContainText('Gold #0002');
+
+    // Switch to 320px narrow mobile viewport, open Collectible Album & verify full art (no sliver crop)
+    await page.setViewportSize({ width: 320, height: 640 });
+    await repeatRevealDialog.getByRole('button', { name: /^Album$/i }).click();
     const albumDialog = page.getByRole('dialog', { name: /Player Card Album/i });
     await expect(albumDialog).toBeVisible();
-    await expect(albumDialog).toContainText('1 collectible card earned');
-    await albumDialog.getByRole('button', { name: /The Master Blaster/i }).click();
+    await expect(albumDialog).toContainText('2 collectible cards earned');
+
+    const thumbArtBox = await albumDialog.locator('img').first().boundingBox();
+    expect(thumbArtBox).not.toBeNull();
+    expect(thumbArtBox.height).toBeGreaterThanOrEqual(70);
+
+    // Verify no stat-label collision (e.g. only 3 crisp compact columns: POW, BND, TOT)
+    await expect(albumDialog).toContainText('POW');
+    await expect(albumDialog).toContainText('BND');
+    await expect(albumDialog).toContainText('TOT');
+
+    await albumDialog.getByRole('button', { name: /Gold #0002/i }).click();
     await expect(albumDialog.getByRole('button', { name: /Share Card PNG/i })).toBeVisible();
     await albumDialog.getByRole('button', { name: /Close card album/i }).click();
 
-    // Verify Career Stats tracks the Gold card cleanly without double-counting
+    // Open Scorecard -> return to Pavilion cleanly & check Career Stats tracks both cards
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole('button', { name: /Open Scorecard/i }).click();
+    await page.getByRole('dialog').getByRole('button', { name: /Pavilion/i }).click();
     await page.getByRole('button', { name: /Career Stats/i }).click();
-    await expect(page.getByRole('dialog')).toContainText('Reward Card Album (1)');
+    await expect(page.getByRole('dialog', { name: 'Career Scorecard' })).toContainText('Reward Card Album (2)');
+  });
+
+  test('Powerplay (30s) pace 36/36 mints ICON Reward Card cleanly', async ({
+    page,
+    context,
+  }) => {
+    await mockExternalSupabase(context);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: /Enter the Nets/i })).toBeEnabled({
+      timeout: 15_000,
+    });
+
+    await page.getByRole('button', { name: /Powerplay/i }).click();
+    await page.getByRole('button', { name: /Have a Seed\?/i }).click();
+    await page.getByLabel('Endless Seed number').fill('1196');
+    await page.getByRole('button', { name: /Play Seed/i }).click();
+
+    const powerplaySixes = [
+      'John Wright',
+      'Kagiso Rabada',
+      'Barsapara Cricket Stadium',
+      'Sri Lanka',
+      'Brabourne Stadium',
+      'Netherlands',
+    ];
+    for (let i = 0; i < 6; i += 1) {
+      const input = page.getByLabel('Cricket trivia answer');
+      await input.fill(powerplaySixes[i]);
+      await page.getByRole('button', { name: /Play Shot/i }).click();
+      await page
+        .getByRole('button', { name: i < 5 ? /Next Ball/i : /View Scorecard/i })
+        .click();
+    }
+
+    const ppReveal = page.getByRole('dialog', { name: /ICON Reward Card Earned/i });
+    await expect(ppReveal).toBeVisible({ timeout: 5000 });
+    await page.keyboard.press('Escape');
+    await expect(ppReveal).toContainText('The Invincible');
+    await expect(ppReveal).toContainText('Icon #0001');
+    await expect(ppReveal).toContainText('Powerplay Nets');
+    await expect(ppReveal).toContainText('36');
   });
 });

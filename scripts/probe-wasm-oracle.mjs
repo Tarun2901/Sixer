@@ -188,6 +188,22 @@ async function main() {
     ['q_ipl_hat_trick', 'Yuzvendra Chahal'],
     ['q_100_t20i_wickets', 'Arshdeep Singh'],
     ['q_100_t20i_wickets', 'Sophie Ecclestone'],
+    // Player-card chase playtest regression pairs
+    ['q_left_arm_orthodox', 'Sulieman Benn'],
+    ['q_left_arm_orthodox', 'Pragyan Ojha'],
+    ['q_icc_cricketer_of_year', 'Shelley Nitschke'],
+    ['q_icc_cricketer_of_year', 'Claire Taylor'],
+    ['q_icc_cricketer_of_year', 'Jhulan Goswami'],
+    ['q_ashes_player_series', 'Chris Broad'],
+    ['q_ashes_player_series', 'David Boon'],
+    ['q_ashes_player_series', 'Ian Bell'],
+    ['q_5000_t20_runs', 'Luke Wright'],
+    ['q_5000_t20_runs', 'James Vince'],
+    ['q_5000_t20_runs', 'Colin Munro'],
+    ['q_ipl_600_run_seasons', 'Ambati Rayudu'],
+    ['q_south_africa_grounds', 'Willowmoore Park'],
+    ['q_aus_sa_wi_grounds', 'Willowmoore Park'],
+    ['q_bbl_captains', 'Moises Henriques'],
   ];
 
   for (const [qid, answer] of regressionPairs) {

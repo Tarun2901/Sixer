@@ -22,7 +22,12 @@ import {
   aggregatePresenceState,
   LIVE_PRESENCE_DISPLAY_THRESHOLD,
 } from '../../src/engine/presenceClient';
-import { evaluateOverRewardCard } from '../../src/engine/rewardCards';
+import {
+  CARD_TIER_META,
+  describeCardBlockedReason,
+  evaluateOverRewardCard,
+  tryMintRewardCardFromOver,
+} from '../../src/engine/rewardCards';
 import { parseSponsorConfig } from '../../src/engine/sponsorConfig';
 import { triageMissingReports } from '../../scripts/triage-reports.mjs';
 
@@ -528,16 +533,18 @@ assert.deepEqual(
   }),
   { eligible: false, reason: 'abandoned_over_excluded' }
 );
-assert.deepEqual(
-  evaluateOverRewardCard({
-    results: makeBalls([6, 6, 6, 6, 6, 6]),
-    mode: 'ENDLESS_NETS',
-    difficulty: 'easy',
-    categoryFilter: 'all',
-    dateKey: '2026-12-20',
-  }),
-  { eligible: false, reason: 'slow_pace_excluded' }
-);
+const ppIconRes = evaluateOverRewardCard({
+  results: makeBalls([6, 6, 6, 6, 6, 6]),
+  mode: 'ENDLESS_NETS',
+  difficulty: 'easy',
+  categoryFilter: 'all',
+  dateKey: '2026-12-20',
+});
+assert.equal(ppIconRes.eligible, true);
+if (ppIconRes.eligible) {
+  assert.equal(ppIconRes.tier, 'icon');
+}
+
 assert.deepEqual(
   evaluateOverRewardCard({
     results: makeBalls([6, 6, 0, 0, 0, 0]),
@@ -549,18 +556,82 @@ assert.deepEqual(
   }),
   { eligible: false, reason: 'daily_already_minted' }
 );
-assert.deepEqual(
-  evaluateOverRewardCard({
-    results: makeBalls([6, 6, 0, 0, 0, 0]),
+
+// Endless repeat overs of the same tier immediately qualify (no rolling cooldown lock)
+const repeatEndlessGold = evaluateOverRewardCard({
+  results: makeBalls([6, 6, 0, 0, 0, 0]),
+  mode: 'ENDLESS_NETS',
+  difficulty: 'medium',
+  categoryFilter: 'all',
+  dateKey: '2026-12-20',
+  nowMs: 1_000_000,
+  endlessCooldowns: { gold: 999_000 },
+});
+assert.equal(repeatEndlessGold.eligible, true);
+
+// Distinct Bronze (copper) vs Gold (bright yellow-gold) palettes & clear blocked messages
+assert.notEqual(CARD_TIER_META.bronze.glowRgb, CARD_TIER_META.gold.glowRgb);
+assert.notEqual(CARD_TIER_META.bronze.border, CARD_TIER_META.gold.border);
+assert.ok(describeCardBlockedReason('archive_replay_excluded')?.includes('Archive'));
+assert.ok(describeCardBlockedReason('restored_over_excluded')?.includes('Resumed'));
+assert.ok(describeCardBlockedReason('daily_already_minted')?.includes('Daily'));
+
+// tryMintRewardCardFromOver: mints #0001 -> idempotent per overInstanceId -> mints #0002 on new over
+const storageMap = new Map<string, string>();
+const prevWin = (globalThis as { window?: unknown }).window;
+(globalThis as { window: unknown }).window = {
+  localStorage: {
+    getItem: (k: string) => storageMap.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      storageMap.set(k, v);
+    },
+  },
+};
+try {
+  const mint1 = tryMintRewardCardFromOver({
+    results: makeBalls([6, 6, 2, 4, 1, 1]),
     mode: 'ENDLESS_NETS',
     difficulty: 'medium',
     categoryFilter: 'all',
-    dateKey: '2026-12-20',
-    nowMs: 1_000_000,
-    endlessCooldowns: { gold: 900_000 },
-  }),
-  { eligible: false, reason: 'endless_tier_cooldown' }
-);
+    dateKey: '2026-12-22',
+    overInstanceId: 'over_instance_1',
+    avgAnswerSeconds: 10.4,
+  });
+  assert.equal(mint1.card?.serialCode, 'Gold #0001');
+  assert.equal(mint1.card?.stats.spd, '10.4s');
+
+  // Re-opening / re-evaluating same over instance is idempotent
+  const dupSameOver = tryMintRewardCardFromOver({
+    results: makeBalls([6, 6, 2, 4, 1, 1]),
+    mode: 'ENDLESS_NETS',
+    difficulty: 'medium',
+    categoryFilter: 'all',
+    dateKey: '2026-12-22',
+    overInstanceId: 'over_instance_1',
+  });
+  assert.equal(dupSameOver.alreadyMintedForOver, true);
+  assert.equal(dupSameOver.card?.serialCode, 'Gold #0001');
+  assert.equal(dupSameOver.album.length, 1);
+
+  // Subsequent qualifying over increments serial (#0002), even in Powerplay
+  const mint2 = tryMintRewardCardFromOver({
+    results: makeBalls([6, 4, 6, 1, 1, 1]),
+    mode: 'ENDLESS_NETS',
+    difficulty: 'easy',
+    categoryFilter: 'all',
+    dateKey: '2026-12-22',
+    overInstanceId: 'over_instance_2',
+  });
+  assert.equal(mint2.card?.serialCode, 'Gold #0002');
+  assert.equal(mint2.card?.modeLabel, 'Powerplay Nets');
+  assert.equal(mint2.album.length, 2);
+} finally {
+  if (prevWin === undefined) {
+    delete (globalThis as { window?: unknown }).window;
+  } else {
+    (globalThis as { window?: unknown }).window = prevWin;
+  }
+}
 
 // 10. Sponsor config parsing & safe fallback
 assert.equal(parseSponsorConfig()?.name, 'Monster29');

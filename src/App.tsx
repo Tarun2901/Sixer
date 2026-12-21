@@ -162,8 +162,11 @@ export function App() {
   const [cardAlbum, setCardAlbum] = useState<RewardCardRecord[]>(() => loadCardAlbum());
   const [revealedCard, setRevealedCard] = useState<RewardCardRecord | null>(null);
   const [pendingEarnedCard, setPendingEarnedCard] = useState<RewardCardRecord | null>(null);
+  const [cardStatusNote, setCardStatusNote] = useState<string | null>(null);
   const wasRestoredOverRef = useRef<boolean>(false);
   const overAnswerTimeSecRef = useRef<number[]>([]);
+  const overInstanceSeqRef = useRef<number>(1);
+  const currentOverInstanceIdRef = useRef<string>(`over_${Date.now()}_1`);
   const [showMultiplayer, setShowMultiplayer] = useState<boolean>(() =>
     Boolean(initialRoomCode && !initialChallenge)
   );
@@ -1139,19 +1142,21 @@ export function App() {
           ansTimes.length > 0
             ? ansTimes.reduce((s, v) => s + v, 0) / ansTimes.length
             : null;
-        const { card, album } = tryMintRewardCardFromOver({
+        const { card, album, statusNote } = tryMintRewardCardFromOver({
           results: gameState.results,
           mode: activeRoomCodeRef.current ? 'PARTY' : gameState.mode,
           difficulty: gameState.difficulty,
           categoryFilter: gameState.categoryFilter,
           dateKey: gameState.dateKey,
           overNumber: gameState.overNumber,
+          overInstanceId: currentOverInstanceIdRef.current,
           isArchiveDaily,
           wasRestored: wasRestoredOverRef.current,
           avgAnswerSeconds: avgAns,
         });
         setCardAlbum(album);
         setPendingEarnedCard(card);
+        setCardStatusNote(statusNote ?? null);
         if (card) {
           setRevealedCard(card);
         }
@@ -1219,7 +1224,10 @@ export function App() {
       closeAllModals();
       wasRestoredOverRef.current = false;
       overAnswerTimeSecRef.current = [];
+      overInstanceSeqRef.current += 1;
+      currentOverInstanceIdRef.current = `over_${Date.now()}_${overInstanceSeqRef.current}`;
       setPendingEarnedCard(null);
+      setCardStatusNote(null);
       setRevealedCard(null);
       startEndlessNets(targetDiff, explicitSeed, targetCat);
       setDrsUsedInOver(false);
@@ -1288,7 +1296,10 @@ export function App() {
     }
     wasRestoredOverRef.current = true;
     overAnswerTimeSecRef.current = [];
+    overInstanceSeqRef.current += 1;
+    currentOverInstanceIdRef.current = `over_${Date.now()}_${overInstanceSeqRef.current}`;
     setPendingEarnedCard(null);
+    setCardStatusNote(null);
     setRevealedCard(null);
 
     setSelectedDifficulty(snap.difficulty);
@@ -1424,7 +1435,10 @@ export function App() {
       const snap = startDailyOver(parts);
       wasRestoredOverRef.current = Boolean(snap && snap.results.length > 0);
       overAnswerTimeSecRef.current = [];
+      overInstanceSeqRef.current += 1;
+      currentOverInstanceIdRef.current = `over_${Date.now()}_${overInstanceSeqRef.current}`;
       setPendingEarnedCard(null);
+      setCardStatusNote(null);
       setRevealedCard(null);
       setDrsUsedInOver(hasUsedDailyDrs(parts.dateKey));
       setDrsActiveBallIdx(null);
@@ -1928,6 +1942,7 @@ export function App() {
             onClose={() => setShowScorecard(false)}
             onDomMountChange={setScorecardDomMounted}
             earnedCard={pendingEarnedCard}
+            cardStatusNote={cardStatusNote}
             onOpenEarnedCard={
               pendingEarnedCard ? () => setRevealedCard(pendingEarnedCard) : undefined
             }

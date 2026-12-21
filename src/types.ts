@@ -251,6 +251,7 @@ export interface RewardCardRecord {
   difficulty: DifficultyMode;
   categoryFilter: CategoryFilter;
   dailyOverNumber?: number;
+  overInstanceId?: string;
   assisted: boolean;
   earnedAt: string;
 }

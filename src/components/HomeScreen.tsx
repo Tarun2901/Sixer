@@ -366,8 +366,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     <InfinityIcon className="w-3.5 h-3.5" />
                     02 / Endless Nets
                   </span>
-                  <span className="text-[#9CA8B8]">
-                    {DIFFICULTY_META[selectedDifficulty].seconds}s Clock
+                  <span className="inline-flex items-center gap-1.5 text-[#9CA8B8]">
+                    <span>{DIFFICULTY_META[selectedDifficulty].seconds}s Clock</span>
+                    <span aria-hidden="true">&bull;</span>
+                    <span className="text-[#FDE68A]">Cards On</span>
                   </span>
                 </div>
 
